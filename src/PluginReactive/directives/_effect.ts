@@ -1,7 +1,7 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
-import { isFunction } from '../../common.ts'
+import { isFunction, logWarn } from '../../common.ts'
 import { simplePathRE } from '../expression.ts'
 
 const reArrowFunction = /^\(\s*\)\s*=>/
@@ -22,7 +22,7 @@ export const _effect: DirectiveHandler = (
   const func = ctx.eval(value)
 
   if (!isFunction(func)) {
-    console.warn(`(): cannot create function from '${value}'`)
+    logWarn(`(): cannot create function from '${value}'`)
     return
   }
 

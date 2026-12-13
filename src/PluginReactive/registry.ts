@@ -2,6 +2,7 @@ import type {
   Context,
 } from './reference.ts'
 import { signal } from './alien-signals/index.ts'
+import { logWarn } from '../common.ts'
 
 // A registry of named receiver elements which pipe directives (`|%%`, `|!!`) send content to.
 //
@@ -29,7 +30,7 @@ export const createRegistry = (label: string): Registry => {
     register(name, el) {
       const $stack = slot(name)
       if ($stack().length) {
-        console.warn(`${label} receiver '${name}' is already registered.  The newest one will receive.`)
+        logWarn(`${label} receiver '${name}' is already registered.  The newest one will receive.`)
       }
       $stack([...$stack(), el])
 

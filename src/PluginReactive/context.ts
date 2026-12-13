@@ -34,6 +34,7 @@ import {
   uniqueArr,
   cloneTemplateContent,
   deleteRange,
+  logWarn,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
 import { walk, walkChildren } from './walk.ts'
@@ -321,7 +322,7 @@ const createFallbackProxy = (data: DataRecord, parent: DataRecord) =>
         return Reflect.set(parent, camel, val)
       }
 
-      console.warn(`Property '${String(camel)}' undefined`)
+      logWarn(`Property '${String(camel)}' undefined`)
 
       return false
     },

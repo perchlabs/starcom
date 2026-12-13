@@ -2,6 +2,7 @@ import type {
   DirectiveHandler,
 } from '../reference.ts'
 import { registryFor } from '../registry.ts'
+import { logWarn } from '../../common.ts'
 
 // Receiver directives `#name` (local) and `##name` (global).
 //
@@ -18,14 +19,14 @@ export const _receiver: DirectiveHandler = (
   },
 ) => {
   if (!kebab) {
-    console.warn(`Receiver '${full}' requires a name`)
+    logWarn(`Receiver '${full}' requires a name`)
     return
   }
   if (exp) {
-    console.warn(`Receiver '${full}' value '${exp}' is ignored`)
+    logWarn(`Receiver '${full}' value '${exp}' is ignored`)
   }
   if (el.id && el.id !== kebab) {
-    console.warn(`Receiver '${full}' replaces id '${el.id}'`)
+    logWarn(`Receiver '${full}' replaces id '${el.id}'`)
   }
   el.id = kebab
 
@@ -34,5 +35,5 @@ export const _receiver: DirectiveHandler = (
 
 // Receivers are not allowed on `<meta>` elements because they are removed after being walked.
 export const _receiverMeta: DirectiveHandler = (_ctx, _el, {full}) => {
-  console.warn(`Receiver '${full}' is ignored on <meta>`)
+  logWarn(`Receiver '${full}' is ignored on <meta>`)
 }

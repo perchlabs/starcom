@@ -6,6 +6,7 @@ import {
   isTemplateElement,
   isValidComponentName,
   isValidComponentPath,
+  logWarn,
 } from '../../common.ts'
 import {
   makeElementAs,
@@ -19,11 +20,11 @@ export const _as: BranchDirectiveHandler = (
 ) => {
   const {man} = ctx
   if (!exp) {
-    console.warn(`[*as] empty expression`)
+    logWarn(`[*as] empty expression`)
     return
   }
   if (!isTemplateElement(el)) {
-    console.warn(`[*as] not a template`)
+    logWarn(`[*as] not a template`)
     return
   }
 

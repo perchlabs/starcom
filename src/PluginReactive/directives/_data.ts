@@ -4,6 +4,7 @@ import type {
 import {
   isObject,
   ObjectEntriesEach,
+  logWarn,
 } from '../../common.ts'
 import {
   STORE_MOD_VAR,
@@ -32,7 +33,7 @@ export const _data: DirectiveHandler = (
       throw ''
     }
   } catch (e) {
-    console.warn(`[$${camel}]`, e)
+    logWarn(`[$${camel}]`, e)
   }
 }
 

@@ -9,6 +9,7 @@ import {
 import {
   createDocumentFragment,
   PromiseResolve,
+  logWarn,
 } from '../../common.ts'
 import { KEBAB } from '../../directive.ts'
 import { registryFor } from '../registry.ts'
@@ -31,7 +32,7 @@ export const _pipe: DirectiveHandler = (
 ) => {
   const {op: targetOp, name} = exp.match(reTarget)?.groups ?? {}
   if (!name) {
-    console.warn(`Pipe '${full}' target '${exp}' must be '#name' or '##name'`)
+    logWarn(`Pipe '${full}' target '${exp}' must be '#name' or '##name'`)
     return
   }
   const registry = registryFor(ctx, targetOp)
