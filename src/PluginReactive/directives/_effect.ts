@@ -1,6 +1,7 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
+import { DIR_EXP, DIR_MODS } from '../../reference.ts'
 import { isFunction, logWarn } from '../../common.ts'
 import { simplePathRE } from '../expression.ts'
 
@@ -10,8 +11,8 @@ export const _effect: DirectiveHandler = (
   ctx,
   _el,
   {
-    exp,
-    mods,
+    [DIR_EXP]: exp,
+    [DIR_MODS]: mods,
   },
 ) => {
   const MOD_ONCE = 'once'

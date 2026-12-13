@@ -16,7 +16,7 @@ import {
 const textHandler = (isHTML: boolean): DirectiveHandler => (
   ctx,
   elRoot,
-  {camel, exp},
+  [exp, camel],
 ) => {
   const exprReal = camel ?? exp
 

@@ -10,7 +10,8 @@ import {
 export const getDirectives = (el: Element, reFilter?: RegExp) =>
   attributeEntries(el).
   filter(([k]) => reFilter?.test(k) ?? true).
-  flatMap(item => createDirectiveDefinition(...item) ?? [])
+  map(item => createDirectiveDefinition(...item)).
+  filter(def => !!def)
 
 export const pullDir = (el: Element, key: string) => {
   const attr = pullAttr(el, key)
@@ -48,13 +49,13 @@ export const createDirectiveDefinition = (full: string, exp: string): DirectiveD
       mods.set(mod, arg)
     }
 
-    return {
-      full,
+    return [
+      exp.trim(),
+      kebab ? kebabToCamel(kebab) : undefined,
+      mods,
       op,
       kebab,
-      camel: kebab ? kebabToCamel(kebab) : undefined,
-      exp: exp.trim(),
-      mods,
-    }
+      full,
+    ] as DirectiveDef
   }
 }

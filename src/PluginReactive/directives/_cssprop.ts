@@ -13,12 +13,13 @@ import {
 export const _cssprop: DirectiveHandler = (
   ctx,
   el,
-  {
-    camel,
-    kebab,
+  [
     exp,
+    camel,
     mods,
-  },
+    ,
+    kebab,
+  ],
 ) => {
   if (!camel || !kebab) {
     return

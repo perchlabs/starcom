@@ -1,6 +1,7 @@
 import type {
   DirectiveDef,
 } from '../reference.ts'
+import { DIR_OP } from '../reference.ts'
 import type {
   Context,
   ContextableNode,
@@ -65,7 +66,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   const [runPre, runPost] = [walkPreDef, walkPostDef].map(
     ([reFilter, map]: WalkDefinition) =>
     getDirectives(el, reFilter).
-    map(def => map[def.op] ? [def, map[def.op]] as RunDefinition : null).
+    map(def => map[def[DIR_OP]] ? [def, map[def[DIR_OP]]] as RunDefinition : null).
     filter(v => !!v)
   )
 

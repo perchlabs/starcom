@@ -16,7 +16,7 @@ import { walk } from '../walk.ts'
 export const _as: BranchDirectiveHandler = (
   ctx,
   el,
-  {exp},
+  [exp],
 ) => {
   const {man} = ctx
   if (!exp) {

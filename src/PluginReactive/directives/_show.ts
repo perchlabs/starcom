@@ -8,7 +8,7 @@ import {
 export const _show: DirectiveHandler = (
   ctx,
   el,
-  {exp},
+  [exp],
 ) => {
   if (exp && isHTMLElement(el)) {
     const initialDisplay = el.style.display

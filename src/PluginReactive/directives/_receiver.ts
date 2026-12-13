@@ -1,6 +1,7 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
+import { DIR_FULL } from '../../reference.ts'
 import { registryFor } from '../registry.ts'
 import { logWarn } from '../../common.ts'
 
@@ -11,12 +12,14 @@ import { logWarn } from '../../common.ts'
 export const _receiver: DirectiveHandler = (
   ctx,
   el,
-  {
+  [
+    exp,
+    ,
+    ,
+    op,
     kebab,
     full,
-    op,
-    exp,
-  },
+  ],
 ) => {
   if (!kebab) {
     logWarn(`Receiver '${full}' requires a name`)
@@ -34,6 +37,6 @@ export const _receiver: DirectiveHandler = (
 }
 
 // Receivers are not allowed on `<meta>` elements because they are removed after being walked.
-export const _receiverMeta: DirectiveHandler = (_ctx, _el, {full}) => {
-  logWarn(`Receiver '${full}' is ignored on <meta>`)
+export const _receiverMeta: DirectiveHandler = (_ctx, _el, def) => {
+  logWarn(`Receiver '${def[DIR_FULL]}' is ignored on <meta>`)
 }

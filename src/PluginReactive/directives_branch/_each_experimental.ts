@@ -26,7 +26,7 @@ export const _each: BranchDirectiveHandler = (
   el,
   dir,
 ) => {
-  const {exp} = dir
+  const [exp] = dir
 
   const inMatch = exp.match(forAliasRE)
   if (!inMatch) {

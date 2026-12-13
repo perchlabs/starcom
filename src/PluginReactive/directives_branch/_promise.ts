@@ -7,6 +7,7 @@ import type {
 import {
   STORE_DEFAULT_INDEX,
 } from '../reference.ts'
+import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { nextWalkable, parentAndAnchor } from '../utils.ts'
 import {
   isString,
@@ -81,17 +82,15 @@ const isValidFetchType = (key: string): key is keyof typeof fetchMap =>
   key in fetchMap
 
 const removeDirectives = (el: Element, key: BlockKey) =>
-  getDirectives(el, filters[key]).forEach(({full}) => el.removeAttribute(full))
+  getDirectives(el, filters[key]).forEach(def => el.removeAttribute(def[DIR_FULL]))
 
 export const _promise: BranchDirectiveHandler = (
   ctxRoot,
   elRoot,
   dirRoot,
 ) => {
-  const {
-    op,
-    exp: expRoot,
-  } = dirRoot
+  const [expRoot] = dirRoot
+  const op = dirRoot[DIR_OP]
 
   if (!expRoot) {
     return
@@ -119,7 +118,7 @@ export const _promise: BranchDirectiveHandler = (
         //   throw `${key} invalid name '${exp}'`
         // }
 
-        tpl = blkSpecs[key] = [ptr, dir.exp]
+        tpl = blkSpecs[key] = [ptr, dir[DIR_EXP]]
       }
       if (tpl || forceWalk) {
         ptr = nextWalkable(ptr)
