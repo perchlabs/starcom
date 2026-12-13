@@ -31,37 +31,39 @@ export const OP_PUT = '*put'
 export const OP_PATCH = '*patch'
 export const OP_DELETE = '*delete'
 
-const PROMISE = 'promise'
-const THEN = 'then'
-const CATCH = 'catch'
+// The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
+const enum Block {
+  Promise,
+  Then,
+  Catch,
+}
 
 // A block element and the name its value is bound to (empty for the default store index).
 type BlockSpec = [
   el: Element,
   exp: string,
 ]
-type BlockKey = typeof PROMISE | typeof THEN | typeof CATCH
 interface BlockSpecs {
-  [PROMISE]: BlockSpec
-  [THEN]?: BlockSpec
-  [CATCH]?: BlockSpec
+  [Block.Promise]: BlockSpec
+  [Block.Then]?: BlockSpec
+  [Block.Catch]?: BlockSpec
 }
 
 type Filters = {
-  [k in BlockKey]: RegExp
+  [k in Block]: RegExp
 }
 
 const makeDirectiveFilter = (opArr: string[]) =>
   new RegExp('^' + ObjectValues(opArr).map(RegExp.escape).join('|'))
 const filters: Filters = {
-  [PROMISE]: makeDirectiveFilter([OP_AWAIT, OP_GET, OP_POST, OP_PUT, OP_PATCH]),
-  [THEN]: makeDirectiveFilter([OP_THEN]),
-  [CATCH]: makeDirectiveFilter([OP_CATCH]),
+  [Block.Promise]: makeDirectiveFilter([OP_AWAIT, OP_GET, OP_POST, OP_PUT, OP_PATCH]),
+  [Block.Then]: makeDirectiveFilter([OP_THEN]),
+  [Block.Catch]: makeDirectiveFilter([OP_CATCH]),
 }
 const rePipe = /^\|(%%|!!)/
 
 
-const removeDirectives = (el: Element, key: BlockKey) =>
+const removeDirectives = (el: Element, key: Block) =>
   getDirectives(el, filters[key]).forEach(def => el.removeAttribute(def[DIR_FULL]))
 
 export const _promise: BranchDirectiveHandler = (
@@ -81,14 +83,14 @@ export const _promise: BranchDirectiveHandler = (
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
   const method = op !== OP_AWAIT && op.slice(1)
 
-  removeDirectives(elRoot, PROMISE)
+  removeDirectives(elRoot, Block.Promise)
   const blkSpecs: BlockSpecs = {
-    [PROMISE]: [elRoot, expRoot]
+    [Block.Promise]: [elRoot, expRoot]
   }
 
-  const scan = (key: BlockKey, forceWalk: boolean) => {
+  const scan = (key: Block, forceWalk: boolean) => {
     if (ptr) {
-      if (getDirectives(ptr, filters[PROMISE]).length) {
+      if (getDirectives(ptr, filters[Block.Promise]).length) {
         throw ''
       }
 
@@ -107,15 +109,15 @@ export const _promise: BranchDirectiveHandler = (
       return tpl
     }
   }
-  const soft = (key: BlockKey) => scan(key, false)
-  const hard = (key: BlockKey) => scan(key, true)
+  const soft = (key: Block) => scan(key, false)
+  const hard = (key: Block) => scan(key, true)
 
   try {
-    if (soft(THEN)) {
-      soft(CATCH)
-    } else if (!hard(CATCH)) {
-      soft(THEN)
-      soft(CATCH)
+    if (soft(Block.Then)) {
+      soft(Block.Catch)
+    } else if (!hard(Block.Catch)) {
+      soft(Block.Then)
+      soft(Block.Catch)
     }
   } catch (e) {}
 
@@ -127,26 +129,26 @@ export const _promise: BranchDirectiveHandler = (
   }
 
   const isAwaitOp = op === OP_AWAIT
-  const hasResultBlock = !!(blkSpecs[THEN] || blkSpecs[CATCH])
+  const hasResultBlock = !!(blkSpecs[Block.Then] || blkSpecs[Block.Catch])
   if (!isAwaitOp && !hasResultBlock) {
-    blkSpecs[THEN] = [elRoot, '']
+    blkSpecs[Block.Then] = [elRoot, '']
     // A piped result is printed by its receiver instead.  (The response body can only be read once.)
     if (!getDirectives(elRoot, rePipe).length) {
       elRoot.setAttribute('!!', '')
     }
   }
-  const hasSeparatePromiseBlock = elRoot !== blkSpecs[THEN]?.[0] && elRoot !== blkSpecs[CATCH]?.[0]
+  const hasSeparatePromiseBlock = elRoot !== blkSpecs[Block.Then]?.[0] && elRoot !== blkSpecs[Block.Catch]?.[0]
 
   let controller: AbortController | undefined
 
   // Replace the block on display with `key`'s block, if there is one.
-  const show = (key: BlockKey, value?: unknown) => {
+  const show = (key: Block, value?: unknown) => {
     ctx?.teardown()
     ctx = undefined
     if (blkSpecs[key]) {
       const [el, exp] = blkSpecs[key]
       const data: DataRecord = {}
-      if (key !== PROMISE) {
+      if (key !== Block.Promise) {
         data[exp || STORE_DEFAULT_INDEX] = value
       }
       try {
@@ -178,15 +180,15 @@ export const _promise: BranchDirectiveHandler = (
       }
 
       if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
-        show(PROMISE)
+        show(Block.Promise)
       }
 
-      let key: BlockKey = THEN
+      let key: Block = Block.Then
       let value: unknown
       try {
         value = await promise
       } catch (err) {
-        key = CATCH
+        key = Block.Catch
         value = err
       }
       if (!signal.aborted) {
