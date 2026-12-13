@@ -29,18 +29,16 @@ import {
 } from './directives_branch/_promise.ts'
 import { _as } from './directives_branch/_as.ts'
 
-// import { _show } from  './directives/_show.ts'
-import { _text } from './directives/_text.ts'
-import { _html } from './directives/_html.ts'
+import { _text, _html } from './directives/_text.ts'
 import { _event } from './directives/_event.ts'
 import { _attribute } from './directives/_attribute.ts'
 
-import { _data } from './directives/_data.ts'
+import { _data, withData } from './directives/_data.ts'
 import { _cssprop } from './directives/_cssprop.ts'
 import { _data_cssprop } from './directives/_data_cssprop.ts'
-import { _data_text } from './directives/_data_text.ts'
-import { _data_html } from './directives/_data_html.ts'
 import { _effect } from './directives/_effect.ts'
+import { _receiver, _receiverMeta } from './directives/_receiver.ts'
+import { _pipe, OP_PIPE_TEXT, OP_PIPE_HTML } from './directives/_pipe.ts'
 
 type HandlerMap = Record<string, DirectiveHandler>
 type WalkDefinition = [RegExp, HandlerMap]
@@ -48,43 +46,42 @@ type WalkDefinition = [RegExp, HandlerMap]
 type RunDefinition = [DirectiveDef, DirectiveHandler]
 
 export const walk = (ctx: Context, el: Element): WalkableReturn => {
-  const isNormal = !isMetaElement(el)
-
   let def: DirectiveDef | undefined
 
-  let walkDef: WalkDefinition
+  let walkPreDef: WalkDefinition, walkPostDef: WalkDefinition
 
-  if (isNormal) {
+  const isContainer = !isMetaElement(el)
+  if (isContainer) {
     for (const [key, handler] of branchDirs) {
       if (def = pullDir(el, key)) {
         return handler(ctx, el, def)
       }
     }
-    walkDef = containerWalkDef
+    [walkPreDef, walkPostDef] = [containerPreWalk, containerPostWalk]
   } else {
-    walkDef = voidMetaWalkDef
+    [walkPreDef, walkPostDef] = [voidPreWalk, voidPostWalk]
   }
 
-  const [dataRun, normalRun] = [dataWalkDef, walkDef].map(
+  const [runPre, runPost] = [walkPreDef, walkPostDef].map(
     ([reFilter, map]: WalkDefinition) =>
     getDirectives(el, reFilter).
     map(def => map[def.op] ? [def, map[def.op]] as RunDefinition : null).
     filter(v => !!v)
   )
 
-  if (isNormal && (dataRun.length || normalRun.length)) {
+  if (isContainer && (runPre.length || runPost.length)) {
     ctx = ctx.scope(el)
   }
 
+  // At this point nothing has been changed yet.
   const run = (runDefs: RunDefinition[]) => runDefs.forEach(([def, handler]) => handler(ctx, el, def))
-
-  run(dataRun)
-  if (isNormal) {
+  run(runPre)
+  if (isContainer) {
     walkChildren(ctx, el)
   }
-  run(normalRun)
+  run(runPost)
 
-  if (!isNormal) {
+  if (!isContainer) {
     const next = nextWalkable(el)
     el.remove()
     return next
@@ -108,7 +105,6 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
   ['*if', _if],
   ['*each', _each],
   ['*as', _as],
-  // ['u-show', _show],
 
   [OP_AWAIT, _promise],
   [OP_GET, _promise],
@@ -119,25 +115,45 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
   [OP_DELETE, _promise],
 ]
 
-const dataWalkDef = makeWalkDefinition({
+const _data_text = withData(_text)
+const _data_html = withData(_html)
+
+const containerPreWalk = makeWalkDefinition({
+  '#': _receiver,
+  '##': _receiver,
+
   $: _data,
   '$--': _data_cssprop,
   '$%%': _data_text,
   '$!!': _data_html,
 })
 
-const containerWalkDef = makeWalkDefinition({
+const containerPostWalk = makeWalkDefinition({
   '()': _effect,
   '?': _attribute,
   '@': _event,
   '--': _cssprop,
   '%%': _text,
   '!!': _html,
+  [OP_PIPE_TEXT]: _pipe,
+  [OP_PIPE_HTML]: _pipe,
 })
 
-const voidMetaWalkDef = makeWalkDefinition({
+const voidPreWalk = makeWalkDefinition({
+  '#': _receiverMeta,
+  '##': _receiverMeta,
+
+  $: _data,
+  '$--': _data_cssprop,
+  '$%%': _data_text,
+  '$!!': _data_html,
+})
+
+const voidPostWalk = makeWalkDefinition({
   '()': _effect,
   '--': _cssprop,
   '%%': _text,
   '!!': _html,
+  [OP_PIPE_TEXT]: _pipe,
+  [OP_PIPE_HTML]: _pipe,
 })
