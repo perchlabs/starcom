@@ -30,24 +30,6 @@ export const OP_POST = '*post'
 export const OP_PUT = '*put'
 export const OP_PATCH = '*patch'
 export const OP_DELETE = '*delete'
-type FetchOp = typeof OP_GET | typeof OP_QUERY | typeof OP_POST | typeof OP_PUT | typeof OP_PATCH | typeof OP_DELETE
-
-const FETCH_GET = 'get'
-const FETCH_QUERY = 'query'
-const FETCH_POST = 'post'
-const FETCH_PUT = 'put'
-const FETCH_PATCH = 'patch'
-const FETCH_DELETE = 'delete'
-type FetchType = typeof FETCH_GET | typeof FETCH_QUERY |typeof FETCH_POST | typeof FETCH_PUT | typeof FETCH_PATCH | typeof FETCH_DELETE
-
-const fetchMap: Record<FetchOp, FetchType> = {
-  [OP_QUERY]: FETCH_QUERY,
-  [OP_GET]: FETCH_GET,
-  [OP_POST]: FETCH_POST,
-  [OP_PUT]: FETCH_PUT,
-  [OP_PATCH]: FETCH_PATCH,
-  [OP_DELETE]: FETCH_DELETE,
-}
 
 const PROMISE = 'promise'
 const THEN = 'then'
@@ -78,8 +60,6 @@ const filters: Filters = {
 }
 const rePipe = /^\|(%%|!!)/
 
-const isValidFetchType = (key: string): key is keyof typeof fetchMap =>
-  key in fetchMap
 
 const removeDirectives = (el: Element, key: BlockKey) =>
   getDirectives(el, filters[key]).forEach(def => el.removeAttribute(def[DIR_FULL]))
@@ -98,7 +78,8 @@ export const _promise: BranchDirectiveHandler = (
   let ctx: Context | undefined
   let ptr: WalkableReturn = elRoot
 
-  const method = isValidFetchType(op) ? fetchMap[op] : null
+  // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
+  const method = op !== OP_AWAIT && op.slice(1)
 
   removeDirectives(elRoot, PROMISE)
   const blkSpecs: BlockSpecs = {
