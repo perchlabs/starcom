@@ -4,9 +4,6 @@ import type {
   BranchDirectiveHandler,
   WalkableReturn,
 } from '../reference.ts'
-import type {
-  DirectiveDef,
-} from '../../reference.ts'
 import {
   STORE_DEFAULT_INDEX,
 } from '../reference.ts'
@@ -20,7 +17,6 @@ import {
 } from '../../common.ts'
 import {
   getDirectives,
-  createDirectiveDefinition,
 } from '../../directive.ts'
 
 export const OP_AWAIT = '*await'
@@ -56,9 +52,10 @@ const PROMISE = 'promise'
 const THEN = 'then'
 const CATCH = 'catch'
 
+// A block element and the name its value is bound to (empty for the default store index).
 type BlockSpec = [
   el: Element,
-  dir: DirectiveDef,
+  exp: string,
 ]
 type BlockKey = typeof PROMISE | typeof THEN | typeof CATCH
 interface BlockSpecs {
@@ -106,7 +103,7 @@ export const _promise: BranchDirectiveHandler = (
 
   removeDirectives(elRoot, PROMISE)
   const blkSpecs: BlockSpecs = {
-    [PROMISE]: [elRoot, dirRoot]
+    [PROMISE]: [elRoot, expRoot]
   }
 
   const scan = (key: BlockKey, forceWalk: boolean) => {
@@ -122,7 +119,7 @@ export const _promise: BranchDirectiveHandler = (
         //   throw `${key} invalid name '${exp}'`
         // }
 
-        tpl = blkSpecs[key] = [ptr, dir]
+        tpl = blkSpecs[key] = [ptr, dir.exp]
       }
       if (tpl || forceWalk) {
         ptr = nextWalkable(ptr)
@@ -152,8 +149,7 @@ export const _promise: BranchDirectiveHandler = (
   const isAwaitOp = op === OP_AWAIT
   const hasResultBlock = !!(blkSpecs[THEN] || blkSpecs[CATCH])
   if (!isAwaitOp && !hasResultBlock) {
-    // FIXME: Remove the '!' that is eating the undefined below
-    blkSpecs[THEN] = [elRoot, createDirectiveDefinition('*then', '')!]
+    blkSpecs[THEN] = [elRoot, '']
     // A piped result is printed by its receiver instead.  (The response body can only be read once.)
     if (!getDirectives(elRoot, rePipe).length) {
       elRoot.setAttribute('!!', '')
@@ -168,7 +164,7 @@ export const _promise: BranchDirectiveHandler = (
     ctx?.teardown()
     ctx = undefined
     if (blkSpecs[key]) {
-      const [el, {exp}] = blkSpecs[key]
+      const [el, exp] = blkSpecs[key]
       const data: DataRecord = {}
       if (key !== PROMISE) {
         data[exp || STORE_DEFAULT_INDEX] = value
