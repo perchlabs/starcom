@@ -10,16 +10,11 @@ import type {
 import {
   STORE_DEFAULT_INDEX,
 } from '../reference.ts'
-import {
-  signal,
-  trigger,
-} from '../alien-signals/index.ts'
 import { nextWalkable, parentAndAnchor } from '../utils.ts'
 import {
   isString,
   isSimplePath,
   isPromisePending,
-  AbortablePromise,
   ObjectValues,
   PromiseResolve,
 } from '../../common.ts'
@@ -71,11 +66,6 @@ interface BlockSpecs {
   [THEN]?: BlockSpec
   [CATCH]?: BlockSpec
 }
-
-type Block = [
-  el: Element,
-  data: DataRecord,
-]
 
 type Filters = {
   [k in BlockKey]: RegExp
@@ -171,31 +161,34 @@ export const _promise: BranchDirectiveHandler = (
   }
   const hasSeparatePromiseBlock = elRoot !== blkSpecs[THEN]?.[0] && elRoot !== blkSpecs[CATCH]?.[0]
 
-  const $blocks = signal<(Block | null)[]>([])
-  let controller: AbortController
+  let controller: AbortController | undefined
 
-  const runBlock = (blkkey: BlockKey, value?: any) => {
-    if (blkSpecs[blkkey]) {
-      const [el, {exp}] = blkSpecs[blkkey]
+  // Replace the block on display with `key`'s block, if there is one.
+  const show = (key: BlockKey, value?: unknown) => {
+    ctx?.teardown()
+    ctx = undefined
+    if (blkSpecs[key]) {
+      const [el, {exp}] = blkSpecs[key]
       const data: DataRecord = {}
-      if (blkkey !== PROMISE) {
-        const key = exp ? exp : STORE_DEFAULT_INDEX
-        data[key] = value
+      if (key !== PROMISE) {
+        data[exp || STORE_DEFAULT_INDEX] = value
       }
-      $blocks().push([el, data])
-      trigger($blocks)
+      try {
+        ctx = ctxRoot.scope(el, data).mount(parent, anchor)
+      } catch (err) {
+        console.error(err)
+      }
     }
   }
 
-  const cleanup = () => {
-    controller?.abort()
-    if (ctx) {
-      ctx.teardown()
-      ctx = undefined
-    }
-  }
+  // Each run aborts the previous one.  The abort cancels an in-flight fetch, and a run whose signal
+  // was aborted never shows a block, so a slower, older result cannot replace a newer one.
+  ctxRoot.onTeardown(() => controller?.abort())
 
   ctxRoot.effect(async () => {
+    controller?.abort()
+    const {signal} = controller = new AbortController
+
     try {
       let promise: Promise<unknown>
       if (method) {
@@ -203,50 +196,30 @@ export const _promise: BranchDirectiveHandler = (
         if (!isString(url)) {
           throw `Fetch ${method} URL is not a string`
         }
-
-        promise = fetch(url, {method})
+        promise = fetch(url, {method, signal})
       } else {
         promise = PromiseResolve(ctxRoot.eval(expRoot))
       }
 
-      if (hasSeparatePromiseBlock && await isPromisePending(promise)) {
-        runBlock(PROMISE)
+      if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
+        show(PROMISE)
       }
 
-      controller = new AbortController
+      let key: BlockKey = THEN
+      let value: unknown
       try {
-        runBlock(THEN, await AbortablePromise(promise, controller))
+        value = await promise
       } catch (err) {
-        if (err !== AbortablePromise.Canceled) {
-          runBlock(CATCH, err)
-        }
+        key = CATCH
+        value = err
+      }
+      if (!signal.aborted) {
+        show(key, value)
       }
     } catch (err) {
       console.error(err)
     }
-  },
-  cleanup)
-
-  ctxRoot.effect(() => {
-    const block = $blocks().at(-1)
-
-    if (block !== undefined) {
-      $blocks([])
-      cleanup()
-    }
-
-    if (block) {
-      try {
-        const [el, data] = block
-        ctx = ctxRoot
-          .scope(el, data)
-          .mount(parent, anchor)
-      } catch (err) {
-        console.error(err)
-      }
-    }
-  },
-  cleanup)
+  })
 
   return ptr
 }

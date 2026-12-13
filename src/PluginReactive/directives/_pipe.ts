@@ -10,10 +10,6 @@ import {
   createDocumentFragment,
   PromiseResolve,
 } from '../../common.ts'
-import {
-  signal,
-  trigger,
-} from '../alien-signals/index.ts'
 import { KEBAB } from '../../directive.ts'
 import { registryFor } from '../registry.ts'
 
@@ -28,8 +24,6 @@ const reTarget = new RegExp(`^(?<op>##?)(?<name>${KEBAB})$`)
 // Sends the value of `name` (or the default store value when unnamed) to a receiver declared with
 // `#target` (local) or `##target` (global).  Receiver content is replaced unless the `.append` or
 // `.prepend` modifier is used.  Piped HTML is inserted as-is; its directives are not processed.
-//
-// The value handling is intentionally duplicated from `_text` while this feature is experimental.
 export const _pipe: DirectiveHandler = (
   ctx,
   _el,
@@ -48,49 +42,39 @@ export const _pipe: DirectiveHandler = (
     mods.has(TEXT_MOD_PREPEND) ? 'prepend' :
     'replaceChildren'
 
-  const $text = signal<string[]>([])
-
-  // Each evaluation takes a ticket.  A result is only delivered if no newer evaluation has
-  // started while it was awaiting.  Otherwise a slow, older promise could overwrite a newer value.
-  let latestRun = 0
-
-  ctx.effect(async () => {
-    const run = ++latestRun
-
-    const valRaw = ctx.eval(camel ?? STORE_DEFAULT_INDEX)
-    const valResolved = await PromiseResolve(valRaw)
-    if (run !== latestRun) {
-      return
-    }
-
-    const val = valResolved instanceof Response ? await valResolved.text() : valResolved
-    if (run !== latestRun) {
-      return
-    }
-
-    $text().push(String(val))
-    trigger($text)
-  })
-
   // The latest value is kept so that a receiver which registers later (or replaces the previous one)
   // still receives it.  Each value is delivered at most once per receiver so that `.append` and
-  // `.prepend` do not repeat content when the effect reruns.
+  // `.prepend` do not repeat content.
   let latest: string | undefined
   let version = 0
   const delivered = new WeakMap<Element, number>()
 
-  ctx.effect(() => {
-    const text = $text().at(-1)
-    if (text !== undefined) {
-      $text([])
-      latest = text
-      version++
-    }
-
-    const receiver = registry.get(name)
+  const deliver = (receiver: Element | undefined) => {
     if (receiver && latest !== undefined && delivered.get(receiver) !== version) {
       delivered.set(receiver, version)
       receiver[method](isHTML ? createDocumentFragment(latest) : latest)
     }
+  }
+
+  // Each evaluation takes a ticket.  A result is only delivered if no newer evaluation has started
+  // while it was awaiting, and teardown makes any pending result stale.
+  let latestRun = 0
+  ctx.onTeardown(() => latestRun++)
+
+  // Value side.  The receiver is read after an `await`, so the read is not tracked here.
+  ctx.effect(async () => {
+    const run = ++latestRun
+    const valResolved = await PromiseResolve(ctx.eval(camel ?? STORE_DEFAULT_INDEX))
+    if (run === latestRun) {
+      const val = valResolved instanceof Response ? await valResolved.text() : valResolved
+      if (run === latestRun) {
+        latest = String(val ?? '')
+        version++
+        deliver(registry.get(name))
+      }
+    }
   })
+
+  // Receiver side.  Tracked, so it reruns when a receiver registers or is replaced.
+  ctx.effect(() => deliver(registry.get(name)))
 }
