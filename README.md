@@ -233,6 +233,12 @@ Add component object properties and html attributes with `<param>` [void element
 </script>
 ```
 
+Use the `.once` modifier to run an effect a single time and ignore later changes.
+
+```html
+<meta $count=5 ().once="console.log(`count started at: ${count}`)">
+```
+
 ### CSS Custom Properties
 
 It's possible to bridge the gap between JS and CSS using `--` and `$--` directives to pass reactive data to CSS using [CSS Custom Properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties).

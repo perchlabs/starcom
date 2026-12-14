@@ -27,8 +27,13 @@ export const _effect: DirectiveHandler = (
   }
 
   if (mods.has(MOD_ONCE)) {
-    // TODO: 
-    // value()
+    // Outside an effect nothing is tracked, so this never reruns.
+    setTimeout(() => {
+      const cleanup = func()
+      if (isFunction(cleanup)) {
+        ctx.onTeardown(cleanup)
+      }
+    })
   } else {
     ctx.effect(func)
   }
