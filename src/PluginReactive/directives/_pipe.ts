@@ -6,10 +6,10 @@ import {
 } from '../reference.ts'
 import {
   createDocumentFragment,
-  PromiseResolve,
   logWarn,
 } from '../../common.ts'
 import { KEBAB } from '../../directive.ts'
+import { printEffect } from '../print.ts'
 import { place } from '../placement.ts'
 import { registryFor } from '../registry.ts'
 
@@ -52,23 +52,11 @@ export const _pipe: DirectiveHandler = (
     }
   }
 
-  // Each evaluation takes a ticket.  A result is only delivered if no newer evaluation has started
-  // while it was awaiting, and teardown makes any pending result stale.
-  let latestRun = 0
-  ctx.onTeardown(() => latestRun++)
-
   // Value side.  The receiver is read after an `await`, so the read is not tracked here.
-  ctx.effect(async () => {
-    const run = ++latestRun
-    const valResolved = await PromiseResolve(ctx.eval(camel ?? STORE_DEFAULT_INDEX))
-    if (run === latestRun) {
-      const val = valResolved instanceof Response ? await valResolved.text() : valResolved
-      if (run === latestRun) {
-        latest = String(val ?? '')
-        version++
-        deliver(registry.get(name))
-      }
-    }
+  printEffect(ctx, camel ?? STORE_DEFAULT_INDEX, mods, text => {
+    latest = text
+    version++
+    deliver(registry.get(name))
   })
 
   // Receiver side.  Tracked, so it reruns when a receiver registers or is replaced.

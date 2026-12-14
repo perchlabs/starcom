@@ -10,8 +10,8 @@ type Mods = Map<string, string | undefined>
 // Modifier names are public syntax.  The element method is chosen here, never by modifier name.
 const methods = {
   [TEXT_MOD_REPLACE]: 'replaceChildren',
-  [TEXT_MOD_APPEND]: TEXT_MOD_APPEND,
-  [TEXT_MOD_PREPEND]: TEXT_MOD_PREPEND,
+  [TEXT_MOD_APPEND]: 'append',
+  [TEXT_MOD_PREPEND]: 'prepend',
 } as const
 
 export const hasPlacement = (mods: Mods) => ObjectKeys(methods).some(mod => mods.has(mod))

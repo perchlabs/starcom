@@ -4,16 +4,15 @@ import type {
 import {
   isMetaElement,
   createDocumentFragment,
-  PromiseResolve,
   deleteRange,
   logWarn,
 } from '../../common.ts'
 import {
   STORE_DEFAULT_INDEX,
-  MOD_ONCE,
   TEXT_MOD_PREPEND,
   TEXT_MOD_REPLACE,
 } from '../reference.ts'
+import { printEffect } from '../print.ts'
 import { hasPlacement } from '../placement.ts'
 
 // Shared by `%%` (text) and `!!` (html).  Whether content is HTML is fixed by the operator, never
@@ -37,27 +36,12 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
     elRoot[mods.has(TEXT_MOD_PREPEND) ? 'prepend' : 'append'](start, end)
   }
 
-  // Each evaluation takes a ticket.  A result is only written if no newer evaluation has started
-  // while it was awaiting, and teardown makes any pending result stale.
-  let latestRun = 0
-  ctx.onTeardown(() => latestRun++)
-
-  // Outside an effect nothing is tracked, so the value is only printed once.
-  const schedule: (fn: () => Promise<void>) => void = mods.has(MOD_ONCE) ? setTimeout : ctx.effect
-  schedule(async () => {
-    const run = ++latestRun
-    const valResolved = await PromiseResolve(ctx.eval(exprReal || STORE_DEFAULT_INDEX))
-    if (run === latestRun) {
-      const val = valResolved instanceof Response ? await valResolved.text() : valResolved
-      if (run === latestRun) {
-        const text = String(val ?? '')
-        if (isHTML) {
-          deleteRange(start, end, false)
-          end.before(createDocumentFragment(text))
-        } else {
-          start.nodeValue = text
-        }
-      }
+  printEffect(ctx, exprReal || STORE_DEFAULT_INDEX, mods, text => {
+    if (isHTML) {
+      deleteRange(start, end, false)
+      end.before(createDocumentFragment(text))
+    } else {
+      start.nodeValue = text
     }
   })
 }
