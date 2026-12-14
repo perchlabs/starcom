@@ -56,7 +56,7 @@ type Filters = {
 const makeDirectiveFilter = (opArr: string[]) =>
   new RegExp('^' + ObjectValues(opArr).map(RegExp.escape).join('|'))
 const filters: Filters = {
-  [Block.Promise]: makeDirectiveFilter([OP_AWAIT, OP_GET, OP_POST, OP_PUT, OP_PATCH]),
+  [Block.Promise]: makeDirectiveFilter([OP_AWAIT, OP_GET, OP_QUERY, OP_POST, OP_PUT, OP_PATCH, OP_DELETE]),
   [Block.Then]: makeDirectiveFilter([OP_THEN]),
   [Block.Catch]: makeDirectiveFilter([OP_CATCH]),
 }
@@ -97,10 +97,6 @@ export const _promise: BranchDirectiveHandler = (
       let tpl: BlockSpec | undefined
       const [dir] = getDirectives(ptr, filters[key])
       if (dir) {
-        // if (exp && !isValidCamel(exp)) {
-        //   throw `${key} invalid name '${exp}'`
-        // }
-
         tpl = blkSpecs[key] = [ptr, dir[DIR_EXP]]
       }
       if (tpl || forceWalk) {
