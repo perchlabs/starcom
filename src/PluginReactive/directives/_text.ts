@@ -12,6 +12,7 @@ import {
   STORE_DEFAULT_INDEX,
   MOD_ONCE,
   TEXT_MOD_PREPEND,
+  TEXT_MOD_REPLACE,
 } from '../reference.ts'
 import { hasPlacement } from '../placement.ts'
 
@@ -32,7 +33,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
     }
     elRoot.before(start, end)
   } else {
-    // Existing content is never removed, as its directives would be left running.
+    // With `.replace` the existing content has already been removed by `_clearOnReplace`.
     elRoot[mods.has(TEXT_MOD_PREPEND) ? 'prepend' : 'append'](start, end)
   }
 
@@ -63,3 +64,11 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
 
 export const _text = textHandler(false)
 export const _html = textHandler(true)
+
+// Remove the content of an element which prints with `.replace`.  This must run before the children
+// are walked.  Otherwise their directives would be left running without their elements.
+export const _clearOnReplace: DirectiveHandler = (_ctx, el, [, , mods]) => {
+  if (mods.has(TEXT_MOD_REPLACE)) {
+    el.replaceChildren()
+  }
+}

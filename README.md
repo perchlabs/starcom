@@ -164,9 +164,10 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 | -------- | ----------- |
 | `.append` | print after the existing content (default) |
 | `.prepend` | print before the existing content |
+| `.replace` | remove the existing content, including its directives |
 | `.once` | print the first value and ignore later changes |
 
-`.append` and `.prepend` are ignored on a `<meta>`.  An element can have more than one text directive.
+`.append`, `.prepend` and `.replace` are ignored on a `<meta>`.  An element can have more than one text directive.
 
 ```html
 <div $name="'world'" %%name>Hello </div>

@@ -31,7 +31,7 @@ import {
 } from './directives_branch/_promise.ts'
 import { _as } from './directives_branch/_as.ts'
 
-import { _text, _html } from './directives/_text.ts'
+import { _text, _html, _clearOnReplace } from './directives/_text.ts'
 import { _event } from './directives/_event.ts'
 import { _attribute } from './directives/_attribute.ts'
 
@@ -124,6 +124,9 @@ const containerPreWalk = makeWalkDefinition({
 
   '#': _receiver,
   '##': _receiver,
+
+  '%%': _clearOnReplace,
+  '!!': _clearOnReplace,
 })
 
 // Directives which work the same on a `<meta>` as on any other element.
