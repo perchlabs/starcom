@@ -6,29 +6,44 @@ import {
   createDocumentFragment,
   PromiseResolve,
   deleteRange,
+  logWarn,
 } from '../../common.ts'
 import {
   STORE_DEFAULT_INDEX,
+  MOD_ONCE,
+  TEXT_MOD_PREPEND,
 } from '../reference.ts'
+import { hasPlacement } from '../placement.ts'
 
 // Shared by `%%` (text) and `!!` (html).  Whether content is HTML is fixed by the operator, never
 // by a modifier.
 const textHandler = (isHTML: boolean): DirectiveHandler => (
   ctx,
   elRoot,
-  [exp, camel],
+  [exp, camel, mods, , , full],
 ) => {
   const exprReal = camel ?? exp
 
   const [start, end] = [new Text, new Text]
-  elRoot[isMetaElement(elRoot) ? 'before' : 'append'](start, end)
+  // A `<meta>` prints in its own place, as it has no content to place anything in.
+  if (isMetaElement(elRoot)) {
+    if (hasPlacement(mods)) {
+      logWarn(`Placement of '${full}' is ignored on <meta>`)
+    }
+    elRoot.before(start, end)
+  } else {
+    // Existing content is never removed, as its directives would be left running.
+    elRoot[mods.has(TEXT_MOD_PREPEND) ? 'prepend' : 'append'](start, end)
+  }
 
   // Each evaluation takes a ticket.  A result is only written if no newer evaluation has started
   // while it was awaiting, and teardown makes any pending result stale.
   let latestRun = 0
   ctx.onTeardown(() => latestRun++)
 
-  ctx.effect(async () => {
+  // Outside an effect nothing is tracked, so the value is only printed once.
+  const schedule: (fn: () => Promise<void>) => void = mods.has(MOD_ONCE) ? setTimeout : ctx.effect
+  schedule(async () => {
     const run = ++latestRun
     const valResolved = await PromiseResolve(ctx.eval(exprReal || STORE_DEFAULT_INDEX))
     if (run === latestRun) {

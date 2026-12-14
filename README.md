@@ -82,8 +82,8 @@ Element IDs are sandboxed via shadow dom.
 | ------ | ----------- |
 | [`$`](#reactive-data) | reactive data |
 | [`@`](#event-handler) | event handler |
-| [`%%`](#print-clean-text)<br>[`$%%`](#print-clean-text) | text (clean text) |
-| [`!!`](#print-raw-html)<br>[`$!!`](#print-raw-html) | html (unescaped HTML) |
+| [`%%`](#print-clean-text) | text (clean text) |
+| [`!!`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
 | [`?`](#parameters) | parameter (offers special case ?class and ?style) |
 | [`()`](#reactive-effect) | effect runner |
@@ -158,6 +158,20 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 
 ### Text Handling
 
+`%%` and `!!` print after the existing content of their element.  On a `<meta>` they print in its place instead.
+
+| Modifier | Description |
+| -------- | ----------- |
+| `.append` | print after the existing content (default) |
+| `.prepend` | print before the existing content |
+| `.once` | print the first value and ignore later changes |
+
+`.append` and `.prepend` are ignored on a `<meta>`.  An element can have more than one text directive.
+
+```html
+<div $name="'world'" %%name>Hello </div>
+```
+
 #### Print clean text
 
 ```html
@@ -165,9 +179,8 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 ```
 
 ```html
-<!-- Declare and print in one directive -->
-<div $%%count="0"></div>
-<div @click="count++">Increment</div>
+<!-- Declare and print on one element -->
+<div $count="0" %%count @click="count++"></div>
 ```
 
 ```html
@@ -178,11 +191,6 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 
 ```html
 <div $val="'<div>hello</div>'" !!val></div>
-```
-
-```html
-<!-- Assign to default Symbol.  Print default Symbol -->
-<div $="'<div>hello</div>'" !!></div>
 ```
 
 ```html
@@ -265,7 +273,7 @@ Declare a receiver with `#name` (local to the component) or `##name` (global to 
 <meta |%%count="#count-box">
 <span #count-box></span>
 
-<!-- Use .append or .prepend instead of replacing the content -->
+<!-- Use .append or .prepend to add each new value instead of replacing the content -->
 <meta $line.calc="() => `<li>${count}</li>`" |!!line.append="#log">
 <ul #log></ul>
 ```

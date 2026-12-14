@@ -11,6 +11,7 @@ import type {
 } from './reference.ts'
 import {
   isMetaElement,
+  ObjectFromEntries,
   ObjectKeys,
 } from '../common.ts'
 import {
@@ -34,11 +35,12 @@ import { _text, _html } from './directives/_text.ts'
 import { _event } from './directives/_event.ts'
 import { _attribute } from './directives/_attribute.ts'
 
-import { _data, withData } from './directives/_data.ts'
+import { _data } from './directives/_data.ts'
 import { _cssprop } from './directives/_cssprop.ts'
 import { _data_cssprop } from './directives/_data_cssprop.ts'
 import { _effect } from './directives/_effect.ts'
-import { _receiver, _receiverMeta } from './directives/_receiver.ts'
+import { _ignored } from './directives/_ignored.ts'
+import { _receiver } from './directives/_receiver.ts'
 import { _pipe, OP_PIPE_TEXT, OP_PIPE_HTML } from './directives/_pipe.ts'
 
 type HandlerMap = Record<string, DirectiveHandler>
@@ -49,7 +51,7 @@ type RunDefinition = [DirectiveDef, DirectiveHandler]
 export const walk = (ctx: Context, el: Element): WalkableReturn => {
   let def: DirectiveDef | undefined
 
-  let walkPreDef: WalkDefinition, walkPostDef: WalkDefinition
+  let walkDefList: [WalkDefinition, WalkDefinition]
 
   const isContainer = !isMetaElement(el)
   if (isContainer) {
@@ -58,12 +60,12 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
         return handler(ctx, el, def)
       }
     }
-    [walkPreDef, walkPostDef] = [containerPreWalk, containerPostWalk]
+    walkDefList = [containerPreWalk, containerPostWalk]
   } else {
-    [walkPreDef, walkPostDef] = [voidPreWalk, voidPostWalk]
+    walkDefList = [voidPreWalk, voidPostWalk]
   }
 
-  const [runPre, runPost] = [walkPreDef, walkPostDef].map(
+  const [runPre, runPost] = walkDefList.map(
     ([reFilter, map]: WalkDefinition) =>
     getDirectives(el, reFilter).
     map(def => map[def[DIR_OP]] ? [def, map[def[DIR_OP]]] as RunDefinition : null).
@@ -97,7 +99,7 @@ export const walkChildren = (ctx: Context, node: ContextableNode = ctx.walkable)
 }
 
 const makeWalkDefinition = (map: HandlerMap): WalkDefinition => [
-  new RegExp('^' + ObjectKeys(map).map(k => RegExp.escape(k)).join('|')),
+  new RegExp(`^(${ObjectKeys(map).map(k => RegExp.escape(k)).join('|')})`),
   map,
 ]
 
@@ -116,45 +118,41 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
   [OP_DELETE, _promise],
 ]
 
-const _data_text = withData(_text)
-const _data_html = withData(_html)
-
 const containerPreWalk = makeWalkDefinition({
-  '#': _receiver,
-  '##': _receiver,
-
   $: _data,
   '$--': _data_cssprop,
-  '$%%': _data_text,
-  '$!!': _data_html,
+
+  '#': _receiver,
+  '##': _receiver,
 })
 
-const containerPostWalk = makeWalkDefinition({
+// Directives which work the same on a `<meta>` as on any other element.
+const sharedPostWalk: HandlerMap = {
   '()': _effect,
-  '?': _attribute,
-  '@': _event,
   '--': _cssprop,
   '%%': _text,
   '!!': _html,
   [OP_PIPE_TEXT]: _pipe,
   [OP_PIPE_HTML]: _pipe,
+}
+
+const containerPostWalk = makeWalkDefinition({
+  ...sharedPostWalk,
+  '?': _attribute,
+  '@': _event,
 })
 
 const voidPreWalk = makeWalkDefinition({
-  '#': _receiverMeta,
-  '##': _receiverMeta,
-
   $: _data,
   '$--': _data_cssprop,
-  '$%%': _data_text,
-  '$!!': _data_html,
 })
 
 const voidPostWalk = makeWalkDefinition({
-  '()': _effect,
-  '--': _cssprop,
-  '%%': _text,
-  '!!': _html,
-  [OP_PIPE_TEXT]: _pipe,
-  [OP_PIPE_HTML]: _pipe,
+  ...sharedPostWalk,
+
+  '#': _ignored,
+  '##': _ignored,
+  '?': _ignored,
+  '@': _ignored,
+  ...ObjectFromEntries(branchDirs.map(([op]) => [op, _ignored])),
 })

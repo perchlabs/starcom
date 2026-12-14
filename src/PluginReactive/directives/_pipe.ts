@@ -3,8 +3,6 @@ import type {
 } from '../reference.ts'
 import {
   STORE_DEFAULT_INDEX,
-  TEXT_MOD_APPEND,
-  TEXT_MOD_PREPEND,
 } from '../reference.ts'
 import {
   createDocumentFragment,
@@ -12,6 +10,7 @@ import {
   logWarn,
 } from '../../common.ts'
 import { KEBAB } from '../../directive.ts'
+import { place } from '../placement.ts'
 import { registryFor } from '../registry.ts'
 
 export const OP_PIPE_TEXT = '|%%'
@@ -38,10 +37,6 @@ export const _pipe: DirectiveHandler = (
   const registry = registryFor(ctx, targetOp)
 
   const isHTML = op === OP_PIPE_HTML
-  const method: 'append' | 'prepend' | 'replaceChildren' =
-    mods.has(TEXT_MOD_APPEND) ? 'append' :
-    mods.has(TEXT_MOD_PREPEND) ? 'prepend' :
-    'replaceChildren'
 
   // The latest value is kept so that a receiver which registers later (or replaces the previous one)
   // still receives it.  Each value is delivered at most once per receiver so that `.append` and
@@ -53,7 +48,7 @@ export const _pipe: DirectiveHandler = (
   const deliver = (receiver: Element | undefined) => {
     if (receiver && latest !== undefined && delivered.get(receiver) !== version) {
       delivered.set(receiver, version)
-      receiver[method](isHTML ? createDocumentFragment(latest) : latest)
+      place(mods, receiver, isHTML ? createDocumentFragment(latest) : latest)
     }
   }
 

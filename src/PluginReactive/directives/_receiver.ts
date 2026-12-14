@@ -1,7 +1,6 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
-import { DIR_FULL } from '../../reference.ts'
 import { registryFor } from '../registry.ts'
 import { logWarn } from '../../common.ts'
 
@@ -34,9 +33,4 @@ export const _receiver: DirectiveHandler = (
   el.id = kebab
 
   ctx.onTeardown(registryFor(ctx, op).register(kebab, el))
-}
-
-// Receivers are not allowed on `<meta>` elements because they are removed after being walked.
-export const _receiverMeta: DirectiveHandler = (_ctx, _el, def) => {
-  logWarn(`Receiver '${def[DIR_FULL]}' is ignored on <meta>`)
 }

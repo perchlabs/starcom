@@ -58,7 +58,7 @@ const blockOps = {
   [Block.Then]: OP_THEN,
   [Block.Catch]: OP_CATCH,
 }
-const rePipe = /^\|(%%|!!)/
+const rePrint = /^\|?(%%|!!)/
 
 
 const removePromiseDirectives = (el: Element) =>
@@ -129,7 +129,7 @@ export const _promise: BranchDirectiveHandler = (
   if (!isAwaitOp && !hasResultBlock) {
     blkSpecs[Block.Then] = [elRoot, '']
     // A piped result is printed by its receiver instead.  (The response body can only be read once.)
-    if (!getDirectives(elRoot, rePipe).length) {
+    if (!getDirectives(elRoot, rePrint).length) {
       elRoot.setAttribute('!!', '')
     }
   }
