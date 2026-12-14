@@ -9,10 +9,10 @@ type handlerFunc = ($event: Event) => any
 export const _event: DirectiveHandler = (
   ctx,
   el,
-  {
-    camel,
+  [
     exp,
-  },
+    camel,
+  ],
 ) => {
   if (!camel) {
     return
@@ -30,6 +30,6 @@ export const _event: DirectiveHandler = (
 
   if (handler) {
     el.addEventListener(camel, handler)
-    ctx.push(() => el.removeEventListener(camel, handler))
+    ctx.onTeardown(() => el.removeEventListener(camel, handler))
   }
 }

@@ -14,7 +14,7 @@ type Branch = [
 export const _if: BranchDirectiveHandler = (
   ctxRoot,
   el,
-  {exp},
+  [exp],
 ) => {
   const branches: Branch[] = [[el, exp]]
 

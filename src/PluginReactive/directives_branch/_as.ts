@@ -6,6 +6,7 @@ import {
   isTemplateElement,
   isValidComponentName,
   isValidComponentPath,
+  logWarn,
 } from '../../common.ts'
 import {
   makeElementAs,
@@ -15,15 +16,15 @@ import { walk } from '../walk.ts'
 export const _as: BranchDirectiveHandler = (
   ctx,
   el,
-  {exp},
+  [exp],
 ) => {
   const {man} = ctx
   if (!exp) {
-    console.warn(`[*as] empty expression`)
+    logWarn(`[*as] empty expression`)
     return
   }
   if (!isTemplateElement(el)) {
-    console.warn(`[*as] not a template`)
+    logWarn(`[*as] not a template`)
     return
   }
 

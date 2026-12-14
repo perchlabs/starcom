@@ -10,7 +10,8 @@ import {
 export const getDirectives = (el: Element, reFilter?: RegExp) =>
   attributeEntries(el).
   filter(([k]) => reFilter?.test(k) ?? true).
-  flatMap(item => createDirectiveDefinition(...item) ?? [])
+  map(item => createDirectiveDefinition(...item)).
+  filter(def => !!def)
 
 export const pullDir = (el: Element, key: string) => {
   const attr = pullAttr(el, key)
@@ -19,7 +20,10 @@ export const pullDir = (el: Element, key: string) => {
   }
 }
 
-const reDirectiveExpand = /^(?<op>\*[a-z]+)|(?<op>\$|\$--|\$%%|\$!!|--|%%|!!|@|\?|\||\(\))(?<kebab>[a-z]+(-[a-z0-9]+)*)?(?<mods>(\.[a-z0-9\(\)]+)*)$/
+// Regex source for a kebab-case name.  Shared with other parsers which accept the same names.
+export const KEBAB = '[a-z]+(-[a-z0-9]+)*'
+
+const reDirectiveExpand = new RegExp(String.raw`^(?<op>\*[a-z]+)|(?<op>\$|\$--|\$%%|\$!!|--|%%|!!|@|\?|\||\|%%|\|!!|##|#|\(\))(?<kebab>${KEBAB})?(?<mods>(\.[a-z0-9\(\)]+)*)$`)
 
 const reMod = /^\.(?<mod>[a-z]+)((?:\()(?<arg>[a-z0-9]+)(?:\)))?$/g
 
@@ -45,13 +49,13 @@ export const createDirectiveDefinition = (full: string, exp: string): DirectiveD
       mods.set(mod, arg)
     }
 
-    return {
-      full,
+    return [
+      exp.trim(),
+      kebab ? kebabToCamel(kebab) : undefined,
+      mods,
       op,
       kebab,
-      camel: kebab ? kebabToCamel(kebab) : undefined,
-      exp: exp.trim(),
-      mods,
-    }
+      full,
+    ] as DirectiveDef
   }
 }

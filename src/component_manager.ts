@@ -16,7 +16,6 @@ import type {
   // FormAssociatedCallback,
   // FormDisabledCallback,
   // FormStateRestoreCallback,
-
 } from './reference.ts'
 import {
   FILE_POSTFIX,
@@ -130,8 +129,9 @@ const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
   return tpl
 }
 
-const throwFetchError = (path: string, reason: string) =>
-  new Error(`Component '${path}', ${reason}`)
+const throwFetchError = (path: string, reason: string): never => {
+  throw new Error(`Component '${path}', ${reason}`)
+}
 
 const defineComponent = async (man: ComponentManager, plugins: PluginManager, def: ComponentDef) => {
   const {name, tpl} = def
@@ -145,7 +145,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   const modes: Record<string, string | null> = {}
   for (const dir of ArrayFrom(params)) {
-    const {op, camel, exp} = dir
+    const [exp, camel, , op] = dir
 
     if (op === '+' && camel) {
       params.delete(dir)

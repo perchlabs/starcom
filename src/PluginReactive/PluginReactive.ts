@@ -30,6 +30,7 @@ import {
   ObjectEntriesEach,
   isUserKey,
   uniqueArr,
+  logWarn,
 } from '../common.ts'
 import {
   computed as $computed,
@@ -141,7 +142,7 @@ const parseParams = (funcs: FunctionRecord, params: ComponentParams): PropDefs =
   const propDefs: PropDefs = {}
 
   for (const dir of ArrayFrom(params)) {
-    const {op, camel, kebab, exp, mods} = dir
+    const [exp, camel, mods, op, kebab] = dir
 
     if (op === '$' && kebab && camel) {
       params.delete(dir)
@@ -153,7 +154,7 @@ const parseParams = (funcs: FunctionRecord, params: ComponentParams): PropDefs =
         pipe = v => Math.round(Number(v ?? eVal) || 0)
       } else if (mods.has('bool')) {
         if (exp) {
-          console.warn(`bool parameter '${camel}' cannot have default value`)
+          logWarn(`bool parameter '${camel}' cannot have default value`)
         }
         pipe = v => v != null
       } else {

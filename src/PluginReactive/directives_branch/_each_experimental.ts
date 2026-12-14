@@ -8,6 +8,7 @@ import {
   isObject,
   isArray,
   pullAttr,
+  logWarn,
 } from '../../common.ts'
 import { evaluate } from '../expression.ts'
 import { nextWalkable, contextableParent, parentAndAnchor } from '../utils.ts'
@@ -25,11 +26,11 @@ export const _each: BranchDirectiveHandler = (
   el,
   dir,
 ) => {
-  const {exp} = dir
+  const [exp] = dir
 
   const inMatch = exp.match(forAliasRE)
   if (!inMatch) {
-    console.warn(`[*each] invalid expression: ${exp}`)
+    logWarn(`[*each] invalid expression: ${exp}`)
     return
   }
 
@@ -61,7 +62,7 @@ export const _each: BranchDirectiveHandler = (
 
   let [parent, anchor] = parentAndAnchor(el, dir)
   if (!parent) {
-    console.warn('[*each] no parent')
+    logWarn('[*each] no parent')
     return
   }
 

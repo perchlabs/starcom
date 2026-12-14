@@ -32,6 +32,7 @@ export const ObjectFromEntries = Object.fromEntries
 export const ObjectDefineProperty = Object.defineProperty
 export const ArrayFrom = Array.from
 export const PromiseResolve = Promise.resolve.bind(Promise)
+export const logWarn = console.warn.bind(console)
 
 export const createElement = document.createElement.bind(document)
 
@@ -121,22 +122,6 @@ export const observeMutations = (target: Node, callback: MutationCallback) =>
       subtree: true,
     })
 
-export const AbortablePromise = <T>(
-  raw: Promise<T>,
-  {signal}: { signal: AbortSignal },
-): Promise<T> => {
-  const {promise, reject} = Promise.withResolvers<T>()
-  const race = Promise.race([raw, promise])
-
-  if (signal.aborted) {
-    reject(AbortablePromise.Canceled)
-  }
-
-  signal.addEventListener('abort', () => reject(AbortablePromise.Canceled))
-
-  return race
-}
-AbortablePromise.Canceled = Symbol()
 
 export const isPromisePending = (p: Promise<any>) => {
   const t = {}

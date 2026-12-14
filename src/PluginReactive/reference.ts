@@ -2,6 +2,9 @@ import type {
   ComponentManager,
   DirectiveDef,
 } from '../reference.ts'
+import type {
+  Registry,
+} from './registry.ts'
 
 export type DataRecord = Record<string | symbol, any>
 export type ComputedFunction = () => any
@@ -16,12 +19,14 @@ export interface Context {
   ptr: ContextableNode
   walkable: ContextableNode
   start: Text | ContextableNode
+  // Local receiver registry, shared by every context of one component.
+  readonly registry: Registry
 
   mount(root: ContextableNode, anchor: Node): Context
   scope(el: Element, data?: DataRecord): Context
   teardown(): void
 
-  push: (fn: () => void) => void
+  onTeardown: (fn: () => void) => void
   effect: (fn: EffectFunc, cleanup?: () => void) => void
   eval: (exp: string | symbol, data?: DataRecord | null) => unknown
   data: DataRecord
@@ -52,7 +57,6 @@ export type STORE_TYPE = typeof STORE_MOD_VAR | typeof STORE_MOD_CALC | typeof S
 export const storeMods = new Set<STORE_TYPE>([STORE_MOD_VAR, STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE])
 
 
-export const TEXT_MOD_HTML = 'html'
 // orientation
 export const TEXT_MOD_INNER = 'inner'
 export const TEXT_MOD_OUTER = 'outer'

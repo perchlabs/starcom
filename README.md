@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.2k` minified
-- `9.3k` gzipped
+- `21.9k` minified
+- `9.6k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -24,7 +24,7 @@ Create a template with a `*com` attribute. It will be registered as a custom ele
 </template>
 
 <!-- Use the custom element normally anywhere, even from within another framework. -->
-<my-component><my-component>
+<my-component></my-component>
 ```
 
 For the event lifecycle use the element callbacks `attributeChangedCallback`, `connectedCallback`, `disconnectedCallback`.
@@ -87,8 +87,10 @@ Element IDs are sandboxed via shadow dom.
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
 | [`?`](#parameters) | parameter (offers special case ?class and ?style) |
 | [`()`](#reactive-effect) | effect runner |
+| [`#`](#piping)<br>[`##`](#piping) | receiver (local / global) |
+| [`\|%%`](#piping)<br>[`\|!!`](#piping) | pipe text / html to a receiver |
 
-### Essential Examples:
+### Essential Examples
 
 ```html
 <!-- Declare count to zero, prints count, increments count on click -->
@@ -145,10 +147,10 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 <!-- Normal store counter -->
 <button @click="normal++"><meta %%normal> times</button>
 
-<!-- Changes will be syncronized across all elements of the same name. -->
+<!-- Changes will be synchronized across all elements of the same name. -->
 <button @click="share++"><meta %%share> times</button>
 
-<!-- Will be both syncronized and persisted across all instances of this web component. -->
+<!-- Will be both synchronized and persisted across all instances of this web component. -->
 <button @click="persist++" %%="`${persist} times`"></button>
 
 <div>You have clicked a total of <meta %%total> times</div>
@@ -249,12 +251,58 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 </template>
 ```
 
+### Piping
+
+**Experimental.** Pipe a value to a receiver element elsewhere, including inside other components.
+
+Declare a receiver with `#name` (local to the component) or `##name` (global to the page).  The name also becomes the element `id`.  Send to it with `|%%` (text) or `|!!` (html), using `#name` or `##name` as the value.
+
+```html
+<meta $count=0>
+<button @click="count++">Increment</button>
+
+<!-- Pipe the text of count to the local receiver -->
+<meta |%%count="#count-box">
+<span #count-box></span>
+
+<!-- Use .append or .prepend instead of replacing the content -->
+<meta $line.calc="() => `<li>${count}</li>`" |!!line.append="#log">
+<ul #log></ul>
+```
+
+Global receivers can be reached from any component.  An unnamed pipe sends the default store value, so a fetch result can be placed out-of-band.
+
+```html
+<div *get="/cart.html" |!!="##cart"></div>
+
+<cart-panel></cart-panel>
+
+<template *com="cart-panel">
+  <div ##cart></div>
+</template>
+```
+
+A receiver that appears later (or reappears with `*if`) receives the latest value.  If several receivers share a name, the newest one receives.
+
 ### Branch Directives
 
-- `*if` and (`*else`, `*else-if`)
-- [Promises and Fetch](#promise-and-fetch) (`*await`, `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete`) and (`*then` `*catch`)
+- [*if](#conditionals) and (`*else`, `*else-if`)
+- [Promises and Fetch](#promises-and-fetch) (`*await`, `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete`) and (`*then` `*catch`)
 - [*each](#loop-iteration)
 - [*as](#dynamic-element-creation)
+
+### Conditionals
+
+`*else-if` and `*else` elements must directly follow an `*if` or `*else-if` sibling.
+
+```html
+<meta $count=0>
+<button @click="count++">Increment</button>
+
+<div *if="count === 0">Zero</div>
+<div *else-if="count < 5">Less than five</div>
+<div *else>Five or more</div>
+```
 
 ### Loop Iteration
 
@@ -267,7 +315,7 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 ### Promises and Fetch
 
-`*await`, `*then`, `catch` promise handling with [Svelte-like](https://svelte.dev/docs/svelte/await) syntax.
+`*await`, `*then`, `*catch` promise handling with [Svelte-like](https://svelte.dev/docs/svelte/await) syntax.
 
 ```html
 <meta
@@ -287,7 +335,7 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `!!` raw html directive can be used to print it.
 
-**Note**: More features such as OOP (out-of-band) html fragment placement, and event handling initiators will be coming later.  For the moment this is merely a proof of concept that Svelte-like and HTMX-like syntax can coexist by using unnamed default store values.
+**Note**: More features such as OOB (out-of-band) html fragment placement, and event handling initiators will be coming later.  For the moment this is merely a proof of concept that Svelte-like and HTMX-like syntax can coexist by using unnamed default store values.
 
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->
@@ -368,7 +416,7 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
 
   <widget-component-one></widget-component-one>
   <widget-component-two></widget-component-two>
-  <widget-component-two></widget-component-three>
+  <widget-component-three></widget-component-three>
 </template>
 ```
 
@@ -446,6 +494,7 @@ You may also use a dynamic CSS `@import` within the `style` tag of each of your 
 
 ```html
 <!DOCTYPE html>
+<html>
   <head>
     <!-- *com on a link or style will cause it to be attached to all components "piercing" it. -->
     <link *com rel="stylesheet" href="/style/bootstrap-5.3.2.min.css">
@@ -453,4 +502,5 @@ You may also use a dynamic CSS `@import` within the `style` tag of each of your 
       @import url("/style/test.css");
     </style>
   </head>
+</html>
 ```

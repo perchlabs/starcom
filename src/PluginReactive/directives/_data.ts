@@ -4,6 +4,7 @@ import type {
 import {
   isObject,
   ObjectEntriesEach,
+  logWarn,
 } from '../../common.ts'
 import {
   STORE_MOD_VAR,
@@ -13,11 +14,11 @@ import {
 export const _data: DirectiveHandler = (
   ctx,
   _el,
-  {
+  [
+    exp,
     camel,
     mods,
-    exp,
-  },
+  ],
 ) => {
   const [mod = STORE_MOD_VAR] = storeMods.intersection(mods)
   const store = ctx[mod]
@@ -32,6 +33,13 @@ export const _data: DirectiveHandler = (
       throw ''
     }
   } catch (e) {
-    console.warn(`[$${camel}]`, e)
+    logWarn(`[$${camel}]`, e)
   }
+}
+
+// Combine `$` with another directive: define the data first, then run the handler on the same
+// definition.  Used for `$%%` and `$!!`.
+export const withData = (handler: DirectiveHandler): DirectiveHandler => (ctx, el, def) => {
+  _data(ctx, el, def)
+  handler(ctx, el, def)
 }
