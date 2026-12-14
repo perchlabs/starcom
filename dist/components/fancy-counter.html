@@ -1,5 +1,5 @@
 
-<param $name>
+<param $name="'counter'">
 <param $count.int=0>
 
 <meta
@@ -9,8 +9,7 @@
 >
 
 <main>
-  <h3>Counter: <meta %%name>
-  </h3>
+  <h3><meta %%name>:</h3>
 
   <section>
     <button @click="count--">(-)<sub>1</sub></button>
