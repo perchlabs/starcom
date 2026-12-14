@@ -14,11 +14,11 @@ import {
 export const _data: DirectiveHandler = (
   ctx,
   _el,
-  {
+  [
+    exp,
     camel,
     mods,
-    exp,
-  },
+  ],
 ) => {
   const [mod = STORE_MOD_VAR] = storeMods.intersection(mods)
   const store = ctx[mod]

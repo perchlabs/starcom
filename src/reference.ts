@@ -129,14 +129,23 @@ export type PluginConstructParams = {
 export type ModuleExports = Record<string, any>
 export type ComponentParams = Set<DirectiveDef>
 
-export type DirectiveDef = {
-  full: string
-  op: string
-  kebab?: string
-  camel?: string
-  exp: string
-  mods: Map<string, string | undefined>
-}
+// Ordered by how often each field is read, so that destructuring needs few holes.
+export type DirectiveDef = [
+  exp: string,
+  camel: string | undefined,
+  mods: Map<string, string | undefined>,
+  op: string,
+  kebab: string | undefined,
+  full: string,
+]
+
+// Indexes into a DirectiveDef tuple.  esbuild inlines these, so they cost nothing in the bundle.
+export const DIR_EXP = 0
+export const DIR_CAMEL = 1
+export const DIR_MODS = 2
+export const DIR_OP = 3
+export const DIR_KEBAB = 4
+export const DIR_FULL = 5
 
 export interface RawComponent extends HTMLElement {
   attributeChangedCallback?(...args: Parameters<AttributeChangedCallback>): CustomElementCallbackReturn

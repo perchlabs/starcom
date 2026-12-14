@@ -28,7 +28,7 @@ const reTarget = new RegExp(`^(?<op>##?)(?<name>${KEBAB})$`)
 export const _pipe: DirectiveHandler = (
   ctx,
   _el,
-  {full, op, camel, exp, mods},
+  [exp, camel, mods, op, , full],
 ) => {
   const {op: targetOp, name} = exp.match(reTarget)?.groups ?? {}
   if (!name) {

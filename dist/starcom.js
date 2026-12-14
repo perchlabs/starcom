@@ -1,1 +1,2082 @@
-var W="*com",Ee=".html",Te=".starcom",ht="constructor",O="attributeChangedCallback",N="connectedCallback",F="disconnectedCallback";var qe="formAssociated",Q="observedAttributes";var Rt=e=>typeof e=="boolean",Dt=e=>typeof e=="number",L=e=>typeof e=="string",ce=e=>typeof e=="symbol",St=e=>e?.constructor?.name==="AsyncFunction",w=e=>typeof e=="function",ze=Array.isArray,K=e=>typeof e=="object"&&e!==null&&!ze(e);var Pe=e=>e?.nodeType===1;var xe=e=>e instanceof ShadowRoot,Z=e=>e?.nodeName==="META",U=e=>e?.nodeName==="TEMPLATE",J=Object.assign,H=Object.keys,le=Object.values,vn=Object.entries,kt=Object.fromEntries,ve=Object.defineProperty,R=Array.from,ee=Promise.resolve.bind(Promise),_=document.createElement.bind(document),Y=e=>e.nodeName.toLowerCase(),V=(e,t)=>vn(e).forEach(t),Xe=new RegExp(`.*?(([a-z]+)(-[a-z0-9]+)+)(${Ee}|${Te})$`),wt=e=>Xe.test(e),te=e=>/^[a-z]+(\-[a-z0-9]+)+$/.test(e.toLowerCase()),_t=e=>e.startsWith("./")||e.startsWith("/"),he=e=>e!==ht&&!e.startsWith("$"),Ge=(e,t)=>e.hasAttribute(t)??!1,pe=(e,t)=>{let n=e.getAttribute(t);return n!=null&&(e.removeAttribute(t),n=n.trim()),n},ne=e=>R(e.attributes).map(({name:t,value:n})=>[t,n]),Re=(...e)=>[...new Set(e.flat())],de=e=>e.content.cloneNode(!0),k=(e,t)=>R(e.querySelectorAll(t)??[]),Mt=(e,...t)=>R(e.children).filter(n=>t.includes(Y(n))),At=e=>e.replace(/([A-Z])/g,"-$1").toLowerCase(),Ot=e=>e.replace(/-./g,t=>t[1].toUpperCase());var Qe=(e,t=" ")=>e.split(t).filter(n=>n),Nt=e=>{let t=_("div");return t.appendChild(de(e)),R(t.innerHTML).reduce((n,r)=>r.charCodeAt(0)+(n<<6)+(n<<16)-n,0)},De=e=>{let t=_("template");return t.innerHTML=e,t.content},Se=(e,t,n)=>{let r=new Range;n?(r.setStartBefore(e),r.setEndAfter(t)):(r.setStartAfter(e),r.setEndBefore(t)),r.deleteContents()},ke=(e,t)=>new MutationObserver(t).observe(e,{childList:!0,subtree:!0}),Ft=e=>{let t={};return Promise.race([e,t]).then(n=>n===t,()=>!1)};var I=(e,t)=>ne(e).filter(([n])=>t?.test(n)??!0).flatMap(n=>Ht(...n)??[]),Lt=(e,t)=>{let n=pe(e,t);if(n!==null)return Ht(t,n)},Ze="[a-z]+(-[a-z0-9]+)*",hn=new RegExp(String.raw`^(?<op>\*[a-z]+)|(?<op>\$|\$--|\$%%|\$!!|--|%%|!!|@|\?|\||\|%%|\|!!|##|#|\(\))(?<kebab>${Ze})?(?<mods>(\.[a-z0-9\(\)]+)*)$`),Rn=/^\.(?<mod>[a-z]+)((?:\()(?<arg>[a-z0-9]+)(?:\)))?$/g,Ht=(e,t)=>{let n=e.match(hn);if(n){let{op:r,kebab:o,mods:s=""}=n.groups,a=new Map;for(let c of s.matchAll(Rn)){let{mod:p,arg:i}=c.groups;a.set(p,i)}return{full:e,op:r,kebab:o,camel:o?Ot(o):void 0,exp:t.trim(),mods:a}}};var It=e=>{let t=(n,r)=>e.flatMap(o=>o[n]?.(r)??[]);return{async start(n){await Promise.all(e.map(r=>r.start?.(n)))},async parse(n){for(let r of e)await r.parse?.(n)},async define(n){for(let r of e)await r.define?.(n)},construct(n){e.forEach(r=>r.construct?.(n))},[O](n,r){t(O,n).map(async o=>await o(...r))},[N](n){t(N,n).map(async r=>await r())},[F](n){t(F,n).map(async r=>await r())}}};var Dn="starcom",$t=e=>{let t=It(e),n={},r={},o=(a,c,p)=>(delete r?.[a],kn(s,t,{name:a,path:c,tpl:p})),s={lazy:r,async start(){return document.readyState==="loading"&&await new Promise(a=>document.addEventListener("DOMContentLoaded",a)),t.start(s)},has(a){return a=a.toLowerCase(),a in n||!!customElements.get(a)},resolve(a){let c=Xe.exec(a);if(!c)throw Error(`Resolve '${a}'`);let[,p,,,i]=c;return i===Te&&(a+=`/${p}${Ee}`),{name:p,path:import.meta.resolve(a)}},async define(a,c){return a=a?a.toLowerCase():`${Dn}-${Nt(c)}`,n[a]??=o(a,"",c)},async get(a,c){try{let{name:p,path:i}=s.resolve(a);return c??=await Sn(i),n[p]??=o(p,i,c)}catch(p){console.error(p)}}};return s},Sn=async e=>{let t=await fetch(e);t.ok||Je(e,`Status ${t.status}`),t.headers.get("Content-Type")?.startsWith("text/html")||Je(e,"Content-Type is not text/html");let n=await t.text();n.startsWith("<!DOCTYPE")&&Je(e,"Content started with <!DOCTYPE");let r=_("template");return r.innerHTML=n,r},Je=(e,t)=>{throw new Error(`Component '${e}', ${t}`)},kn=async(e,t,n)=>{let{name:r,tpl:o}=n,s=de(o);await t.parse({man:e,def:n,frag:s});let[a,c,p]=await wn(s),i={};for(let u of R(p)){let{op:m,camel:f,exp:g}=u;m==="+"&&f&&(p.delete(u),i[f]=g)}let l=_n(e,t,n,a,s,{mode:i?.mode??"closed",slotAssignment:i?.slotAssignment??void 0,delegatesFocus:"delegatesFocus"in i},{internals:"internals"in i});return await t.define({man:e,Com:l,Raw:a,frag:s,exports:c,params:p}),customElements.define(r,l,{extends:i?.extends??void 0}),n},wn=async e=>{let t=e.querySelector("script");t?.remove();let n=URL.createObjectURL(new Blob([t?.text??""],{type:"text/javascript"})),r=await import(n);URL.revokeObjectURL(n);let{default:o=class extends HTMLElement{},...s}=r,a=Mt(e,"param").flatMap(c=>(c.remove(),I(c)));return[o,s,new Set(a)]},_n=(e,t,n,r,o,s,a)=>{let c=class extends r{static[qe]=r[qe]??!1;static[Q]=[...r[Q]??[]];static def=n;_root=this.attachShadow(s);_internals=a.internals?this.attachInternals():void 0;constructor(){super(),this._root.append(o.cloneNode(!0)),t.construct({man:e,Com:c,Raw:r,el:this,root:this._root})}async[O](...p){t[O](this.#e,p),await super[O]?.(...p)}async[N](){t[N](this.#e),await super[N]?.()}async[F](){t[F](this.#e),await super[F]?.()}get#e(){return{Com:c,Raw:r,man:e,el:this,root:this._root}}};return c};var Bt={async define({Raw:{prototype:e},exports:t}){for(let n in t)he(n)&&(e[n]=t[n])},construct({el:e,root:t}){J(e,{$querySelector:n=>t.querySelector(n),$querySelectorAll:n=>k(t,n)})}};var Wt={async start(e){await tt(e,et(document)),ke(document,t=>tt(e,[...t].flatMap(n=>[...n.addedNodes]).filter(Pe).flatMap(n=>U(n)&&n.hasAttribute(W)?n:et(n))))},async parse({man:e,frag:t}){await tt(e,et(t))}},et=e=>k(e,`template[${CSS.escape(W)}]`),Mn=(e,t)=>Promise.all(e.map(n=>t(n))),tt=async(e,t)=>Mn(t,async n=>{let r=n.getAttribute(W);if(r)n.remove(),await(te(r)?e.define:e.get)(r,n);else{let o=await e.define(null,n);o&&n.replaceWith(_(o.name))}});var Ut={async parse({frag:e,def:{path:t}}){let n=(r,o,s,a)=>o+s+new URL(a,new URL("",t))+s;for(let r of k(e,"script"))r.text=r.text.replace(/(import|from)\s*("|')(\.{0,2}\/.*?[^\\])\2/g,n);for(let r of k(e,"style"))r.innerHTML=r.innerHTML.replace(/(@import)\s*("|')(\.{0,2}\/.*?[^\\])\2/g,n)}};var jt={async parse({man:e,frag:t}){await Vt(e,R(t.children))},construct({man:e,el:t,root:n}){let r=async s=>s.forEach(a=>{let c=e.lazy[Y(a)];c&&e.get(c.path)}),o=s=>{let a=k(s,":not(:defined)"),c=Y(s);return te(c)&&!e.has(c)&&a.push(s),a};t.$import=async s=>{if(L(s))return e.get(s);if(s instanceof HTMLSlotElement){let a=Vt(e,s.assignedElements?.()??s.children);return r(o(n)),a}},ke(n,s=>r([...s].flatMap(a=>[...a.addedNodes]).filter(Pe).flatMap(a=>o(a))))}},Vt=async(e,t)=>{let n="",r=!1;return t.flatMap(o=>{switch(Y(o)){case"base":o.remove(),n=o.getAttribute("href")??"",r=Ge(o,"lazy");break;case"source":o.remove();let s=o.getAttribute("src");if(s){let a=e.resolve(n+s),{name:c,path:p}=a;return e.has(c)||(r||Ge(o,"lazy")?e.lazy[c]=a:e.get(p)),{ident:a,attributes:kt(ne(o))}}}return[]})};var Kt,Yt={async start(e){Kt=await An()},construct({root:e}){e.adoptedStyleSheets.push(...Kt)}},An=async()=>{let e=On(document.head).map(async t=>t.sheet??new Promise((n,r)=>{t.addEventListener("load",()=>n(t.sheet),!1),t.addEventListener("error",()=>r(new Error("theme loading")),!1)}));return(await Promise.allSettled(e)).filter(t=>t?.status==="fulfilled").map(t=>t.value).map(t=>{let n=new CSSStyleSheet;return n.replaceSync(R(t.cssRules).map(r=>r.cssText).join(" ")),n})},On=e=>{let t=["STYLE","LINK"].map(n=>`${n}[${CSS.escape(W)}]`).join(",");return k(e,t)};function qt({update:e,notify:t,unwatched:n}){return{link:r,unlink:o,propagate:s,checkDirty:a,shallowPropagate:c};function r(i,l,u){let m=l.depsTail;if(m!==void 0&&m.dep===i)return;let f=m!==void 0?m.nextDep:l.deps;if(f!==void 0&&f.dep===i){f.version=u,l.depsTail=f;return}let g=i.subsTail;if(g!==void 0&&g.version===u&&g.sub===l)return;let b=l.depsTail=i.subsTail={version:u,dep:i,sub:l,prevDep:m,nextDep:f,prevSub:g,nextSub:void 0};f!==void 0&&(f.prevDep=b),m!==void 0?m.nextDep=b:l.deps=b,g!==void 0?g.nextSub=b:i.subs=b}function o(i,l=i.sub){let{dep:u,prevDep:m,nextDep:f,nextSub:g,prevSub:b}=i;return f!==void 0?f.prevDep=m:l.depsTail=m,m!==void 0?m.nextDep=f:l.deps=f,g!==void 0?g.prevSub=b:u.subsTail=b,b!==void 0?b.nextSub=g:(u.subs=g)===void 0&&n(u),f}function s(i,l){let u=i.nextSub,m;e:do{let f=i.sub,g=f.flags;if(g&60?g&12?g&4?!(g&48)&&p(i,f)?(f.flags=g|40,g&=1):g=0:f.flags=g&-9|32:g=0:(f.flags=g|32,l&&(f.flags|=8)),g&2&&t(f),g&1){let b=f.subs;if(b!==void 0){let E=(i=b).nextSub;E!==void 0&&(m={value:u,prev:m},u=E);continue}}if((i=u)!==void 0){u=i.nextSub;continue}for(;m!==void 0;)if(i=m.value,m=m.prev,i!==void 0){u=i.nextSub;continue e}break}while(!0)}function a(i,l){let u,m=0,f=!1;e:do{let g=i.dep,b=g.flags;if(l.flags&16)f=!0;else if((b&17)===17){let E=g.subs;e(g)&&(E.nextSub!==void 0&&c(E),f=!0)}else if((b&33)===33){u={value:i,prev:u},i=g.deps,l=g,++m;continue}if(!f){let E=i.nextDep;if(E!==void 0){i=E;continue}}for(;m--;){if(i=u.value,u=u.prev,f){let x=l.subs;if(e(l)){x.nextSub!==void 0&&c(x),l=i.sub;continue}f=!1}else l.flags&=-33;l=i.sub;let E=i.nextDep;if(E!==void 0){i=E;continue e}}return f&&!!l.flags}while(!0)}function c(i){do{let l=i.sub,u=l.flags;(u&48)===32&&(l.flags=u|16,(u&6)===2&&t(l))}while((i=i.nextSub)!==void 0)}function p(i,l){let u=l.depsTail;for(;u!==void 0;){if(u===i)return!0;u=u.prevDep}return!1}}var we=0,M=0,zt=0,q=0,ue=0,D,$=[],{link:nt,unlink:rt,propagate:Xt,checkDirty:Gt,shallowPropagate:ot}=qt({update(e){return"getter"in e?Zt(e):"currentValue"in e?Jt(e):(e.flags=1,!0)},notify(e){let t=ue,n=t;do if($[t++]=e,e.flags&=-3,e=e.subs?.sub,e===void 0||!(e.flags&2))break;while(!0);for(ue=t;n<--t;){let r=$[n];$[n++]=$[t],$[t]=r}},unwatched(e){e.flags&1?e.depsTail!==void 0&&(e.depsTail=void 0,e.flags=17,Me(e)):nn.call(e)}});function me(e){let t=D;return D=e,t}function z(e){return Ln.bind({currentValue:e,pendingValue:e,subs:void 0,subsTail:void 0,flags:1})}function _e(e){return Fn.bind({value:void 0,subs:void 0,subsTail:void 0,deps:void 0,depsTail:void 0,flags:0,getter:e})}function at(e){let t={fn:e,cleanup:void 0,subs:void 0,subsTail:void 0,deps:void 0,depsTail:void 0,flags:6},n=me(t);n!==void 0&&nt(t,n,0);try{++M,t.cleanup=t.fn()}finally{--M,D=n,t.flags&=-5}return Hn.bind(t)}function Qt(e){let t={deps:void 0,depsTail:void 0,flags:2},n=me(t);try{e()}finally{D=n,t.flags=0;let r=t.deps;for(;r!==void 0;){let o=r.dep;r=rt(r,t);let s=o.subs;s!==void 0&&(Xt(s,!!M),ot(s))}zt||en()}}function Zt(e){e.depsTail=void 0,e.flags=5;let t=me(e);try{++we,++M;let n=e.value;return n!==(e.value=e.getter(n))}finally{--M,D=t,e.flags&=-5,Me(e)}}function Jt(e){return e.flags=1,e.currentValue!==(e.currentValue=e.pendingValue)}function Nn(e){let t=e.flags;if(t&16||t&32&&Gt(e.deps,e)){if(e.cleanup&&(tn(e),!e.flags))return;e.depsTail=void 0,e.flags=6;let n=me(e);try{++we,++M,e.cleanup=e.fn()}finally{--M,D=n,e.flags&=-5,Me(e)}}else e.flags&&(e.flags=2)}function en(){try{for(;q<ue;){let e=$[q];$[q++]=void 0,Nn(e)}}finally{for(;q<ue;){let e=$[q];$[q++]=void 0,e.flags|=10}q=0,ue=0}}function Fn(){let e=this.flags;if(e&16||e&32&&(Gt(this.deps,this)||(this.flags=e&-33,!1))){if(Zt(this)){let n=this.subs;n!==void 0&&ot(n)}}else if(!e){this.flags=5;let n=me(this);try{++M,this.value=this.getter()}finally{--M,D=n,this.flags&=-5}}let t=D;return t!==void 0&&nt(this,t,we),this.value}function Ln(...e){if(e.length){if(this.pendingValue!==(this.pendingValue=e[0])){this.flags=17;let t=this.subs;t!==void 0&&(Xt(t,!!M),zt||en())}}else{if(this.flags&16&&Jt(this)){let n=this.subs;n!==void 0&&ot(n)}let t=D;return t!==void 0&&nt(this,t,we),this.currentValue}}function tn(e){let t=e.cleanup;e.cleanup=void 0;let n=D;D=void 0;try{t()}finally{D=n}}function Hn(){this.cleanup&&tn(this),nn.call(this)}function nn(){this.depsTail=void 0,this.flags=0,Me(this);let e=this.subs;e!==void 0&&rt(e)}function Me(e){let t=e.depsTail,n=t!==void 0?t.nextDep:e.deps;for(;n!==void 0;)n=rt(n,e)}var st="calc",it="sync",ct="save",rn=new Set(["var",st,it,ct]);var on="append",an="prepend",re=Symbol();var Ae=/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\['[^']*?']|\["[^"]*?"]|\[\d+]|\[[A-Za-z_$][\w$]*])*$/;var Oe=(e,t,n)=>{let r={...n,$data:t};try{return new Function(...H(r),`with($data) { return ${e}; }`)(...le(r))}catch(o){console.error("[run] ",e,o)}};var fe=e=>e?.parentNode,A=e=>e.nextElementSibling;var oe=(e,t)=>{let n=fe(e),r=new Comment(t?.op??"");return n&&n.insertBefore(r,e),[n,r]},sn=(e,t)=>{let n=_(t);return ne(e).forEach(r=>n.setAttribute(...r)),U(e)?n.append(e.cloneNode(!0).content):n.innerHTML=e.innerHTML,n};var cn=(e,t,{exp:n})=>{let r=[[t,n]],o,s;for(;(o=A(t))&&(s=null,pe(o,"*else")===""||(s=pe(o,"*else-if")));)o.remove(),r.push([o,s]);let[a,c]=oe(t);if(!a)return;let p=A(t);t.remove();let i,l=-1,u=()=>{i&&(a.insertBefore(c,i.start),i.teardown(),i=void 0)};return e.effect(()=>{for(let m=0;m<r.length;m++){let[f,g]=r[m];if(!g||e.eval(g)){m!==l&&(u(),i=e.scope(f).mount(a,c),c.remove(),l=m);return}}l=-1,u()},()=>{}),p};var In=/([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/,ln=/,([^,\}\]]*)(?:,([^,\}\]]*))?$/,$n=/^\(|\)$/g,Bn=/^[{[]\s*((?:[\w_$]+\s*,?\s*)+)[\]}]$/,pn=(e,t,n)=>{let{exp:r}=n,o=r.match(In);if(!o){console.warn(`[*each] expression: ${r}`);return}let s=o[2].trim(),a=o[1].trim().replace($n,"").trim(),c,p=!1,i="index",l;(l=a.match(ln))&&(a=a.replace(ln,"").trim(),i=l[1].trim()),(l=a.match(Bn))&&(c=l[1].split(",").map(T=>T.trim()),p=a[0]==="[");let[u,m]=oe(t,n),f=A(t);t.remove();let g=T=>{let y=[],P=0;if(ze(T))for(;P<T.length;P++)y.push(b(T[P],P));else if(Dt(T))for(;P<T;P++)y.push(b(P,P));else if(K(T))for(let d in T)y.push(b(T[d],P++,d));return y.map(d=>e.scope(t,d))},b=(T,y,P)=>{let v={};return c?c.forEach((d,C)=>v[d]=T[p?C:d]):v[a]=T,i&&(v[i]=P??y),v},E,x=()=>{E?.forEach(T=>T.teardown()),E=[]};return e.effect(()=>{try{x(),u=fe(m);let T=e.eval(s);E=g(T),E.forEach(y=>y.mount(u,m))}catch(T){console.error("[*each] ",T)}}),f};var Ne="*await",Wn="*then",Un="*catch",Fe="*get",dt="*query",Le="*post",He="*put",Ie="*patch",ut="*delete",Vn="get",jn="query",Kn="post",Yn="put",qn="patch",zn="delete",dn={[dt]:jn,[Fe]:Vn,[Le]:Kn,[He]:Yn,[Ie]:qn,[ut]:zn},ae="promise",X="then",G="catch",lt=e=>new RegExp("^"+le(e).map(RegExp.escape).join("|")),pt={[ae]:lt([Ne,Fe,Le,He,Ie]),[X]:lt([Wn]),[G]:lt([Un])},Xn=/^\|(%%|!!)/,Gn=e=>e in dn,Qn=(e,t)=>I(e,pt[t]).forEach(({full:n})=>e.removeAttribute(n)),j=(e,t,n)=>{let{op:r,exp:o}=n;if(!o)return;let s,a=t,c=Gn(r)?dn[r]:null;Qn(t,ae);let p={[ae]:[t,o]},i=(y,P)=>{if(a){if(I(a,pt[ae]).length)throw"";let v,[d]=I(a,pt[y]);return d&&(v=p[y]=[a,d.exp]),(v||P)&&(a=A(a)),v}},l=y=>i(y,!1),u=y=>i(y,!0);try{l(X)?l(G):u(G)||(l(X),l(G))}catch{}let[m,f]=oe(t);if(le(p).forEach(([y])=>y.remove()),!m)return a;let g=r===Ne,b=!!(p[X]||p[G]);!g&&!b&&(p[X]=[t,""],I(t,Xn).length||t.setAttribute("!!",""));let E=t!==p[X]?.[0]&&t!==p[G]?.[0],x,T=(y,P)=>{if(s?.teardown(),s=void 0,p[y]){let[v,d]=p[y],C={};y!==ae&&(C[d||re]=P);try{s=e.scope(v,C).mount(m,f)}catch(h){console.error(h)}}};return e.onTeardown(()=>x?.abort()),e.effect(async()=>{x?.abort();let{signal:y}=x=new AbortController;try{let P;if(c){let C=_t(o)?o:e.eval(o);if(!L(C))throw`Fetch ${c} URL is not a string`;P=fetch(C,{method:c,signal:y})}else P=ee(e.eval(o));E&&await Ft(P)&&!y.aborted&&T(ae);let v=X,d;try{d=await P}catch(C){v=G,d=C}y.aborted||T(v,d)}catch(P){console.error(P)}}),a};var un=(e,t,{exp:n})=>{let{man:r}=e;if(!n){console.warn("[*as] empty expression");return}if(!U(t)){console.warn("[*as] not a template");return}let o;e.effect(()=>{o?.remove(),o=void 0;let s=e.eval(n);if(!L(s))return;let a;if(te(s))a=s;else if(wt(s))try{let{name:c,path:p}=r.resolve(s);a=c,r.has(a)||r.get(p)}catch{return}else return;o=sn(t,a),ge(e,o),t.before(o)},()=>{o=void 0})};var mn=e=>(t,n,{camel:r,exp:o})=>{let s=r??o,[a,c]=[new Text,new Text];n[Z(n)?"before":"append"](a,c);let p=0;t.onTeardown(()=>p++),t.effect(async()=>{let i=++p,l=await ee(t.eval(s||re));if(i===p){let u=l instanceof Response?await l.text():l;if(i===p){let m=String(u??"");e?(Se(a,c,!1),c.before(De(m))):a.nodeValue=m}}})},$e=mn(!1),Be=mn(!0);var fn=(e,t,{camel:n,exp:r})=>{if(!n)return;let o;if(Ae.test(r)){let s=e.eval(r);w(s)&&(o=s)}else o=e.eval(`$event => ${r}`);o&&(t.addEventListener(n,o),e.onTeardown(()=>t.removeEventListener(n,o)))};var gn=(e,t,{exp:n,kebab:r})=>{if(!r)return;if(r==="class")return Zn(e,t,n);if(r==="style")return Jn(e,t,n);let o=n||r;e.effect(()=>{try{let s=e.eval(o);Rt(s)?s?t.setAttribute(r,""):t.removeAttribute(r):s==null?t.removeAttribute(r):s&&t.setAttribute(r,`${s}`)}catch(s){console.error(`[:${r}] `,s)}})},Zn=(e,t,n)=>{let r=Qe(t.className);e.effect(()=>{try{let o=e.eval(n),s=new Set(r);K(o)?V(o,([a,c])=>{c&&s.add(a)}):L(o)&&Qe(o).forEach(a=>s.add(a)),t.className=R(s).join(" ")}catch(o){console.error("[:class] ",o)}})},Jn=(e,t,n)=>{let r=t.getAttribute("style")||"";e.effect(()=>{try{let o=e.eval(n);t.setAttribute("style",r),L(o)?t.style.cssText=`${r}; ${o}`:K(o)&&V(o,([s,a])=>{a!=null&&t.style.setProperty(At(s),`${a}`)})}catch(o){console.error("[:style] ",o)}})};var se=(e,t,{camel:n,mods:r,exp:o})=>{let[s="var"]=rn.intersection(r),a=e[s];try{let c=e.eval(o);if(n)a([n,c]);else if(K(c))V(c,a);else throw""}catch(c){console.warn(`[$${n}]`,c)}},ft=e=>(t,n,r)=>{se(t,n,r),e(t,n,r)};var Ce=(e,t,{camel:n,kebab:r,exp:o,mods:s})=>{if(!n||!r)return;let a=o||n;if(!a)return;let c=`--${r}`,p,i;Z(t)&&(p=_("style"),t.before(p),i=xe(fe(p))?":host":"@scope"),e.effect(()=>{try{let l=e.eval(a);s.has("escape")&&(l=`"${CSS.escape(l)}"`),p?p.textContent=`${i} { ${c}: ${l}; }`:t?.style.setProperty(c,l)}catch(l){console.error(`[${c}] `,l)}})};var gt=(e,t,n)=>{se(e,t,n),Ce(e,t,{...n,exp:""})};var er=/^\(\s*\)\s*=>/,Ct=(e,t,{exp:n,mods:r})=>{let o="once",s=Ae.test(n)||er.test(n)?n:`() => { ${n} }`,a=e.eval(s);if(!w(a)){console.warn(`(): cannot create function from '${s}'`);return}r.has(o)||e.effect(a)};var bt=e=>{let t=new Map,n=r=>{let o=t.get(r);return o||t.set(r,o=z([])),o};return{register(r,o){let s=n(r);return s().length&&console.warn(`${e} receiver '${r}' is already registered.  The newest one will receive.`),s([...s(),o]),()=>s(s().filter(a=>a!==o))},get(r){return n(r)().at(-1)}}},tr=bt("Global");var nr="##",We=(e,t)=>t===nr?tr:e.registry;var yt=(e,t,{kebab:n,full:r,op:o,exp:s})=>{if(!n){console.warn(`Receiver '${r}' requires a name`);return}s&&console.warn(`Receiver '${r}' value '${s}' is ignored`),t.id&&t.id!==n&&console.warn(`Receiver '${r}' replaces id '${t.id}'`),t.id=n,e.onTeardown(We(e,o).register(n,t))},Et=(e,t,{full:n})=>{console.warn(`Receiver '${n}' is ignored on <meta>`)};var Tt="|%%",Ue="|!!",rr=new RegExp(`^(?<op>##?)(?<name>${Ze})$`),be=(e,t,{full:n,op:r,camel:o,exp:s,mods:a})=>{let{op:c,name:p}=s.match(rr)?.groups??{};if(!p){console.warn(`Pipe '${n}' target '${s}' must be '#name' or '##name'`);return}let i=We(e,c),l=r===Ue,u=a.has(on)?"append":a.has(an)?"prepend":"replaceChildren",m,f=0,g=new WeakMap,b=x=>{x&&m!==void 0&&g.get(x)!==f&&(g.set(x,f),x[u](l?De(m):m))},E=0;e.onTeardown(()=>E++),e.effect(async()=>{let x=++E,T=await ee(e.eval(o??re));if(x===E){let y=T instanceof Response?await T.text():T;x===E&&(m=String(y??""),f++,b(i.get(p)))}}),e.effect(()=>b(i.get(p)))};var ge=(e,t)=>{let n,r,o,s=!Z(t);if(s){for(let[i,l]of or)if(n=Lt(t,i))return l(e,t,n);[r,o]=[ar,sr]}else[r,o]=[ir,cr];let[a,c]=[r,o].map(([i,l])=>I(t,i).map(u=>l[u.op]?[u,l[u.op]]:null).filter(u=>!!u));s&&(a.length||c.length)&&(e=e.scope(t));let p=i=>i.forEach(([l,u])=>u(e,t,l));if(p(a),s&&ye(e,t),p(c),!s){let i=A(t);return t.remove(),i}},ye=(e,t=e.walkable)=>{let n=t.firstElementChild;for(;n;)n=ge(e,n)??A(n)},Ve=e=>[new RegExp("^"+H(e).map(t=>RegExp.escape(t)).join("|")),e],or=[["*if",cn],["*each",pn],["*as",un],[Ne,j],[Fe,j],[dt,j],[Le,j],[He,j],[Ie,j],[ut,j]],Cn=ft($e),bn=ft(Be),ar=Ve({"#":yt,"##":yt,$:se,"$--":gt,"$%%":Cn,"$!!":bn}),sr=Ve({"()":Ct,"?":gn,"@":fn,"--":Ce,"%%":$e,"!!":Be,[Tt]:be,[Ue]:be}),ir=Ve({"#":Et,"##":Et,$:se,"$--":gt,"$%%":Cn,"$!!":bn}),cr=Ve({"()":Ct,"--":Ce,"%%":$e,"!!":Be,[Tt]:be,[Ue]:be});var yn="symbol",Pt="function",je="signal",lr="computed",Ke={},En=(e,t,n,r={})=>Tn(e,t,bt("Local"),n,r),Tn=(e,t,n,r,o={},s={},a=()=>{})=>{let c=U(r)?{start:new Text,end:new Text}:null,p=c?de(r):xe(r)?r:r.cloneNode(!0),i=!1,l=new Set,u=`${W}-${Y(t)}`,m={},f=pr(m,s),g=[],b={man:e,ptr:r,registry:n,get start(){return c?.start??p},get walkable(){return p},get data(){return f},scope(d,C={}){let h=Tn(e,t,n,d,C,f,()=>l.delete(h));return l.add(h),h},mount(d,C){if(c){let{start:h,end:S}=c;if(i){let B=h,ie;for(;B&&(ie=B.nextSibling,d.insertBefore(B,C),B!==S);)B=ie}else ye(b),d.insertBefore(S,C),d.insertBefore(h,S),d.insertBefore(p,S)}else i||ge(b,p),d.insertBefore(p,C);return i=!0,b},teardown(){R(l).forEach(d=>d.teardown()),g.forEach(d=>d()),a(),i&&(c?Se(c.start,c.end,!0):p.remove?.())},effect(d,C){setTimeout(()=>{let h=St(d)?()=>{d()}:d;b.onTeardown(at(h)),C&&b.onTeardown(C)})},onTeardown(d){g.push(d)},eval(d,C){return ce(d)?b.data[d]:Oe(d,b.data,C??{})},var(d){E(v(d))},[st](d){E(P(d))},[it]([d,C]){if(ce(d))return;let h=`${u}-${d}`;Ke[h]??=v([d,C]),E(Ke[h])},[ct]([d,C]){if(ce(d))return;let h=()=>{if(w(C))return[d,C,Pt];let B=localStorage.getItem(S),ie=z(B?JSON.parse(B):C);return at(()=>{localStorage.setItem(S,JSON.stringify(ie()))}),[d,ie,je]},S=`${u}-${d}`;Ke[S]??=h(),E(Ke[S])}},E=([d,C,h])=>{switch(h){case yn:case Pt:m[d]=C;break;case je:case lr:ve(m,d,{get(){return C()},set(S){C(S)},enumerable:!0})}},x=d=>[...d,yn],T=([d,C])=>[d,C.bind(t),Pt],y=([d,C])=>[d,z(C),je],P=([d,C])=>[d,_e(C),je],v=d=>{let[,C]=d;return ce(C)?x(d):w(C)?T(d):y(d)};return Reflect.ownKeys(o).forEach((d=>E(v([d,o[d]])))),b},pr=(e,t)=>new Proxy(e,{has(n,r){return r in e||r in t},ownKeys(n){return Re(H(e),H(t))},get(n,r){if(r!==Symbol.unscopables)return e[r]??t[r]},set(n,r,o){return r in e?Reflect.set(e,r,o):r in t?Reflect.set(t,r,o):(console.warn(`Property '${String(r)}' undefined`),!1)}});var xn=Symbol(),xt=Symbol(),Pn=Symbol(),Ye="$data",vt={async define({Com:e,Raw:t,params:n}){let r=e,o=r.prototype,s=t.prototype,a={};Object.getOwnPropertyNames(s).filter(he).forEach(p=>{let i=s[p];w(i)&&(a[p]=i)});let c=dr(a,n);J(r,{[xn]:a,[xt]:c}),e[Q]=Re(e[Q],H(c)),V(c,([p,[i,l]])=>{ve(o,i,{get(){return this[Ye][i]},set(u){this[Ye][i]=l(u)}})}),J(o,{$computed:_e,$signal:z,$trigger:Qt})},[O]({Com:e,el:t}){let{[xt]:n}=e;return(r,o,s)=>{let a=t[Ye],[c,p]=n[r];a&&c&&(a[c]=p(s))}},[N]({Com:e,man:t,el:n,root:r}){return()=>{let o=En(t,n,r,ur(e,n));J(n,{[Pn]:o,get[Ye](){return o.data},$effect(s){o.effect(s)}}),ye(o)}},[F]({el:e}){return()=>e[Pn]?.teardown()}},dr=(e,t)=>{let n={};for(let r of R(t)){let{op:o,camel:s,kebab:a,exp:c,mods:p}=r;if(o==="$"&&a&&s){t.delete(r);let i=c?Oe(c,{},e):void 0,l;p.has("int")?l=u=>Math.round(Number(u??i)||0):p.has("bool")?(c&&console.warn(`bool parameter '${s}' cannot have default value`),l=u=>u!=null):l=w(i)?i:u=>u??i,n[a]=[s,l]}}return n},ur=({[xn]:e,[xt]:t},n)=>{let r={...e};return V(t,([o,[s,a]])=>{r[s]=a(n.getAttribute(o))}),r};var mr=$t([Bt,Wt,Ut,jt,Yt,vt]);mr.start();
+// ../src/reference.ts
+var DIR_EXP = 0;
+var DIR_MODS = 2;
+var DIR_OP = 3;
+var DIR_KEBAB = 4;
+var DIR_FULL = 5;
+var SYS_CODE = "*com";
+var FILE_POSTFIX = ".html";
+var DIR_POSTFIX = ".starcom";
+var CONSTRUCTOR = "constructor";
+var ATTRIBUTE_CHANGED = "attributeChangedCallback";
+var CONNECTED = "connectedCallback";
+var DISCONNECTED = "disconnectedCallback";
+var STATIC_FORM_ASSOCIATED = "formAssociated";
+var STATIC_OBSERVED_ATTRIBUTES = "observedAttributes";
+
+// ../src/common.ts
+var isBoolean = (v) => typeof v === "boolean";
+var isNumber = (v) => typeof v === "number";
+var isString = (v) => typeof v === "string";
+var isSymbol = (v) => typeof v === "symbol";
+var isAsyncFunction = (v) => v?.constructor?.name === "AsyncFunction";
+var isFunction = (v) => typeof v === "function";
+var isArray = Array.isArray;
+var isObject = (v) => typeof v === "object" && v !== null && !isArray(v);
+var isElement = (v) => v?.nodeType === 1;
+var isShadowRoot = (v) => v instanceof ShadowRoot;
+var isMetaElement = (v) => v?.nodeName === "META";
+var isTemplateElement = (v) => v?.nodeName === "TEMPLATE";
+var ObjectAssign = Object.assign;
+var ObjectKeys = Object.keys;
+var ObjectValues = Object.values;
+var ObjectEntries = Object.entries;
+var ObjectFromEntries = Object.fromEntries;
+var ObjectDefineProperty = Object.defineProperty;
+var ArrayFrom = Array.from;
+var PromiseResolve = Promise.resolve.bind(Promise);
+var logWarn = console.warn.bind(console);
+var createElement = document.createElement.bind(document);
+var safeNodeName = (node) => node.nodeName.toLowerCase();
+var ObjectEntriesEach = (obj, each) => ObjectEntries(obj).forEach(each);
+var reComponentPath = new RegExp(`.*?(([a-z]+)(-[a-z0-9]+)+)(${FILE_POSTFIX}|${DIR_POSTFIX})$`);
+var isValidComponentPath = (path) => reComponentPath.test(path);
+var isValidComponentName = (v) => /^[a-z]+(\-[a-z0-9]+)+$/.test(v.toLowerCase());
+var isSimplePath = (v) => v.startsWith("./") || v.startsWith("/");
+var isUserKey = (k) => k !== CONSTRUCTOR && !k.startsWith("$");
+var attrToggled = (el, name) => el.hasAttribute(name) ?? false;
+var pullAttr = (el, name) => {
+  let val = el.getAttribute(name);
+  if (val != null) {
+    el.removeAttribute(name);
+    val = val.trim();
+  }
+  return val;
+};
+var attributeEntries = (el) => ArrayFrom(el.attributes).map(({ name, value }) => [name, value]);
+var uniqueArr = (...arrArr) => [...new Set(arrArr.flat())];
+var cloneTemplateContent = (tpl) => tpl.content.cloneNode(true);
+var queryAll = (root, selector) => ArrayFrom(root.querySelectorAll(selector) ?? []);
+var getTopLevelChildren = (container, ...tags) => ArrayFrom(container.children).filter((el) => tags.includes(safeNodeName(el)));
+var camelToKebab = (v) => v.replace(/([A-Z])/g, "-$1").toLowerCase();
+var kebabToCamel = (v) => v.replace(/-./g, (m) => m[1].toUpperCase());
+var split = (v, s = " ") => v.split(s).filter((c) => c);
+var hashContent = (tpl) => {
+  const div = createElement("div");
+  div.appendChild(cloneTemplateContent(tpl));
+  return ArrayFrom(div.innerHTML).reduce((hash, char) => char.charCodeAt(0) + (hash << 6) + (hash << 16) - hash, 0);
+};
+var createDocumentFragment = (text) => {
+  const tpl = createElement("template");
+  tpl.innerHTML = text;
+  return tpl.content;
+};
+var deleteRange = (start, end, inclusive) => {
+  const range = new Range();
+  if (inclusive) {
+    range.setStartBefore(start);
+    range.setEndAfter(end);
+  } else {
+    range.setStartAfter(start);
+    range.setEndBefore(end);
+  }
+  range.deleteContents();
+};
+var observeMutations = (target, callback) => new MutationObserver(callback).observe(target, {
+  childList: true,
+  subtree: true
+});
+var isPromisePending = (p) => {
+  const t = {};
+  return Promise.race([p, t]).then(
+    (v) => v === t,
+    () => false
+  );
+};
+
+// ../src/directive.ts
+var getDirectives = (el, reFilter) => attributeEntries(el).filter(([k]) => reFilter?.test(k) ?? true).map((item) => createDirectiveDefinition(...item)).filter((def) => !!def);
+var pullDir = (el, key) => {
+  const attr = pullAttr(el, key);
+  if (attr !== null) {
+    return createDirectiveDefinition(key, attr);
+  }
+};
+var KEBAB = "[a-z]+(-[a-z0-9]+)*";
+var reDirectiveExpand = new RegExp(String.raw`^(?<op>\*[a-z]+)|(?<op>\$|\$--|\$%%|\$!!|--|%%|!!|@|\?|\||\|%%|\|!!|##|#|\(\))(?<kebab>${KEBAB})?(?<mods>(\.[a-z0-9\(\)]+)*)$`);
+var reMod = /^\.(?<mod>[a-z]+)((?:\()(?<arg>[a-z0-9]+)(?:\)))?$/g;
+var createDirectiveDefinition = (full, exp) => {
+  const match = full.match(reDirectiveExpand);
+  if (match) {
+    const { op, kebab, mods: modsRaw = "" } = match.groups;
+    const mods = /* @__PURE__ */ new Map();
+    for (const modMatch of modsRaw.matchAll(reMod)) {
+      const { mod, arg } = modMatch.groups;
+      mods.set(mod, arg);
+    }
+    return [
+      exp.trim(),
+      kebab ? kebabToCamel(kebab) : void 0,
+      mods,
+      op,
+      kebab,
+      full
+    ];
+  }
+};
+
+// ../src/plugin_manager.ts
+var plugin_manager_default = (plugins) => {
+  const provide = (key, builderParams) => plugins.flatMap((p) => p[key]?.(builderParams) ?? []);
+  return {
+    async start(man) {
+      await Promise.all(plugins.map((v) => v.start?.(man)));
+    },
+    async parse(params) {
+      for (const p of plugins) await p.parse?.(params);
+    },
+    async define(params) {
+      for (const p of plugins) await p.define?.(params);
+    },
+    construct(params) {
+      plugins.forEach((p) => p.construct?.(params));
+    },
+    [ATTRIBUTE_CHANGED](builder, params) {
+      provide(ATTRIBUTE_CHANGED, builder).map(async (f) => await f(...params));
+    },
+    [CONNECTED](builder) {
+      provide(CONNECTED, builder).map(async (f) => await f());
+    },
+    [DISCONNECTED](builder) {
+      provide(DISCONNECTED, builder).map(async (f) => await f());
+    }
+    // [FORM_ASSOCIATED](builder: PluginCallbackBuilderParams, params: Parameters<FormAssociatedCallback>) {
+    //   provide<FormAssociatedCallback>(FORM_ASSOCIATED, builder).map(async f => await f(...params))
+    // },
+    // [FORM_DISABLED](builder: PluginCallbackBuilderParams, params: Parameters<FormDisabledCallback>) {
+    //   provide<FormDisabledCallback>(FORM_DISABLED, builder).map(async f => await f(...params))
+    // },
+    // [FORM_RESET](builder: PluginCallbackBuilderParams) {
+    //   provide<FormResetCallback>(FORM_RESET, builder).map(async f => await f())
+    // },
+    // [FORM_STATE_RESTORE](builder: PluginCallbackBuilderParams, params: Parameters<FormStateRestoreCallback>) {
+    //   provide<FormStateRestoreCallback>(FORM_STATE_RESTORE, builder).map(async f => await f(...params))
+    // },
+  };
+};
+
+// ../src/component_manager.ts
+var AUTO_NAME_PREFIX = "starcom";
+var component_manager_default = (pluginsRaw) => {
+  const plugins = plugin_manager_default(pluginsRaw);
+  const idents = {};
+  const lazy = {};
+  const defineActual = (name, path, tpl) => {
+    delete lazy?.[name];
+    return defineComponent(man, plugins, { name, path, tpl });
+  };
+  const man = {
+    lazy,
+    async start() {
+      if (document.readyState === "loading") {
+        await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve));
+      }
+      return plugins.start(man);
+    },
+    has(name) {
+      name = name.toLowerCase();
+      return name in idents || !!customElements.get(name);
+    },
+    resolve(url) {
+      const matches = reComponentPath.exec(url);
+      if (!matches) {
+        throw Error(`Resolve '${url}'`);
+      }
+      const [, name, , , postfix] = matches;
+      if (postfix === DIR_POSTFIX) {
+        url += `/${name}${FILE_POSTFIX}`;
+      }
+      return {
+        name,
+        path: import.meta.resolve(url)
+      };
+    },
+    // Define a component by name.  If name is null then create a name based upon the hash of the template contents.
+    async define(name, tpl) {
+      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent(tpl)}`;
+      return idents[name] ??= defineActual(name, "", tpl);
+    },
+    // Import a component.  Providing the optional template argument prevents a fetch operation.  This is useful
+    // for inlining components on the server (with a plugin providing this functionality).  The URL is useful in
+    // this case for allowing relative imports according to the public web path of the component.
+    async get(url, tpl) {
+      try {
+        const { name, path } = man.resolve(url);
+        tpl ??= await fetchTemplate(path);
+        return idents[name] ??= defineActual(name, path, tpl);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  };
+  return man;
+};
+var fetchTemplate = async (path) => {
+  const res = await fetch(path);
+  if (!res.ok) {
+    throwFetchError(path, `Status ${res.status}`);
+  }
+  if (!res.headers.get("Content-Type")?.startsWith("text/html")) {
+    throwFetchError(path, "Content-Type is not text/html");
+  }
+  const text = await res.text();
+  if (text.startsWith("<!DOCTYPE")) {
+    throwFetchError(path, "Content started with <!DOCTYPE");
+  }
+  const tpl = createElement("template");
+  tpl.innerHTML = text;
+  return tpl;
+};
+var throwFetchError = (path, reason) => {
+  throw new Error(`Component '${path}', ${reason}`);
+};
+var defineComponent = async (man, plugins, def) => {
+  const { name, tpl } = def;
+  const frag = cloneTemplateContent(tpl);
+  await plugins.parse({ man, def, frag });
+  const [Raw, exports, params] = await processFragment(frag);
+  const modes = {};
+  for (const dir of ArrayFrom(params)) {
+    const [exp, camel, , op] = dir;
+    if (op === "+" && camel) {
+      params.delete(dir);
+      modes[camel] = exp;
+    }
+  }
+  const Com = createComponentConstructor(
+    man,
+    plugins,
+    def,
+    Raw,
+    frag,
+    {
+      mode: modes?.mode ?? "closed",
+      slotAssignment: modes?.slotAssignment ?? void 0,
+      delegatesFocus: "delegatesFocus" in modes
+    },
+    {
+      internals: "internals" in modes
+    }
+  );
+  await plugins.define({ man, Com, Raw, frag, exports, params });
+  customElements.define(name, Com, {
+    extends: modes?.extends ?? void 0
+  });
+  return def;
+};
+var processFragment = async (frag) => {
+  const script = frag.querySelector("script");
+  script?.remove();
+  const blobURL = URL.createObjectURL(
+    new Blob([script?.text ?? ""], { type: "text/javascript" })
+  );
+  const module = await import(
+    /* @vite-ignore */
+    blobURL
+  );
+  URL.revokeObjectURL(blobURL);
+  const {
+    default: Raw = class extends HTMLElement {
+    },
+    ...exports
+  } = module;
+  const paramArr = getTopLevelChildren(frag, "param").flatMap((el) => {
+    el.remove();
+    return getDirectives(el);
+  });
+  return [Raw, exports, new Set(paramArr)];
+};
+var createComponentConstructor = (man, plugins, def, Raw, frag, shadowRootOpts, webComponentOpts) => {
+  const Com = class extends Raw {
+    static [STATIC_FORM_ASSOCIATED] = Raw[STATIC_FORM_ASSOCIATED] ?? false;
+    static [STATIC_OBSERVED_ATTRIBUTES] = [...Raw[STATIC_OBSERVED_ATTRIBUTES] ?? []];
+    static def = def;
+    _root = this.attachShadow(shadowRootOpts);
+    _internals = webComponentOpts.internals ? this.attachInternals() : void 0;
+    constructor() {
+      super();
+      this._root.append(frag.cloneNode(true));
+      plugins.construct({
+        man,
+        Com,
+        Raw,
+        el: this,
+        root: this._root
+      });
+    }
+    async [ATTRIBUTE_CHANGED](...params) {
+      plugins[ATTRIBUTE_CHANGED](this.#params, params);
+      await super[ATTRIBUTE_CHANGED]?.(...params);
+    }
+    async [CONNECTED]() {
+      plugins[CONNECTED](this.#params);
+      await super[CONNECTED]?.();
+    }
+    async [DISCONNECTED]() {
+      plugins[DISCONNECTED](this.#params);
+      await super[DISCONNECTED]?.();
+    }
+    // async [FORM_ASSOCIATED](...params: Parameters<FormAssociatedCallback>) {
+    //   plugins[FORM_ASSOCIATED](this.#params, params)
+    //   await super[FORM_ASSOCIATED]?.(...params)
+    // }
+    // async [FORM_DISABLED](...params: Parameters<FormDisabledCallback>) {
+    //   plugins[FORM_DISABLED](this.#params, params)
+    //   await super[FORM_DISABLED]?.(...params)
+    // }
+    // async [FORM_RESET]() {
+    //   plugins[FORM_RESET](this.#params)
+    //   await super[FORM_RESET]?.()
+    // }
+    // async [FORM_STATE_RESTORE](...params: Parameters<FormStateRestoreCallback>) {
+    //   plugins[FORM_STATE_RESTORE](this.#params, params)
+    //   await super[FORM_STATE_RESTORE]?.(...params)
+    // }
+    get #params() {
+      return {
+        Com,
+        Raw,
+        man,
+        el: this,
+        root: this._root
+      };
+    }
+  };
+  return Com;
+};
+
+// ../src/PluginCore.ts
+var PluginCore_default = {
+  async define({
+    Raw: { prototype: rawProto },
+    exports
+  }) {
+    for (const k in exports) {
+      if (isUserKey(k)) {
+        rawProto[k] = exports[k];
+      }
+    }
+  },
+  construct({ el, root }) {
+    ObjectAssign(el, {
+      $querySelector: (v) => root.querySelector(v),
+      $querySelectorAll: (v) => queryAll(root, v)
+    });
+  }
+};
+
+// ../src/PluginDOM.ts
+var PluginDOM_default = {
+  async start(man) {
+    await processTemplates(man, queryForTemplates(document));
+    observeMutations(
+      document,
+      (muts) => processTemplates(
+        man,
+        [...muts].flatMap((v) => [...v.addedNodes]).filter(isElement).flatMap(
+          (el) => isTemplateElement(el) && el.hasAttribute(SYS_CODE) ? el : queryForTemplates(el)
+        )
+      )
+    );
+  },
+  async parse({ man, frag }) {
+    await processTemplates(man, queryForTemplates(frag));
+  }
+};
+var queryForTemplates = (root) => queryAll(root, `template[${CSS.escape(SYS_CODE)}]`);
+var templateHandler = (tplArr, fn) => Promise.all(tplArr.map((tpl) => fn(tpl)));
+var processTemplates = async (man, tplArr) => templateHandler(tplArr, async (tpl) => {
+  const ref = tpl.getAttribute(SYS_CODE);
+  if (ref) {
+    tpl.remove();
+    const method = isValidComponentName(ref) ? man.define : man.get;
+    await method(ref, tpl);
+  } else {
+    const ident = await man.define(null, tpl);
+    if (ident) {
+      tpl.replaceWith(createElement(ident.name));
+    }
+  }
+});
+
+// ../src/PluginRelative.ts
+var PluginRelative_default = {
+  async parse({
+    frag,
+    def: { path }
+  }) {
+    const callback = (_, keyword, quote, innerPath) => keyword + quote + new URL(innerPath, new URL("", path)) + quote;
+    for (const script of queryAll(frag, "script")) {
+      script.text = script.text.replace(
+        /(import|from)\s*("|')(\.{0,2}\/.*?[^\\])\2/g,
+        callback
+      );
+    }
+    for (const style of queryAll(frag, "style")) {
+      style.innerHTML = style.innerHTML.replace(
+        /(@import)\s*("|')(\.{0,2}\/.*?[^\\])\2/g,
+        callback
+      );
+    }
+  }
+};
+
+// ../src/PluginImport.ts
+var PluginImport_default = {
+  async parse({ man, frag }) {
+    await importTopLevelElements(man, ArrayFrom(frag.children));
+  },
+  construct({ man, el, root }) {
+    const processUndefinedElements = async (undefArr) => undefArr.forEach((el2) => {
+      const item = man.lazy[safeNodeName(el2)];
+      if (item) {
+        man.get(item.path);
+      }
+    });
+    const queryForUndefined = (root2) => {
+      const arr = queryAll(root2, ":not(:defined)");
+      const nodeName = safeNodeName(root2);
+      if (isValidComponentName(nodeName) && !man.has(nodeName)) {
+        arr.push(root2);
+      }
+      return arr;
+    };
+    el.$import = async (ref) => {
+      if (isString(ref)) {
+        return man.get(ref);
+      }
+      if (ref instanceof HTMLSlotElement) {
+        const dataArr = importTopLevelElements(
+          man,
+          ref.assignedElements?.() ?? ref.children
+        );
+        processUndefinedElements(queryForUndefined(root));
+        return dataArr;
+      }
+    };
+    observeMutations(
+      root,
+      (muts) => processUndefinedElements(
+        [...muts].flatMap((v) => [...v.addedNodes]).filter(isElement).flatMap((el2) => queryForUndefined(el2))
+      )
+    );
+  }
+};
+var importTopLevelElements = async (man, elArr) => {
+  let urlPrefix = "";
+  let lazy = false;
+  return elArr.flatMap((el) => {
+    switch (safeNodeName(el)) {
+      case "base":
+        el.remove();
+        urlPrefix = el.getAttribute("href") ?? "";
+        lazy = attrToggled(el, "lazy");
+        break;
+      case "source":
+        el.remove();
+        const src = el.getAttribute("src");
+        if (src) {
+          const ident = man.resolve(urlPrefix + src);
+          const { name, path } = ident;
+          if (!man.has(name)) {
+            if (lazy || attrToggled(el, "lazy")) {
+              man.lazy[name] = ident;
+            } else {
+              man.get(path);
+            }
+          }
+          return {
+            ident,
+            attributes: ObjectFromEntries(attributeEntries(el))
+          };
+        }
+    }
+    return [];
+  });
+};
+
+// ../src/PluginStyle.ts
+var sheets;
+var PluginStyle_default = {
+  async start(_man) {
+    sheets = await loadSheets();
+  },
+  construct({ root }) {
+    root.adoptedStyleSheets.push(...sheets);
+  }
+};
+var loadSheets = async () => {
+  const loading = queryForStyles(document.head).map(
+    async (el) => el.sheet ?? new Promise((resolve, reject) => {
+      el.addEventListener("load", () => resolve(el.sheet), false);
+      el.addEventListener("error", () => reject(new Error("theme loading")), false);
+    })
+  );
+  return (await Promise.allSettled(loading)).filter((v) => v?.status === "fulfilled").map((v) => v.value).map((domSheet) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(ArrayFrom(domSheet.cssRules).map((v) => v.cssText).join(" "));
+    return sheet;
+  });
+};
+var queryForStyles = (root) => {
+  const selector = ["STYLE", "LINK"].map((k) => `${k}[${CSS.escape(SYS_CODE)}]`).join(",");
+  return queryAll(root, selector);
+};
+
+// ../src/PluginReactive/alien-signals/system.ts
+function createReactiveSystem({
+  update,
+  notify,
+  unwatched
+}) {
+  return {
+    link: link2,
+    unlink: unlink2,
+    propagate: propagate2,
+    checkDirty: checkDirty2,
+    shallowPropagate: shallowPropagate2
+  };
+  function link2(dep, sub, version) {
+    const prevDep = sub.depsTail;
+    if (prevDep !== void 0 && prevDep.dep === dep) {
+      return;
+    }
+    const nextDep = prevDep !== void 0 ? prevDep.nextDep : sub.deps;
+    if (nextDep !== void 0 && nextDep.dep === dep) {
+      nextDep.version = version;
+      sub.depsTail = nextDep;
+      return;
+    }
+    const prevSub = dep.subsTail;
+    if (prevSub !== void 0 && prevSub.version === version && prevSub.sub === sub) {
+      return;
+    }
+    const newLink = sub.depsTail = dep.subsTail = {
+      version,
+      dep,
+      sub,
+      prevDep,
+      nextDep,
+      prevSub,
+      nextSub: void 0
+    };
+    if (nextDep !== void 0) {
+      nextDep.prevDep = newLink;
+    }
+    if (prevDep !== void 0) {
+      prevDep.nextDep = newLink;
+    } else {
+      sub.deps = newLink;
+    }
+    if (prevSub !== void 0) {
+      prevSub.nextSub = newLink;
+    } else {
+      dep.subs = newLink;
+    }
+  }
+  function unlink2(link3, sub = link3.sub) {
+    const { dep, prevDep, nextDep, nextSub, prevSub } = link3;
+    if (nextDep !== void 0) {
+      nextDep.prevDep = prevDep;
+    } else {
+      sub.depsTail = prevDep;
+    }
+    if (prevDep !== void 0) {
+      prevDep.nextDep = nextDep;
+    } else {
+      sub.deps = nextDep;
+    }
+    if (nextSub !== void 0) {
+      nextSub.prevSub = prevSub;
+    } else {
+      dep.subsTail = prevSub;
+    }
+    if (prevSub !== void 0) {
+      prevSub.nextSub = nextSub;
+    } else if ((dep.subs = nextSub) === void 0) {
+      unwatched(dep);
+    }
+    return nextDep;
+  }
+  function propagate2(link3, innerWrite) {
+    let next = link3.nextSub;
+    let stack;
+    top: do {
+      const sub = link3.sub;
+      let flags = sub.flags;
+      if (!(flags & (4 /* RecursedCheck */ | 8 /* Recursed */ | 16 /* Dirty */ | 32 /* Pending */))) {
+        sub.flags = flags | 32 /* Pending */;
+        if (innerWrite) {
+          sub.flags |= 8 /* Recursed */;
+        }
+      } else if (!(flags & (4 /* RecursedCheck */ | 8 /* Recursed */))) {
+        flags = 0 /* None */;
+      } else if (!(flags & 4 /* RecursedCheck */)) {
+        sub.flags = flags & ~8 /* Recursed */ | 32 /* Pending */;
+      } else if (!(flags & (16 /* Dirty */ | 32 /* Pending */)) && isValidLink(link3, sub)) {
+        sub.flags = flags | (8 /* Recursed */ | 32 /* Pending */);
+        flags &= 1 /* Mutable */;
+      } else {
+        flags = 0 /* None */;
+      }
+      if (flags & 2 /* Watching */) {
+        notify(sub);
+      }
+      if (flags & 1 /* Mutable */) {
+        const subSubs = sub.subs;
+        if (subSubs !== void 0) {
+          const nextSub = (link3 = subSubs).nextSub;
+          if (nextSub !== void 0) {
+            stack = { value: next, prev: stack };
+            next = nextSub;
+          }
+          continue;
+        }
+      }
+      if ((link3 = next) !== void 0) {
+        next = link3.nextSub;
+        continue;
+      }
+      while (stack !== void 0) {
+        link3 = stack.value;
+        stack = stack.prev;
+        if (link3 !== void 0) {
+          next = link3.nextSub;
+          continue top;
+        }
+      }
+      break;
+    } while (true);
+  }
+  function checkDirty2(link3, sub) {
+    let stack;
+    let checkDepth = 0;
+    let dirty = false;
+    top: do {
+      const dep = link3.dep;
+      const flags = dep.flags;
+      if (sub.flags & 16 /* Dirty */) {
+        dirty = true;
+      } else if ((flags & (1 /* Mutable */ | 16 /* Dirty */)) === (1 /* Mutable */ | 16 /* Dirty */)) {
+        const subs = dep.subs;
+        if (update(dep)) {
+          if (subs.nextSub !== void 0) {
+            shallowPropagate2(subs);
+          }
+          dirty = true;
+        }
+      } else if ((flags & (1 /* Mutable */ | 32 /* Pending */)) === (1 /* Mutable */ | 32 /* Pending */)) {
+        stack = { value: link3, prev: stack };
+        link3 = dep.deps;
+        sub = dep;
+        ++checkDepth;
+        continue;
+      }
+      if (!dirty) {
+        const nextDep = link3.nextDep;
+        if (nextDep !== void 0) {
+          link3 = nextDep;
+          continue;
+        }
+      }
+      while (checkDepth--) {
+        link3 = stack.value;
+        stack = stack.prev;
+        if (dirty) {
+          const subs = sub.subs;
+          if (update(sub)) {
+            if (subs.nextSub !== void 0) {
+              shallowPropagate2(subs);
+            }
+            sub = link3.sub;
+            continue;
+          }
+          dirty = false;
+        } else {
+          sub.flags &= ~32 /* Pending */;
+        }
+        sub = link3.sub;
+        const nextDep = link3.nextDep;
+        if (nextDep !== void 0) {
+          link3 = nextDep;
+          continue top;
+        }
+      }
+      return dirty && !!sub.flags;
+    } while (true);
+  }
+  function shallowPropagate2(link3) {
+    do {
+      const sub = link3.sub;
+      const flags = sub.flags;
+      if ((flags & (32 /* Pending */ | 16 /* Dirty */)) === 32 /* Pending */) {
+        sub.flags = flags | 16 /* Dirty */;
+        if ((flags & (2 /* Watching */ | 4 /* RecursedCheck */)) === 2 /* Watching */) {
+          notify(sub);
+        }
+      }
+    } while ((link3 = link3.nextSub) !== void 0);
+  }
+  function isValidLink(checkLink, sub) {
+    let link3 = sub.depsTail;
+    while (link3 !== void 0) {
+      if (link3 === checkLink) {
+        return true;
+      }
+      link3 = link3.prevDep;
+    }
+    return false;
+  }
+}
+
+// ../src/PluginReactive/alien-signals/index.ts
+var cycle = 0;
+var runDepth = 0;
+var batchDepth = 0;
+var notifyIndex = 0;
+var queuedLength = 0;
+var activeSub;
+var queued = [];
+var {
+  link,
+  unlink,
+  propagate,
+  checkDirty,
+  shallowPropagate
+} = createReactiveSystem({
+  update(node) {
+    if ("getter" in node) {
+      return updateComputed(node);
+    }
+    if ("currentValue" in node) {
+      return updateSignal(node);
+    }
+    node.flags = 1 /* Mutable */;
+    return true;
+  },
+  notify(effect2) {
+    let insertIndex = queuedLength;
+    let firstInsertedIndex = insertIndex;
+    do {
+      queued[insertIndex++] = effect2;
+      effect2.flags &= ~2 /* Watching */;
+      effect2 = effect2.subs?.sub;
+      if (effect2 === void 0 || !(effect2.flags & 2 /* Watching */)) {
+        break;
+      }
+    } while (true);
+    queuedLength = insertIndex;
+    while (firstInsertedIndex < --insertIndex) {
+      const left = queued[firstInsertedIndex];
+      queued[firstInsertedIndex++] = queued[insertIndex];
+      queued[insertIndex] = left;
+    }
+  },
+  unwatched(node) {
+    if (!(node.flags & 1 /* Mutable */)) {
+      effectScopeOper.call(node);
+    } else if (node.depsTail !== void 0) {
+      node.depsTail = void 0;
+      node.flags = 1 /* Mutable */ | 16 /* Dirty */;
+      purgeDeps(node);
+    }
+  }
+});
+function setActiveSub(sub) {
+  const prevSub = activeSub;
+  activeSub = sub;
+  return prevSub;
+}
+function signal(initialValue) {
+  return signalOper.bind({
+    currentValue: initialValue,
+    pendingValue: initialValue,
+    subs: void 0,
+    subsTail: void 0,
+    flags: 1 /* Mutable */
+  });
+}
+function computed(getter) {
+  return computedOper.bind({
+    value: void 0,
+    subs: void 0,
+    subsTail: void 0,
+    deps: void 0,
+    depsTail: void 0,
+    flags: 0 /* None */,
+    getter
+  });
+}
+function effect(fn) {
+  const e = {
+    fn,
+    cleanup: void 0,
+    subs: void 0,
+    subsTail: void 0,
+    deps: void 0,
+    depsTail: void 0,
+    flags: 2 /* Watching */ | 4 /* RecursedCheck */
+  };
+  const prevSub = setActiveSub(e);
+  if (prevSub !== void 0) {
+    link(e, prevSub, 0);
+  }
+  try {
+    ++runDepth;
+    e.cleanup = e.fn();
+  } finally {
+    --runDepth;
+    activeSub = prevSub;
+    e.flags &= ~4 /* RecursedCheck */;
+  }
+  return effectOper.bind(e);
+}
+function trigger(fn) {
+  const sub = {
+    deps: void 0,
+    depsTail: void 0,
+    flags: 2 /* Watching */
+  };
+  const prevSub = setActiveSub(sub);
+  try {
+    fn();
+  } finally {
+    activeSub = prevSub;
+    sub.flags = 0 /* None */;
+    let link2 = sub.deps;
+    while (link2 !== void 0) {
+      const dep = link2.dep;
+      link2 = unlink(link2, sub);
+      const subs = dep.subs;
+      if (subs !== void 0) {
+        propagate(subs, !!runDepth);
+        shallowPropagate(subs);
+      }
+    }
+    if (!batchDepth) {
+      flush();
+    }
+  }
+}
+function updateComputed(c) {
+  c.depsTail = void 0;
+  c.flags = 1 /* Mutable */ | 4 /* RecursedCheck */;
+  const prevSub = setActiveSub(c);
+  try {
+    ++cycle;
+    ++runDepth;
+    const oldValue = c.value;
+    return oldValue !== (c.value = c.getter(oldValue));
+  } finally {
+    --runDepth;
+    activeSub = prevSub;
+    c.flags &= ~4 /* RecursedCheck */;
+    purgeDeps(c);
+  }
+}
+function updateSignal(s) {
+  s.flags = 1 /* Mutable */;
+  return s.currentValue !== (s.currentValue = s.pendingValue);
+}
+function run(e) {
+  const flags = e.flags;
+  if (flags & 16 /* Dirty */ || flags & 32 /* Pending */ && checkDirty(e.deps, e)) {
+    if (e.cleanup) {
+      runCleanup(e);
+      if (!e.flags) {
+        return;
+      }
+    }
+    e.depsTail = void 0;
+    e.flags = 2 /* Watching */ | 4 /* RecursedCheck */;
+    const prevSub = setActiveSub(e);
+    try {
+      ++cycle;
+      ++runDepth;
+      e.cleanup = e.fn();
+    } finally {
+      --runDepth;
+      activeSub = prevSub;
+      e.flags &= ~4 /* RecursedCheck */;
+      purgeDeps(e);
+    }
+  } else if (e.flags) {
+    e.flags = 2 /* Watching */;
+  }
+}
+function flush() {
+  try {
+    while (notifyIndex < queuedLength) {
+      const effect2 = queued[notifyIndex];
+      queued[notifyIndex++] = void 0;
+      run(effect2);
+    }
+  } finally {
+    while (notifyIndex < queuedLength) {
+      const effect2 = queued[notifyIndex];
+      queued[notifyIndex++] = void 0;
+      effect2.flags |= 2 /* Watching */ | 8 /* Recursed */;
+    }
+    notifyIndex = 0;
+    queuedLength = 0;
+  }
+}
+function computedOper() {
+  const flags = this.flags;
+  if (flags & 16 /* Dirty */ || flags & 32 /* Pending */ && (checkDirty(this.deps, this) || (this.flags = flags & ~32 /* Pending */, false))) {
+    if (updateComputed(this)) {
+      const subs = this.subs;
+      if (subs !== void 0) {
+        shallowPropagate(subs);
+      }
+    }
+  } else if (!flags) {
+    this.flags = 1 /* Mutable */ | 4 /* RecursedCheck */;
+    const prevSub = setActiveSub(this);
+    try {
+      ++runDepth;
+      this.value = this.getter();
+    } finally {
+      --runDepth;
+      activeSub = prevSub;
+      this.flags &= ~4 /* RecursedCheck */;
+    }
+  }
+  const sub = activeSub;
+  if (sub !== void 0) {
+    link(this, sub, cycle);
+  }
+  return this.value;
+}
+function signalOper(...value) {
+  if (value.length) {
+    if (this.pendingValue !== (this.pendingValue = value[0])) {
+      this.flags = 1 /* Mutable */ | 16 /* Dirty */;
+      const subs = this.subs;
+      if (subs !== void 0) {
+        propagate(subs, !!runDepth);
+        if (!batchDepth) {
+          flush();
+        }
+      }
+    }
+  } else {
+    if (this.flags & 16 /* Dirty */) {
+      if (updateSignal(this)) {
+        const subs = this.subs;
+        if (subs !== void 0) {
+          shallowPropagate(subs);
+        }
+      }
+    }
+    const sub = activeSub;
+    if (sub !== void 0) {
+      link(this, sub, cycle);
+    }
+    return this.currentValue;
+  }
+}
+function runCleanup(e) {
+  const cleanup = e.cleanup;
+  e.cleanup = void 0;
+  const prevSub = activeSub;
+  activeSub = void 0;
+  try {
+    cleanup();
+  } finally {
+    activeSub = prevSub;
+  }
+}
+function effectOper() {
+  if (this.cleanup) {
+    runCleanup(this);
+  }
+  effectScopeOper.call(this);
+}
+function effectScopeOper() {
+  this.depsTail = void 0;
+  this.flags = 0 /* None */;
+  purgeDeps(this);
+  const sub = this.subs;
+  if (sub !== void 0) {
+    unlink(sub);
+  }
+}
+function purgeDeps(sub) {
+  const depsTail = sub.depsTail;
+  let dep = depsTail !== void 0 ? depsTail.nextDep : sub.deps;
+  while (dep !== void 0) {
+    dep = unlink(dep, sub);
+  }
+}
+
+// ../src/PluginReactive/reference.ts
+var STORE_MOD_VAR = "var";
+var STORE_MOD_CALC = "calc";
+var STORE_MOD_SYNC = "sync";
+var STORE_MOD_SAVE = "save";
+var storeMods = /* @__PURE__ */ new Set([STORE_MOD_VAR, STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE]);
+var TEXT_MOD_APPEND = "append";
+var TEXT_MOD_PREPEND = "prepend";
+var STORE_DEFAULT_INDEX = /* @__PURE__ */ Symbol();
+
+// ../src/PluginReactive/expression.ts
+var simplePathRE = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\['[^']*?']|\["[^"]*?"]|\[\d+]|\[[A-Za-z_$][\w$]*])*$/;
+var evaluate = (exp, $data, other) => {
+  const params = { ...other, $data };
+  try {
+    const fn = new Function(...ObjectKeys(params), `with($data) { return ${exp}; }`);
+    return fn(...ObjectValues(params));
+  } catch (err) {
+    console.error("[run] ", exp, err);
+  }
+};
+
+// ../src/PluginReactive/utils.ts
+var contextableParent = (el) => el?.parentNode;
+var nextWalkable = (el) => el.nextElementSibling;
+var parentAndAnchor = (el, dir) => {
+  const parent = contextableParent(el);
+  const anchor = new Comment(dir?.[DIR_OP] ?? "");
+  if (parent) {
+    parent.insertBefore(anchor, el);
+  }
+  return [parent, anchor];
+};
+var makeElementAs = (el, tagName) => {
+  const tag = createElement(tagName);
+  attributeEntries(el).forEach((e) => tag.setAttribute(...e));
+  if (isTemplateElement(el)) {
+    tag.append(el.cloneNode(true).content);
+  } else {
+    tag.innerHTML = el.innerHTML;
+  }
+  return tag;
+};
+
+// ../src/PluginReactive/directives_branch/_if.ts
+var _if = (ctxRoot, el, [exp]) => {
+  const branches = [[el, exp]];
+  let elseEl;
+  let elseExp;
+  while (elseEl = nextWalkable(el)) {
+    elseExp = null;
+    if (pullAttr(elseEl, "*else") === "" || (elseExp = pullAttr(elseEl, "*else-if"))) {
+      elseEl.remove();
+      branches.push([elseEl, elseExp]);
+    } else {
+      break;
+    }
+  }
+  let [parent, anchor] = parentAndAnchor(el);
+  if (!parent) {
+    return;
+  }
+  const next = nextWalkable(el);
+  el.remove();
+  let ctx;
+  let activeBranchIndex = -1;
+  const removeActiveContext = () => {
+    if (ctx) {
+      parent.insertBefore(anchor, ctx.start);
+      ctx.teardown();
+      ctx = void 0;
+    }
+  };
+  ctxRoot.effect(() => {
+    for (let i = 0; i < branches.length; i++) {
+      const [el2, exp2] = branches[i];
+      if (!exp2 || ctxRoot.eval(exp2)) {
+        if (i !== activeBranchIndex) {
+          removeActiveContext();
+          ctx = ctxRoot.scope(el2).mount(parent, anchor);
+          anchor.remove();
+          activeBranchIndex = i;
+        }
+        return;
+      }
+    }
+    activeBranchIndex = -1;
+    removeActiveContext();
+  }, () => {
+  });
+  return next;
+};
+
+// ../src/PluginReactive/directives_branch/_each.ts
+var forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/;
+var forIteratorRE = /,([^,\}\]]*)(?:,([^,\}\]]*))?$/;
+var stripParensRE = /^\(|\)$/g;
+var destructureRE = /^[{[]\s*((?:[\w_$]+\s*,?\s*)+)[\]}]$/;
+var _each = (ctxRoot, el, dir) => {
+  const [exp] = dir;
+  const inMatch = exp.match(forAliasRE);
+  if (!inMatch) {
+    logWarn(`[*each] expression: ${exp}`);
+    return;
+  }
+  const sourceExp = inMatch[2].trim();
+  let valueExp = inMatch[1].trim().replace(stripParensRE, "").trim();
+  let destructureBindings;
+  let isArrayDestructure = false;
+  let indexExp = "index";
+  let match;
+  if (match = valueExp.match(forIteratorRE)) {
+    valueExp = valueExp.replace(forIteratorRE, "").trim();
+    indexExp = match[1].trim();
+  }
+  if (match = valueExp.match(destructureRE)) {
+    destructureBindings = match[1].split(",").map((s) => s.trim());
+    isArrayDestructure = valueExp[0] === "[";
+  }
+  let [parent, anchor] = parentAndAnchor(el, dir);
+  const next = nextWalkable(el);
+  el.remove();
+  const createChildContexts = (source) => {
+    const dataArr = [];
+    let i = 0;
+    if (isArray(source)) {
+      for (; i < source.length; i++) {
+        dataArr.push(createChildData(source[i], i));
+      }
+    } else if (isNumber(source)) {
+      for (; i < source; i++) {
+        dataArr.push(createChildData(i, i));
+      }
+    } else if (isObject(source)) {
+      for (const k in source) {
+        dataArr.push(createChildData(source[k], i++, k));
+      }
+    }
+    const ctxs2 = dataArr.map((data) => {
+      const ctx = ctxRoot.scope(el, data);
+      return ctx;
+    });
+    return ctxs2;
+  };
+  const createChildData = (value, index, objKey) => {
+    const data = {};
+    if (destructureBindings) {
+      destructureBindings.forEach(
+        (b, i) => data[b] = value[isArrayDestructure ? i : b]
+      );
+    } else {
+      data[valueExp] = value;
+    }
+    if (indexExp) {
+      data[indexExp] = objKey ?? index;
+    }
+    return data;
+  };
+  let ctxs;
+  const cleanSaved = () => {
+    ctxs?.forEach((ctx) => ctx.teardown());
+    ctxs = [];
+  };
+  ctxRoot.effect(() => {
+    try {
+      cleanSaved();
+      parent = contextableParent(anchor);
+      let source = ctxRoot.eval(sourceExp);
+      ctxs = createChildContexts(source);
+      ctxs.forEach((ctx) => ctx.mount(parent, anchor));
+    } catch (e) {
+      console.error("[*each] ", e);
+    }
+  });
+  return next;
+};
+
+// ../src/PluginReactive/directives_branch/_promise.ts
+var OP_AWAIT = "*await";
+var OP_THEN = "*then";
+var OP_CATCH = "*catch";
+var OP_GET = "*get";
+var OP_QUERY = "*query";
+var OP_POST = "*post";
+var OP_PUT = "*put";
+var OP_PATCH = "*patch";
+var OP_DELETE = "*delete";
+var makeDirectiveFilter = (opArr) => new RegExp("^" + ObjectValues(opArr).map(RegExp.escape).join("|"));
+var rePromise = makeDirectiveFilter([OP_AWAIT, OP_GET, OP_QUERY, OP_POST, OP_PUT, OP_PATCH, OP_DELETE]);
+var blockOps = {
+  [1 /* Then */]: OP_THEN,
+  [2 /* Catch */]: OP_CATCH
+};
+var rePipe = /^\|(%%|!!)/;
+var removePromiseDirectives = (el) => getDirectives(el, rePromise).forEach((def) => el.removeAttribute(def[DIR_FULL]));
+var _promise = (ctxRoot, elRoot, dirRoot) => {
+  const [expRoot] = dirRoot;
+  const op = dirRoot[DIR_OP];
+  if (!expRoot) {
+    return;
+  }
+  let ctx;
+  let ptr = elRoot;
+  const method = op !== OP_AWAIT && op.slice(1);
+  removePromiseDirectives(elRoot);
+  const blkSpecs = {
+    [0 /* Promise */]: [elRoot, expRoot]
+  };
+  let done = false;
+  const scan = (key, forceWalk) => {
+    let tpl;
+    if (ptr && !done) {
+      if (getDirectives(ptr, rePromise).length) {
+        done = true;
+      } else {
+        const dir = pullDir(ptr, blockOps[key]);
+        if (dir) {
+          tpl = blkSpecs[key] = [ptr, dir[DIR_EXP]];
+        }
+        if (tpl || forceWalk) {
+          ptr = nextWalkable(ptr);
+        }
+      }
+    }
+    return tpl;
+  };
+  const soft = (key) => scan(key, false);
+  const hard = (key) => scan(key, true);
+  if (soft(1 /* Then */)) {
+    soft(2 /* Catch */);
+  } else if (!hard(2 /* Catch */)) {
+    soft(1 /* Then */);
+    soft(2 /* Catch */);
+  }
+  const [parent, anchor] = parentAndAnchor(elRoot);
+  ObjectValues(blkSpecs).forEach(([el]) => el.remove());
+  if (!parent) {
+    return ptr;
+  }
+  const isAwaitOp = op === OP_AWAIT;
+  const hasResultBlock = !!(blkSpecs[1 /* Then */] || blkSpecs[2 /* Catch */]);
+  if (!isAwaitOp && !hasResultBlock) {
+    blkSpecs[1 /* Then */] = [elRoot, ""];
+    if (!getDirectives(elRoot, rePipe).length) {
+      elRoot.setAttribute("!!", "");
+    }
+  }
+  const hasSeparatePromiseBlock = elRoot !== blkSpecs[1 /* Then */]?.[0] && elRoot !== blkSpecs[2 /* Catch */]?.[0];
+  let controller;
+  const show = (key, value) => {
+    ctx?.teardown();
+    ctx = void 0;
+    if (blkSpecs[key]) {
+      const [el, exp] = blkSpecs[key];
+      const data = {};
+      if (key !== 0 /* Promise */) {
+        data[exp || STORE_DEFAULT_INDEX] = value;
+      }
+      try {
+        ctx = ctxRoot.scope(el, data).mount(parent, anchor);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+  ctxRoot.onTeardown(() => controller?.abort());
+  ctxRoot.effect(async () => {
+    controller?.abort();
+    const { signal: signal2 } = controller = new AbortController();
+    try {
+      let promise;
+      if (method) {
+        const url = isSimplePath(expRoot) ? expRoot : ctxRoot.eval(expRoot);
+        if (!isString(url)) {
+          throw `Fetch ${method} URL is not a string`;
+        }
+        promise = fetch(url, { method, signal: signal2 });
+      } else {
+        promise = PromiseResolve(ctxRoot.eval(expRoot));
+      }
+      if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal2.aborted) {
+        show(0 /* Promise */);
+      }
+      let key = 1 /* Then */;
+      let value;
+      try {
+        value = await promise;
+      } catch (err) {
+        key = 2 /* Catch */;
+        value = err;
+      }
+      if (!signal2.aborted) {
+        show(key, value);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  });
+  return ptr;
+};
+
+// ../src/PluginReactive/directives_branch/_as.ts
+var _as = (ctx, el, [exp]) => {
+  const { man } = ctx;
+  if (!exp) {
+    logWarn(`[*as] empty expression`);
+    return;
+  }
+  if (!isTemplateElement(el)) {
+    logWarn(`[*as] not a template`);
+    return;
+  }
+  let as;
+  ctx.effect(() => {
+    as?.remove();
+    as = void 0;
+    const value = ctx.eval(exp);
+    if (!isString(value)) {
+      return;
+    }
+    let tagName;
+    if (isValidComponentName(value)) {
+      tagName = value;
+    } else if (isValidComponentPath(value)) {
+      try {
+        const { name, path } = man.resolve(value);
+        tagName = name;
+        if (!man.has(tagName)) {
+          man.get(path);
+        }
+      } catch (e) {
+        return;
+      }
+    } else {
+      return;
+    }
+    as = makeElementAs(el, tagName);
+    walk(ctx, as);
+    el.before(as);
+  }, () => {
+    as = void 0;
+  });
+};
+
+// ../src/PluginReactive/directives/_text.ts
+var textHandler = (isHTML) => (ctx, elRoot, [exp, camel]) => {
+  const exprReal = camel ?? exp;
+  const [start, end] = [new Text(), new Text()];
+  elRoot[isMetaElement(elRoot) ? "before" : "append"](start, end);
+  let latestRun = 0;
+  ctx.onTeardown(() => latestRun++);
+  ctx.effect(async () => {
+    const run2 = ++latestRun;
+    const valResolved = await PromiseResolve(ctx.eval(exprReal || STORE_DEFAULT_INDEX));
+    if (run2 === latestRun) {
+      const val = valResolved instanceof Response ? await valResolved.text() : valResolved;
+      if (run2 === latestRun) {
+        const text = String(val ?? "");
+        if (isHTML) {
+          deleteRange(start, end, false);
+          end.before(createDocumentFragment(text));
+        } else {
+          start.nodeValue = text;
+        }
+      }
+    }
+  });
+};
+var _text = textHandler(false);
+var _html = textHandler(true);
+
+// ../src/PluginReactive/directives/_event.ts
+var _event = (ctx, el, [
+  exp,
+  camel
+]) => {
+  if (!camel) {
+    return;
+  }
+  let handler;
+  if (simplePathRE.test(exp)) {
+    const value = ctx.eval(exp);
+    if (isFunction(value)) {
+      handler = value;
+    }
+  } else {
+    handler = ctx.eval(`$event => ${exp}`);
+  }
+  if (handler) {
+    el.addEventListener(camel, handler);
+    ctx.onTeardown(() => el.removeEventListener(camel, handler));
+  }
+};
+
+// ../src/PluginReactive/directives/_attribute.ts
+var _attribute = (ctx, el, {
+  [DIR_EXP]: exp,
+  [DIR_KEBAB]: attrName
+}) => {
+  if (!attrName) {
+    return;
+  }
+  if (attrName === "class") {
+    return bindClass(ctx, el, exp);
+  }
+  if (attrName === "style") {
+    return bindStyle(ctx, el, exp);
+  }
+  const exprReal = exp || attrName;
+  ctx.effect(() => {
+    try {
+      const value = ctx.eval(exprReal);
+      if (isBoolean(value)) {
+        if (value) {
+          el.setAttribute(attrName, "");
+        } else {
+          el.removeAttribute(attrName);
+        }
+      } else if (value == null) {
+        el.removeAttribute(attrName);
+      } else if (value) {
+        el.setAttribute(attrName, `${value}`);
+      }
+    } catch (e) {
+      console.error(`[:${attrName}] `, e);
+    }
+  });
+};
+var bindClass = (ctx, el, exp) => {
+  const originalClasses = split(el.className);
+  ctx.effect(() => {
+    try {
+      const value = ctx.eval(exp);
+      const classes = new Set(originalClasses);
+      if (isObject(value)) {
+        ObjectEntriesEach(value, ([cls, condition]) => {
+          if (condition) {
+            classes.add(cls);
+          }
+        });
+      } else if (isString(value)) {
+        split(value).forEach((c) => classes.add(c));
+      }
+      el.className = ArrayFrom(classes).join(" ");
+    } catch (e) {
+      console.error("[:class] ", e);
+    }
+  });
+};
+var bindStyle = (ctx, el, exp) => {
+  const originalStyle = el.getAttribute("style") || "";
+  ctx.effect(() => {
+    try {
+      const value = ctx.eval(exp);
+      el.setAttribute("style", originalStyle);
+      if (isString(value)) {
+        el.style.cssText = `${originalStyle}; ${value}`;
+      } else if (isObject(value)) {
+        ObjectEntriesEach(value, ([prop, val]) => {
+          if (val != null) {
+            el.style.setProperty(camelToKebab(prop), `${val}`);
+          }
+        });
+      }
+    } catch (e) {
+      console.error("[:style] ", e);
+    }
+  });
+};
+
+// ../src/PluginReactive/directives/_data.ts
+var _data = (ctx, _el, [
+  exp,
+  camel,
+  mods
+]) => {
+  const [mod = STORE_MOD_VAR] = storeMods.intersection(mods);
+  const store = ctx[mod];
+  try {
+    const v = ctx.eval(exp);
+    if (camel) {
+      store([camel, v]);
+    } else if (isObject(v)) {
+      ObjectEntriesEach(v, store);
+    } else {
+      throw "";
+    }
+  } catch (e) {
+    logWarn(`[$${camel}]`, e);
+  }
+};
+var withData = (handler) => (ctx, el, def) => {
+  _data(ctx, el, def);
+  handler(ctx, el, def);
+};
+
+// ../src/PluginReactive/directives/_cssprop.ts
+var _cssprop = (ctx, el, [
+  exp,
+  camel,
+  mods,
+  ,
+  kebab
+]) => {
+  if (!camel || !kebab) {
+    return;
+  }
+  const exprReal = exp || camel;
+  if (!exprReal) {
+    return;
+  }
+  const propName = `--${kebab}`;
+  let style;
+  let metaScope;
+  if (isMetaElement(el)) {
+    style = createElement("style");
+    el.before(style);
+    metaScope = isShadowRoot(contextableParent(style)) ? `:host` : "@scope";
+  }
+  ctx.effect(() => {
+    try {
+      let value = ctx.eval(exprReal);
+      if (mods.has("escape")) {
+        value = `"${CSS.escape(value)}"`;
+      }
+      if (style) {
+        style.textContent = `${metaScope} { ${propName}: ${value}; }`;
+      } else {
+        el?.style.setProperty(propName, value);
+      }
+    } catch (e) {
+      console.error(`[${propName}] `, e);
+    }
+  });
+};
+
+// ../src/PluginReactive/directives/_data_cssprop.ts
+var _data_cssprop = (ctx, el, def) => {
+  _data(ctx, el, def);
+  _cssprop(ctx, el, def.with(DIR_EXP, ""));
+};
+
+// ../src/PluginReactive/directives/_effect.ts
+var reArrowFunction = /^\(\s*\)\s*=>/;
+var _effect = (ctx, _el, {
+  [DIR_EXP]: exp,
+  [DIR_MODS]: mods
+}) => {
+  const MOD_ONCE = "once";
+  const value = simplePathRE.test(exp) || reArrowFunction.test(exp) ? exp : `() => { ${exp} }`;
+  const func = ctx.eval(value);
+  if (!isFunction(func)) {
+    logWarn(`(): cannot create function from '${value}'`);
+    return;
+  }
+  if (mods.has(MOD_ONCE)) {
+  } else {
+    ctx.effect(func);
+  }
+};
+
+// ../src/PluginReactive/registry.ts
+var createRegistry = (label) => {
+  const slots = /* @__PURE__ */ new Map();
+  const slot = (name) => {
+    let $stack = slots.get(name);
+    if (!$stack) {
+      slots.set(name, $stack = signal([]));
+    }
+    return $stack;
+  };
+  return {
+    register(name, el) {
+      const $stack = slot(name);
+      if ($stack().length) {
+        logWarn(`${label} receiver '${name}' is already registered.  The newest one will receive.`);
+      }
+      $stack([...$stack(), el]);
+      return () => $stack($stack().filter((v) => v !== el));
+    },
+    get(name) {
+      return slot(name)().at(-1);
+    }
+  };
+};
+var globalRegistry = createRegistry("Global");
+var RECEIVER_GLOBAL = "##";
+var registryFor = (ctx, op) => op === RECEIVER_GLOBAL ? globalRegistry : ctx.registry;
+
+// ../src/PluginReactive/directives/_receiver.ts
+var _receiver = (ctx, el, [
+  exp,
+  ,
+  ,
+  op,
+  kebab,
+  full
+]) => {
+  if (!kebab) {
+    logWarn(`Receiver '${full}' requires a name`);
+    return;
+  }
+  if (exp) {
+    logWarn(`Receiver '${full}' value '${exp}' is ignored`);
+  }
+  if (el.id && el.id !== kebab) {
+    logWarn(`Receiver '${full}' replaces id '${el.id}'`);
+  }
+  el.id = kebab;
+  ctx.onTeardown(registryFor(ctx, op).register(kebab, el));
+};
+var _receiverMeta = (_ctx, _el, def) => {
+  logWarn(`Receiver '${def[DIR_FULL]}' is ignored on <meta>`);
+};
+
+// ../src/PluginReactive/directives/_pipe.ts
+var OP_PIPE_TEXT = "|%%";
+var OP_PIPE_HTML = "|!!";
+var reTarget = new RegExp(`^(?<op>##?)(?<name>${KEBAB})$`);
+var _pipe = (ctx, _el, [exp, camel, mods, op, , full]) => {
+  const { op: targetOp, name } = exp.match(reTarget)?.groups ?? {};
+  if (!name) {
+    logWarn(`Pipe '${full}' target '${exp}' must be '#name' or '##name'`);
+    return;
+  }
+  const registry = registryFor(ctx, targetOp);
+  const isHTML = op === OP_PIPE_HTML;
+  const method = mods.has(TEXT_MOD_APPEND) ? "append" : mods.has(TEXT_MOD_PREPEND) ? "prepend" : "replaceChildren";
+  let latest;
+  let version = 0;
+  const delivered = /* @__PURE__ */ new WeakMap();
+  const deliver = (receiver) => {
+    if (receiver && latest !== void 0 && delivered.get(receiver) !== version) {
+      delivered.set(receiver, version);
+      receiver[method](isHTML ? createDocumentFragment(latest) : latest);
+    }
+  };
+  let latestRun = 0;
+  ctx.onTeardown(() => latestRun++);
+  ctx.effect(async () => {
+    const run2 = ++latestRun;
+    const valResolved = await PromiseResolve(ctx.eval(camel ?? STORE_DEFAULT_INDEX));
+    if (run2 === latestRun) {
+      const val = valResolved instanceof Response ? await valResolved.text() : valResolved;
+      if (run2 === latestRun) {
+        latest = String(val ?? "");
+        version++;
+        deliver(registry.get(name));
+      }
+    }
+  });
+  ctx.effect(() => deliver(registry.get(name)));
+};
+
+// ../src/PluginReactive/walk.ts
+var walk = (ctx, el) => {
+  let def;
+  let walkPreDef, walkPostDef;
+  const isContainer = !isMetaElement(el);
+  if (isContainer) {
+    for (const [key, handler] of branchDirs) {
+      if (def = pullDir(el, key)) {
+        return handler(ctx, el, def);
+      }
+    }
+    [walkPreDef, walkPostDef] = [containerPreWalk, containerPostWalk];
+  } else {
+    [walkPreDef, walkPostDef] = [voidPreWalk, voidPostWalk];
+  }
+  const [runPre, runPost] = [walkPreDef, walkPostDef].map(
+    ([reFilter, map]) => getDirectives(el, reFilter).map((def2) => map[def2[DIR_OP]] ? [def2, map[def2[DIR_OP]]] : null).filter((v) => !!v)
+  );
+  if (isContainer && (runPre.length || runPost.length)) {
+    ctx = ctx.scope(el);
+  }
+  const run2 = (runDefs) => runDefs.forEach(([def2, handler]) => handler(ctx, el, def2));
+  run2(runPre);
+  if (isContainer) {
+    walkChildren(ctx, el);
+  }
+  run2(runPost);
+  if (!isContainer) {
+    const next = nextWalkable(el);
+    el.remove();
+    return next;
+  }
+};
+var walkChildren = (ctx, node = ctx.walkable) => {
+  let child = node.firstElementChild;
+  while (child) {
+    child = walk(ctx, child) ?? nextWalkable(child);
+  }
+};
+var makeWalkDefinition = (map) => [
+  new RegExp("^" + ObjectKeys(map).map((k) => RegExp.escape(k)).join("|")),
+  map
+];
+var branchDirs = [
+  ["*if", _if],
+  ["*each", _each],
+  ["*as", _as],
+  [OP_AWAIT, _promise],
+  [OP_GET, _promise],
+  [OP_QUERY, _promise],
+  [OP_POST, _promise],
+  [OP_PUT, _promise],
+  [OP_PATCH, _promise],
+  [OP_DELETE, _promise]
+];
+var _data_text = withData(_text);
+var _data_html = withData(_html);
+var containerPreWalk = makeWalkDefinition({
+  "#": _receiver,
+  "##": _receiver,
+  $: _data,
+  "$--": _data_cssprop,
+  "$%%": _data_text,
+  "$!!": _data_html
+});
+var containerPostWalk = makeWalkDefinition({
+  "()": _effect,
+  "?": _attribute,
+  "@": _event,
+  "--": _cssprop,
+  "%%": _text,
+  "!!": _html,
+  [OP_PIPE_TEXT]: _pipe,
+  [OP_PIPE_HTML]: _pipe
+});
+var voidPreWalk = makeWalkDefinition({
+  "#": _receiverMeta,
+  "##": _receiverMeta,
+  $: _data,
+  "$--": _data_cssprop,
+  "$%%": _data_text,
+  "$!!": _data_html
+});
+var voidPostWalk = makeWalkDefinition({
+  "()": _effect,
+  "--": _cssprop,
+  "%%": _text,
+  "!!": _html,
+  [OP_PIPE_TEXT]: _pipe,
+  [OP_PIPE_HTML]: _pipe
+});
+
+// ../src/PluginReactive/context.ts
+var STORE_ITEM_TYPE_SYMBOL = "symbol";
+var STORE_ITEM_TYPE_FUNCTION = "function";
+var STORE_ITEM_TYPE_SIGNAL = "signal";
+var STORE_ITEM_TYPE_COMPUTED = "computed";
+var syncMap = {};
+var createContext = (man, host, ptr, dataRaw = {}) => makeContext(man, host, createRegistry("Local"), ptr, dataRaw);
+var makeContext = (man, host, registry, ptr, dataRaw = {}, dataParent = {}, teardownCallback = () => {
+}) => {
+  const frag = isTemplateElement(ptr) ? { start: new Text(), end: new Text() } : null;
+  const walkable = frag ? cloneTemplateContent(ptr) : isShadowRoot(ptr) ? ptr : ptr.cloneNode(true);
+  let mounted = false;
+  const children = /* @__PURE__ */ new Set();
+  const storeName = `${SYS_CODE}-${safeNodeName(host)}`;
+  const data = {};
+  const proxy = createFallbackProxy(data, dataParent);
+  const teardowns = [];
+  const ctx = {
+    man,
+    ptr,
+    registry,
+    get start() {
+      return frag?.start ?? walkable;
+    },
+    get walkable() {
+      return walkable;
+    },
+    get data() {
+      return proxy;
+    },
+    scope(ptr2, dataNew = {}) {
+      const scoped = makeContext(
+        man,
+        host,
+        registry,
+        ptr2,
+        dataNew,
+        proxy,
+        () => children.delete(scoped)
+      );
+      children.add(scoped);
+      return scoped;
+    },
+    mount(parent, anchor) {
+      if (frag) {
+        const { start, end } = frag;
+        if (mounted) {
+          let node = start;
+          let next;
+          while (node) {
+            next = node.nextSibling;
+            parent.insertBefore(node, anchor);
+            if (node === end) {
+              break;
+            }
+            node = next;
+          }
+        } else {
+          walkChildren(ctx);
+          parent.insertBefore(end, anchor);
+          parent.insertBefore(start, end);
+          parent.insertBefore(walkable, end);
+        }
+      } else {
+        if (!mounted) {
+          walk(ctx, walkable);
+        }
+        parent.insertBefore(walkable, anchor);
+      }
+      mounted = true;
+      return ctx;
+    },
+    teardown() {
+      ArrayFrom(children).forEach((child) => child.teardown());
+      teardowns.forEach((fn) => fn());
+      teardownCallback();
+      if (!mounted) {
+        return;
+      }
+      if (frag) {
+        deleteRange(frag.start, frag.end, true);
+      } else {
+        ;
+        walkable.remove?.();
+      }
+    },
+    effect(fn, cleanup) {
+      setTimeout(() => {
+        const fnFix = isAsyncFunction(fn) ? () => {
+          fn();
+        } : fn;
+        ctx.onTeardown(effect(fnFix));
+        if (cleanup) {
+          ctx.onTeardown(cleanup);
+        }
+      });
+    },
+    onTeardown(fn) {
+      teardowns.push(fn);
+    },
+    eval(exp, data2) {
+      return isSymbol(exp) ? ctx.data[exp] : evaluate(exp, ctx.data, data2 ?? {});
+    },
+    [STORE_MOD_VAR](entry) {
+      addItem(createSimpleItem(entry));
+    },
+    [STORE_MOD_CALC](entry) {
+      addItem(createComputedItem(entry));
+    },
+    [STORE_MOD_SYNC]([camel, value]) {
+      if (isSymbol(camel)) {
+        return;
+      }
+      const keyId = `${storeName}-${camel}`;
+      syncMap[keyId] ??= createSimpleItem([camel, value]);
+      addItem(syncMap[keyId]);
+    },
+    [STORE_MOD_SAVE]([camel, value]) {
+      if (isSymbol(camel)) {
+        return;
+      }
+      const persistItem = () => {
+        if (isFunction(value)) {
+          return [camel, value, STORE_ITEM_TYPE_FUNCTION];
+        }
+        const json = localStorage.getItem(keyId);
+        const signal2 = signal(json ? JSON.parse(json) : value);
+        effect(() => {
+          localStorage.setItem(keyId, JSON.stringify(signal2()));
+        });
+        return [camel, signal2, STORE_ITEM_TYPE_SIGNAL];
+      };
+      const keyId = `${storeName}-${camel}`;
+      syncMap[keyId] ??= persistItem();
+      addItem(syncMap[keyId]);
+    }
+  };
+  const addItem = ([camel, val, type]) => {
+    switch (type) {
+      case STORE_ITEM_TYPE_SYMBOL:
+      case STORE_ITEM_TYPE_FUNCTION:
+        data[camel] = val;
+        break;
+      case STORE_ITEM_TYPE_SIGNAL:
+      case STORE_ITEM_TYPE_COMPUTED:
+        ObjectDefineProperty(data, camel, {
+          get() {
+            return val();
+          },
+          set(valNew) {
+            val(valNew);
+          },
+          enumerable: true
+        });
+    }
+  };
+  const createSymbolItem = (entry) => [...entry, STORE_ITEM_TYPE_SYMBOL];
+  const createFunctionItem = ([key, val]) => [key, val.bind(host), STORE_ITEM_TYPE_FUNCTION];
+  const createSignalItem = ([key, val]) => [key, signal(val), STORE_ITEM_TYPE_SIGNAL];
+  const createComputedItem = ([key, val]) => [key, computed(val), STORE_ITEM_TYPE_SIGNAL];
+  const createSimpleItem = (entry) => {
+    const [, val] = entry;
+    return isSymbol(val) ? createSymbolItem(entry) : isFunction(val) ? createFunctionItem(entry) : createSignalItem(entry);
+  };
+  Reflect.ownKeys(dataRaw).forEach(((key) => addItem(createSimpleItem([key, dataRaw[key]]))));
+  return ctx;
+};
+var createFallbackProxy = (data, parent) => new Proxy(data, {
+  has(_target, camel) {
+    return camel in data || camel in parent;
+  },
+  ownKeys(_target) {
+    return uniqueArr(ObjectKeys(data), ObjectKeys(parent));
+  },
+  get(_target, camel) {
+    if (camel === Symbol.unscopables) {
+      return;
+    }
+    return data[camel] ?? parent[camel];
+  },
+  set(_target, camel, val) {
+    if (camel in data) {
+      return Reflect.set(data, camel, val);
+    }
+    if (camel in parent) {
+      return Reflect.set(parent, camel, val);
+    }
+    logWarn(`Property '${String(camel)}' undefined`);
+    return false;
+  }
+});
+
+// ../src/PluginReactive/PluginReactive.ts
+var FunctionsIndex = /* @__PURE__ */ Symbol();
+var PropsIndex = /* @__PURE__ */ Symbol();
+var ContextIndex = /* @__PURE__ */ Symbol();
+var DataIndex = "$data";
+var PluginReactive_default = {
+  async define({ Com, Raw, params }) {
+    const Upgrade = Com;
+    const proto = Upgrade.prototype;
+    const rawProto = Raw.prototype;
+    const funcs = {};
+    Object.getOwnPropertyNames(rawProto).filter(isUserKey).forEach((k) => {
+      const v = rawProto[k];
+      if (isFunction(v)) {
+        funcs[k] = v;
+      }
+    });
+    const propDefs = parseParams(funcs, params);
+    ObjectAssign(Upgrade, {
+      [FunctionsIndex]: funcs,
+      [PropsIndex]: propDefs
+    });
+    Com[STATIC_OBSERVED_ATTRIBUTES] = uniqueArr(
+      Com[STATIC_OBSERVED_ATTRIBUTES],
+      ObjectKeys(propDefs)
+    );
+    ObjectEntriesEach(propDefs, ([_kebab, [camel, pipe]]) => {
+      ObjectDefineProperty(proto, camel, {
+        get() {
+          return this[DataIndex][camel];
+        },
+        set(newValue) {
+          this[DataIndex][camel] = pipe(newValue);
+        }
+        // set(newValue) {
+        //   if (propDefs[k].reflect) {
+        //     this.setAttribute(k, newValue)
+        //   } else {
+        //     this[DataIndex][k] = pipe(newValue)
+        //   }
+        // },
+      });
+    });
+    ObjectAssign(proto, {
+      $computed: computed,
+      $signal: signal,
+      $trigger: trigger
+    });
+  },
+  [ATTRIBUTE_CHANGED]({ Com, el }) {
+    const { [PropsIndex]: propDefs } = Com;
+    return (kebab, _oldValue, newValue) => {
+      const data = el[DataIndex];
+      const [camel, pipe] = propDefs[kebab];
+      if (data && camel) {
+        data[camel] = pipe(newValue);
+      }
+    };
+  },
+  [CONNECTED]({ Com, man, el, root }) {
+    return () => {
+      const ctx = createContext(man, el, root, makeContextData(Com, el));
+      ObjectAssign(el, {
+        [ContextIndex]: ctx,
+        get [DataIndex]() {
+          return ctx.data;
+        },
+        $effect(fn) {
+          ctx.effect(fn);
+        }
+      });
+      walkChildren(ctx);
+    };
+  },
+  [DISCONNECTED]({ el }) {
+    return () => el[ContextIndex]?.teardown();
+  }
+};
+var parseParams = (funcs, params) => {
+  const propDefs = {};
+  for (const dir of ArrayFrom(params)) {
+    const [exp, camel, mods, op, kebab] = dir;
+    if (op === "$" && kebab && camel) {
+      params.delete(dir);
+      const eVal = exp ? evaluate(exp, {}, funcs) : void 0;
+      let pipe;
+      if (mods.has("int")) {
+        pipe = (v) => Math.round(Number(v ?? eVal) || 0);
+      } else if (mods.has("bool")) {
+        if (exp) {
+          logWarn(`bool parameter '${camel}' cannot have default value`);
+        }
+        pipe = (v) => v != null;
+      } else {
+        pipe = isFunction(eVal) ? eVal : (v) => v ?? eVal;
+      }
+      propDefs[kebab] = [camel, pipe];
+    }
+  }
+  return propDefs;
+};
+var makeContextData = ({
+  [FunctionsIndex]: funcs,
+  [PropsIndex]: propDefs
+}, el) => {
+  const data = { ...funcs };
+  ObjectEntriesEach(propDefs, ([kebab, [camel, pipe]]) => {
+    data[camel] = pipe(el.getAttribute(kebab));
+  });
+  return data;
+};
+
+// ../src/starcom.ts
+var starcom = component_manager_default([
+  PluginCore_default,
+  PluginDOM_default,
+  PluginRelative_default,
+  PluginImport_default,
+  PluginStyle_default,
+  PluginReactive_default
+]);
+starcom.start();

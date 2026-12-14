@@ -142,7 +142,7 @@ const parseParams = (funcs: FunctionRecord, params: ComponentParams): PropDefs =
   const propDefs: PropDefs = {}
 
   for (const dir of ArrayFrom(params)) {
-    const {op, camel, kebab, exp, mods} = dir
+    const [exp, camel, mods, op, kebab] = dir
 
     if (op === '$' && kebab && camel) {
       params.delete(dir)

@@ -1,0 +1,372 @@
+<!--
+  Each case checks itself twice: while its promise is pending, and after it has settled.  Its
+  rendered text must match `data-pending` and `data-settled`, and only `data-strays` elements
+  may still have a `*then` or `*catch` attribute.  Every promise settles after one second.
+-->
+<meta
+  $open.save=false
+  $summary="'running…'"
+  $state="'running'"
+>
+
+<button class="toggle" @click="open = !open">
+  <meta %%="open ? '▾' : '▸'">
+  Promise blocks
+  <span ?class="state" %%summary></span>
+</button>
+
+<div class="grid" ?hidden="!open">
+
+  <!-- One element. -->
+
+  <section class="case" data-pending="pending 1" data-settled="">
+    <h4>1. Await only, resolves</h4>
+    <div class="out">
+      <div *await="ok(1)">pending 1</div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 2" data-settled="">
+    <h4>2. Await only, rejects</h4>
+    <div class="out">
+      <div *await="bad(2)">pending 2</div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="" data-settled="then: 3">
+    <h4>3. Await and then on one element, resolves</h4>
+    <div class="out">
+      <div *await="ok(3)" *then="v">then: <meta %%v></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="" data-settled="">
+    <h4>4. Await and then on one element, rejects</h4>
+    <div class="out">
+      <div *await="bad(4)" *then="v">then: <meta %%v></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="" data-settled="catch: 5">
+    <h4>5. Await and catch on one element, rejects</h4>
+    <div class="out">
+      <div *await="bad(5)" *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="" data-settled="">
+    <h4>6. Await and catch on one element, resolves</h4>
+    <div class="out">
+      <div *await="ok(6)" *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="" data-settled="then: 7" data-strays="1">
+    <h4>7. Await, then and catch on one element, resolves</h4>
+    <p>Not supported: the `*catch` is ignored, and stays on the element.</p>
+    <div class="out">
+      <div *await="ok(7)" *then="v" *catch="e">then: <meta %%v></div>
+    </div>
+  </section>
+
+  <!-- Separate blocks. -->
+
+  <section class="case" data-pending="" data-settled="then: 8">
+    <h4>8. Await with then, catch block next, resolves</h4>
+    <div class="out">
+      <div *await="ok(8)" *then="v">then: <meta %%v></div>
+      <div *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="" data-settled="catch: 9">
+    <h4>9. Await with then, catch block next, rejects</h4>
+    <div class="out">
+      <div *await="bad(9)" *then="v">then: <meta %%v></div>
+      <div *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 10" data-settled="then: 10">
+    <h4>10. Await, then block, resolves</h4>
+    <div class="out">
+      <div *await="ok(10)">pending 10</div>
+      <div *then="v">then: <meta %%v></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 11" data-settled="then: 11">
+    <h4>11. Await, then block, catch block, resolves</h4>
+    <div class="out">
+      <div *await="ok(11)">pending 11</div>
+      <div *then="v">then: <meta %%v></div>
+      <div *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 12" data-settled="catch: 12">
+    <h4>12. Await, then block, catch block, rejects</h4>
+    <div class="out">
+      <div *await="bad(12)">pending 12</div>
+      <div *then="v">then: <meta %%v></div>
+      <div *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 13" data-settled="catch: 13">
+    <h4>13. Await, catch block, rejects</h4>
+    <div class="out">
+      <div *await="bad(13)">pending 13</div>
+      <div *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 14" data-settled="">
+    <h4>14. Await, catch block, resolves</h4>
+    <div class="out">
+      <div *await="ok(14)">pending 14</div>
+      <div *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <!-- Blocks out of order. -->
+
+  <section class="case" data-pending="pending 15 stray then 15" data-settled="stray then 15" data-strays="1">
+    <h4>15. Await, catch block, then block, resolves</h4>
+    <p>A then block after the catch block is not a block.  It shows at once.</p>
+    <div class="out">
+      <div *await="ok(15)">pending 15</div>
+      <div *catch="e">catch: <meta %%e></div>
+      <div *then="v">stray then 15</div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="stray then 16" data-settled="stray then 16" data-strays="1">
+    <h4>16. Await with catch, then block next, resolves</h4>
+    <p>A then block after the catch block is not a block.  It shows at once.</p>
+    <div class="out">
+      <div *await="ok(16)" *catch="e">catch: <meta %%e></div>
+      <div *then="v">stray then 16</div>
+    </div>
+  </section>
+
+  <!-- Two promises in a row.  The second promise's blocks must not be taken by the first. -->
+
+  <section class="case" data-pending="pending 17a" data-settled="then: 17b">
+    <h4>17. Await A, then await B with then</h4>
+    <div class="out">
+      <div *await="ok('17a')">pending 17a</div>
+      <div *await="ok('17b')" *then="v">then: <meta %%v></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 18a" data-settled="catch: 18b">
+    <h4>18. Await A, then await B with catch</h4>
+    <div class="out">
+      <div *await="bad('18a')">pending 18a</div>
+      <div *await="bad('18b')" *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 19a" data-settled="then: 19a catch: 19b">
+    <h4>19. Await A, then block, await B with catch</h4>
+    <div class="out">
+      <div *await="ok('19a')">pending 19a</div>
+      <div *then="v">then: <meta %%v></div>
+      <div *await="bad('19b')" *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 20b" data-settled="then: 20a then: 20b">
+    <h4>20. Await A with then, await B, then block</h4>
+    <div class="out">
+      <div *await="ok('20a')" *then="v">then: <meta %%v></div>
+      <div *await="ok('20b')">pending 20b</div>
+      <div *then="v">then: <meta %%v></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 21a pending 21b" data-settled="then: 21b">
+    <h4>21. Await A, await B, then block</h4>
+    <div class="out">
+      <div *await="ok('21a')">pending 21a</div>
+      <div *await="ok('21b')">pending 21b</div>
+      <div *then="v">then: <meta %%v></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 22a pending 22b" data-settled="then: 22a catch: 22b">
+    <h4>22. Two full sets, A resolves and B rejects</h4>
+    <div class="out">
+      <div *await="ok('22a')">pending 22a</div>
+      <div *then="v">then: <meta %%v></div>
+      <div *catch="e">catch: <meta %%e></div>
+      <div *await="bad('22b')">pending 22b</div>
+      <div *then="v">then: <meta %%v></div>
+      <div *catch="e">catch: <meta %%e></div>
+    </div>
+  </section>
+
+  <!-- The element after a promise's blocks.  It must be kept, and the walker must still process
+    it, so it only shows "after" if its own directive ran. -->
+
+  <section class="case" data-pending="pending 23 after" data-settled="catch: 23 after">
+    <h4>23. Element after then and catch blocks, rejects</h4>
+    <div class="out">
+      <div *await="bad(23)">pending 23</div>
+      <div *then="v">then: <meta %%v></div>
+      <div *catch="e">catch: <meta %%e></div>
+      <div %%="'after'"></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 24 after" data-settled="after">
+    <h4>24. Element after an await with no blocks, resolves</h4>
+    <div class="out">
+      <div *await="ok(24)">pending 24</div>
+      <div %%="'after'"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  const DELAY = 1000
+
+  export const ok = value =>
+    new Promise(resolve => setTimeout(() => resolve(value), DELAY))
+  export const bad = value =>
+    new Promise((resolve, reject) => setTimeout(() => reject(value), DELAY))
+
+  const textOf = el => el.textContent.replace(/\s+/g, ' ').trim()
+
+  // Removes blank lines at either end, and the indentation shared by every line.
+  const dedent = text => {
+    const lines = text.replace(/^\s*\n|\n\s*$/g, '').split('\n')
+    const indent = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length))
+    return lines.map(l => l.slice(indent)).join('\n')
+  }
+
+  export function connectedCallback() {
+    const cases = this.$querySelectorAll('.case')
+    const errors = new Map(cases.map(c => [c, []]))
+
+    // Show each case's original markup next to its result.  The template is the unprocessed
+    // source, so its cases are in the same order as the rendered ones.
+    const sources = [...this.constructor.def.tpl.content.querySelectorAll('.case .out')]
+    cases.forEach((c, i) => {
+      const pre = document.createElement('pre')
+      pre.textContent = dedent(sources[i].innerHTML)
+      c.querySelector('.out').before(pre)
+    })
+
+    const check = phase => cases.forEach(c => {
+      const want = c.dataset[phase]
+      const got = textOf(c.querySelector('.out'))
+      if (got !== want) {
+        errors.get(c).push(`${phase}: expected "${want}", got "${got}"`)
+      }
+    })
+
+    const checkStrays = () => cases.forEach(c => {
+      const want = Number(c.dataset.strays ?? 0)
+      const got = c.querySelectorAll('.out [\\*then], .out [\\*catch]').length
+      if (got !== want) {
+        errors.get(c).push(`expected ${want} leftover *then/*catch attributes, got ${got}`)
+      }
+    })
+
+    const report = () => {
+      let passed = 0
+      cases.forEach(c => {
+        const list = errors.get(c)
+        const status = document.createElement('div')
+        if (list.length) {
+          status.className = 'fail'
+          status.textContent = '✗ ' + list.join('; ')
+        } else {
+          status.className = 'pass'
+          status.textContent = '✓'
+          passed++
+        }
+        c.querySelector('h4').prepend(status)
+      })
+      this.$data.summary = `${passed} / ${cases.length} passed` + (passed === cases.length ? ' ✓' : ' ✗')
+      this.$data.state = passed === cases.length ? 'pass' : 'fail'
+    }
+
+    // Check halfway through the pending phase, and again well after every promise has settled.
+    setTimeout(() => check('pending'), DELAY / 2)
+    setTimeout(() => {
+      check('settled')
+      checkStrays()
+      report()
+    }, DELAY * 1.6)
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .toggle {
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+  }
+  .grid[hidden] {
+    display: none;
+  }
+  .case {
+    flex: 1 1 36rem;
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    align-items: start;
+    gap: 0 0.8rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+  }
+  h4, p {
+    grid-column: 1 / -1;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+  pre {
+    margin: 0;
+    padding: 0.3rem;
+    font-size: 0.85em;
+    background: #f4f4f4;
+    overflow-x: auto;
+  }
+  h4 > div {
+    display: inline;
+    margin-right: 0.4em;
+  }
+  p {
+    margin: 0 0 0.3rem;
+    font-size: 0.9em;
+    font-style: italic;
+  }
+  .out {
+    font-family: monospace;
+  }
+  .pass {
+    color: green;
+  }
+  h4 > .pass {
+    font-size: 1.6em;
+    line-height: 1;
+    vertical-align: middle;
+  }
+  .fail {
+    color: red;
+  }
+</style>

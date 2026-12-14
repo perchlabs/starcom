@@ -2,6 +2,7 @@ import type {
   Context,
   DirectiveHandler,
 } from '../reference.ts'
+import { DIR_EXP, DIR_KEBAB } from '../../reference.ts'
 import {
   isObject,
   isString,
@@ -16,8 +17,8 @@ export const _attribute: DirectiveHandler = (
   ctx,
   el,
   {
-    exp,
-    kebab: attrName,
+    [DIR_EXP]: exp,
+    [DIR_KEBAB]: attrName,
   },
 ) => {
   if (!attrName) {

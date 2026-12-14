@@ -7,6 +7,7 @@ import type {
 import {
   STORE_DEFAULT_INDEX,
 } from '../reference.ts'
+import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { nextWalkable, parentAndAnchor } from '../utils.ts'
 import {
   isString,
@@ -17,6 +18,7 @@ import {
 } from '../../common.ts'
 import {
   getDirectives,
+  pullDir,
 } from '../../directive.ts'
 
 export const OP_AWAIT = '*await'
@@ -29,69 +31,46 @@ export const OP_POST = '*post'
 export const OP_PUT = '*put'
 export const OP_PATCH = '*patch'
 export const OP_DELETE = '*delete'
-type FetchOp = typeof OP_GET | typeof OP_QUERY | typeof OP_POST | typeof OP_PUT | typeof OP_PATCH | typeof OP_DELETE
 
-const FETCH_GET = 'get'
-const FETCH_QUERY = 'query'
-const FETCH_POST = 'post'
-const FETCH_PUT = 'put'
-const FETCH_PATCH = 'patch'
-const FETCH_DELETE = 'delete'
-type FetchType = typeof FETCH_GET | typeof FETCH_QUERY |typeof FETCH_POST | typeof FETCH_PUT | typeof FETCH_PATCH | typeof FETCH_DELETE
-
-const fetchMap: Record<FetchOp, FetchType> = {
-  [OP_QUERY]: FETCH_QUERY,
-  [OP_GET]: FETCH_GET,
-  [OP_POST]: FETCH_POST,
-  [OP_PUT]: FETCH_PUT,
-  [OP_PATCH]: FETCH_PATCH,
-  [OP_DELETE]: FETCH_DELETE,
+// The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
+const enum Block {
+  Promise,
+  Then,
+  Catch,
 }
-
-const PROMISE = 'promise'
-const THEN = 'then'
-const CATCH = 'catch'
 
 // A block element and the name its value is bound to (empty for the default store index).
 type BlockSpec = [
   el: Element,
   exp: string,
 ]
-type BlockKey = typeof PROMISE | typeof THEN | typeof CATCH
 interface BlockSpecs {
-  [PROMISE]: BlockSpec
-  [THEN]?: BlockSpec
-  [CATCH]?: BlockSpec
-}
-
-type Filters = {
-  [k in BlockKey]: RegExp
+  [Block.Promise]: BlockSpec
+  [Block.Then]?: BlockSpec
+  [Block.Catch]?: BlockSpec
 }
 
 const makeDirectiveFilter = (opArr: string[]) =>
   new RegExp('^' + ObjectValues(opArr).map(RegExp.escape).join('|'))
-const filters: Filters = {
-  [PROMISE]: makeDirectiveFilter([OP_AWAIT, OP_GET, OP_POST, OP_PUT, OP_PATCH]),
-  [THEN]: makeDirectiveFilter([OP_THEN]),
-  [CATCH]: makeDirectiveFilter([OP_CATCH]),
+const rePromise = makeDirectiveFilter([OP_AWAIT, OP_GET, OP_QUERY, OP_POST, OP_PUT, OP_PATCH, OP_DELETE])
+// The directive which marks each result block.
+const blockOps = {
+  [Block.Then]: OP_THEN,
+  [Block.Catch]: OP_CATCH,
 }
 const rePipe = /^\|(%%|!!)/
 
-const isValidFetchType = (key: string): key is keyof typeof fetchMap =>
-  key in fetchMap
 
-const removeDirectives = (el: Element, key: BlockKey) =>
-  getDirectives(el, filters[key]).forEach(({full}) => el.removeAttribute(full))
+const removePromiseDirectives = (el: Element) =>
+  getDirectives(el, rePromise).forEach(def => el.removeAttribute(def[DIR_FULL]))
 
 export const _promise: BranchDirectiveHandler = (
   ctxRoot,
   elRoot,
   dirRoot,
 ) => {
-  const {
-    op,
-    exp: expRoot,
-  } = dirRoot
+  const [expRoot] = dirRoot
+  const op = dirRoot[DIR_OP]
 
   if (!expRoot) {
     return
@@ -99,45 +78,44 @@ export const _promise: BranchDirectiveHandler = (
   let ctx: Context | undefined
   let ptr: WalkableReturn = elRoot
 
-  const method = isValidFetchType(op) ? fetchMap[op] : null
+  // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
+  const method = op !== OP_AWAIT && op.slice(1)
 
-  removeDirectives(elRoot, PROMISE)
+  removePromiseDirectives(elRoot)
   const blkSpecs: BlockSpecs = {
-    [PROMISE]: [elRoot, expRoot]
+    [Block.Promise]: [elRoot, expRoot]
   }
 
-  const scan = (key: BlockKey, forceWalk: boolean) => {
-    if (ptr) {
-      if (getDirectives(ptr, filters[PROMISE]).length) {
-        throw ''
+  // Scanning stops for good at an element which starts its own promise directive.
+  let done = false
+  // Takes `ptr` as `key`'s block if it has that block's directive (removing the directive), and
+  // moves on to the next element when it does or when `forceWalk` is set.
+  const scan = (key: Block.Then | Block.Catch, forceWalk: boolean) => {
+    let tpl: BlockSpec | undefined
+    if (ptr && !done) {
+      if (getDirectives(ptr, rePromise).length) {
+        done = true
+      } else {
+        const dir = pullDir(ptr, blockOps[key])
+        if (dir) {
+          tpl = blkSpecs[key] = [ptr, dir[DIR_EXP]]
+        }
+        if (tpl || forceWalk) {
+          ptr = nextWalkable(ptr)
+        }
       }
-
-      let tpl: BlockSpec | undefined
-      const [dir] = getDirectives(ptr, filters[key])
-      if (dir) {
-        // if (exp && !isValidCamel(exp)) {
-        //   throw `${key} invalid name '${exp}'`
-        // }
-
-        tpl = blkSpecs[key] = [ptr, dir.exp]
-      }
-      if (tpl || forceWalk) {
-        ptr = nextWalkable(ptr)
-      }
-      return tpl
     }
+    return tpl
   }
-  const soft = (key: BlockKey) => scan(key, false)
-  const hard = (key: BlockKey) => scan(key, true)
+  const soft = (key: Block.Then | Block.Catch) => scan(key, false)
+  const hard = (key: Block.Then | Block.Catch) => scan(key, true)
 
-  try {
-    if (soft(THEN)) {
-      soft(CATCH)
-    } else if (!hard(CATCH)) {
-      soft(THEN)
-      soft(CATCH)
-    }
-  } catch (e) {}
+  if (soft(Block.Then)) {
+    soft(Block.Catch)
+  } else if (!hard(Block.Catch)) {
+    soft(Block.Then)
+    soft(Block.Catch)
+  }
 
   const [parent, anchor] = parentAndAnchor(elRoot)
   ObjectValues(blkSpecs).forEach(([el]) => el.remove())
@@ -147,26 +125,26 @@ export const _promise: BranchDirectiveHandler = (
   }
 
   const isAwaitOp = op === OP_AWAIT
-  const hasResultBlock = !!(blkSpecs[THEN] || blkSpecs[CATCH])
+  const hasResultBlock = !!(blkSpecs[Block.Then] || blkSpecs[Block.Catch])
   if (!isAwaitOp && !hasResultBlock) {
-    blkSpecs[THEN] = [elRoot, '']
+    blkSpecs[Block.Then] = [elRoot, '']
     // A piped result is printed by its receiver instead.  (The response body can only be read once.)
     if (!getDirectives(elRoot, rePipe).length) {
       elRoot.setAttribute('!!', '')
     }
   }
-  const hasSeparatePromiseBlock = elRoot !== blkSpecs[THEN]?.[0] && elRoot !== blkSpecs[CATCH]?.[0]
+  const hasSeparatePromiseBlock = elRoot !== blkSpecs[Block.Then]?.[0] && elRoot !== blkSpecs[Block.Catch]?.[0]
 
   let controller: AbortController | undefined
 
   // Replace the block on display with `key`'s block, if there is one.
-  const show = (key: BlockKey, value?: unknown) => {
+  const show = (key: Block, value?: unknown) => {
     ctx?.teardown()
     ctx = undefined
     if (blkSpecs[key]) {
       const [el, exp] = blkSpecs[key]
       const data: DataRecord = {}
-      if (key !== PROMISE) {
+      if (key !== Block.Promise) {
         data[exp || STORE_DEFAULT_INDEX] = value
       }
       try {
@@ -198,15 +176,15 @@ export const _promise: BranchDirectiveHandler = (
       }
 
       if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
-        show(PROMISE)
+        show(Block.Promise)
       }
 
-      let key: BlockKey = THEN
+      let key: Block = Block.Then
       let value: unknown
       try {
         value = await promise
       } catch (err) {
-        key = CATCH
+        key = Block.Catch
         value = err
       }
       if (!signal.aborted) {

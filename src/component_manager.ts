@@ -145,7 +145,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   const modes: Record<string, string | null> = {}
   for (const dir of ArrayFrom(params)) {
-    const {op, camel, exp} = dir
+    const [exp, camel, , op] = dir
 
     if (op === '+' && camel) {
       params.delete(dir)
