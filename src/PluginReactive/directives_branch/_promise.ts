@@ -18,6 +18,7 @@ import {
 } from '../../common.ts'
 import {
   getDirectives,
+  pullDir,
 } from '../../directive.ts'
 
 export const OP_AWAIT = '*await'
@@ -49,22 +50,19 @@ interface BlockSpecs {
   [Block.Catch]?: BlockSpec
 }
 
-type Filters = {
-  [k in Block]: RegExp
-}
-
 const makeDirectiveFilter = (opArr: string[]) =>
   new RegExp('^' + ObjectValues(opArr).map(RegExp.escape).join('|'))
-const filters: Filters = {
-  [Block.Promise]: makeDirectiveFilter([OP_AWAIT, OP_GET, OP_QUERY, OP_POST, OP_PUT, OP_PATCH, OP_DELETE]),
-  [Block.Then]: makeDirectiveFilter([OP_THEN]),
-  [Block.Catch]: makeDirectiveFilter([OP_CATCH]),
+const rePromise = makeDirectiveFilter([OP_AWAIT, OP_GET, OP_QUERY, OP_POST, OP_PUT, OP_PATCH, OP_DELETE])
+// The directive which marks each result block.
+const blockOps = {
+  [Block.Then]: OP_THEN,
+  [Block.Catch]: OP_CATCH,
 }
 const rePipe = /^\|(%%|!!)/
 
 
-const removeDirectives = (el: Element, key: Block) =>
-  getDirectives(el, filters[key]).forEach(def => el.removeAttribute(def[DIR_FULL]))
+const removePromiseDirectives = (el: Element) =>
+  getDirectives(el, rePromise).forEach(def => el.removeAttribute(def[DIR_FULL]))
 
 export const _promise: BranchDirectiveHandler = (
   ctxRoot,
@@ -83,39 +81,41 @@ export const _promise: BranchDirectiveHandler = (
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
   const method = op !== OP_AWAIT && op.slice(1)
 
-  removeDirectives(elRoot, Block.Promise)
+  removePromiseDirectives(elRoot)
   const blkSpecs: BlockSpecs = {
     [Block.Promise]: [elRoot, expRoot]
   }
 
-  const scan = (key: Block, forceWalk: boolean) => {
-    if (ptr) {
-      if (getDirectives(ptr, filters[Block.Promise]).length) {
-        throw ''
+  // Scanning stops for good at an element which starts its own promise directive.
+  let done = false
+  // Takes `ptr` as `key`'s block if it has that block's directive (removing the directive), and
+  // moves on to the next element when it does or when `forceWalk` is set.
+  const scan = (key: Block.Then | Block.Catch, forceWalk: boolean) => {
+    let tpl: BlockSpec | undefined
+    if (ptr && !done) {
+      if (getDirectives(ptr, rePromise).length) {
+        done = true
+      } else {
+        const dir = pullDir(ptr, blockOps[key])
+        if (dir) {
+          tpl = blkSpecs[key] = [ptr, dir[DIR_EXP]]
+        }
+        if (tpl || forceWalk) {
+          ptr = nextWalkable(ptr)
+        }
       }
-
-      let tpl: BlockSpec | undefined
-      const [dir] = getDirectives(ptr, filters[key])
-      if (dir) {
-        tpl = blkSpecs[key] = [ptr, dir[DIR_EXP]]
-      }
-      if (tpl || forceWalk) {
-        ptr = nextWalkable(ptr)
-      }
-      return tpl
     }
+    return tpl
   }
-  const soft = (key: Block) => scan(key, false)
-  const hard = (key: Block) => scan(key, true)
+  const soft = (key: Block.Then | Block.Catch) => scan(key, false)
+  const hard = (key: Block.Then | Block.Catch) => scan(key, true)
 
-  try {
-    if (soft(Block.Then)) {
-      soft(Block.Catch)
-    } else if (!hard(Block.Catch)) {
-      soft(Block.Then)
-      soft(Block.Catch)
-    }
-  } catch (e) {}
+  if (soft(Block.Then)) {
+    soft(Block.Catch)
+  } else if (!hard(Block.Catch)) {
+    soft(Block.Then)
+    soft(Block.Catch)
+  }
 
   const [parent, anchor] = parentAndAnchor(elRoot)
   ObjectValues(blkSpecs).forEach(([el]) => el.remove())
