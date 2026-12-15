@@ -10,31 +10,36 @@ import { logWarn } from '../common.ts'
 // a receiver before it exists will rerun once the receiver registers.  When more than one element
 // registers under the same name the newest one wins.  The previous one is restored if the newest
 // unregisters.
+//
+// A receiver is registered with the context of its content, so that a pipe which replaces the content
+// can tear its directives down.
+export type Receiver = [el: Element, content: Context]
+
 export interface Registry {
-  register(name: string, el: Element): () => void
-  get(name: string): Element | undefined
+  register(name: string, receiver: Receiver): () => void
+  get(name: string): Receiver | undefined
 }
 
 export const createRegistry = (label: string): Registry => {
-  const slots = new Map<string, ReturnType<typeof signal<Element[]>>>()
+  const slots = new Map<string, ReturnType<typeof signal<Receiver[]>>>()
 
   const slot = (name: string) => {
     let $stack = slots.get(name)
     if (!$stack) {
-      slots.set(name, $stack = signal<Element[]>([]))
+      slots.set(name, $stack = signal<Receiver[]>([]))
     }
     return $stack
   }
 
   return {
-    register(name, el) {
+    register(name, receiver) {
       const $stack = slot(name)
       if ($stack().length) {
         logWarn(`${label} receiver '${name}' is already registered.  The newest one will receive.`)
       }
-      $stack([...$stack(), el])
+      $stack([...$stack(), receiver])
 
-      return () => $stack($stack().filter(v => v !== el))
+      return () => $stack($stack().filter(v => v !== receiver))
     },
 
     get(name) {

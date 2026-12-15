@@ -36,7 +36,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
     elRoot[mods.has(TEXT_MOD_PREPEND) ? 'prepend' : 'append'](start, end)
   }
 
-  printEffect(ctx, exprReal || STORE_DEFAULT_INDEX, mods, text => {
+  printEffect(ctx.content ?? ctx, exprReal || STORE_DEFAULT_INDEX, mods, text => {
     if (isHTML) {
       deleteRange(start, end, false)
       end.before(createDocumentFragment(text))

@@ -15,7 +15,7 @@ export const printEffect = (
   ctx.onTeardown(() => latestRun++)
 
   // Outside an effect nothing is tracked, so the value is only written once.
-  const schedule: (fn: () => Promise<void>) => void = mods.has(MOD_ONCE) ? setTimeout : ctx.effect
+  const schedule: (fn: () => Promise<void>) => void = mods.has(MOD_ONCE) ? ctx.schedule : ctx.effect
   schedule(async () => {
     const run = ++latestRun
     const valResolved = await PromiseResolve(ctx.eval(exp))

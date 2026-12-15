@@ -80,7 +80,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   const run = (runDefs: RunDefinition[]) => runDefs.forEach(([def, handler]) => handler(ctx, el, def))
   run(runPre)
   if (isContainer) {
-    walkChildren(ctx, el)
+    walkChildren(ctx.content ?? ctx, el)
   }
   run(runPost)
 

@@ -92,6 +92,8 @@ const makeContext = (
       : ptr.cloneNode(true) as Element
 
   let mounted = false
+  // Set once torn down, so that work which is still queued does not start.
+  let dead = false
   const children = new Set<Context>()
 
   const storeName = `${SYS_CODE}-${safeNodeName(host)}`
@@ -166,33 +168,45 @@ const makeContext = (
     },
 
     teardown() {
-      ArrayFrom(children).forEach(child => child.teardown())
-      teardowns.forEach(fn => fn())
-      teardownCallback()
+      if (!dead) {
+        dead = true
 
-      if (!mounted) {
-        return
-      }
+        ArrayFrom(children).forEach(child => child.teardown())
+        teardowns.forEach(fn => fn())
+        teardownCallback()
 
-      if (frag) {
-        // if (!contextableParent(frag.start)) {
-        //   console.warn('DEBUG frag.start does not have a parent')
-        //   return
-        // }
+        if (!mounted) {
+          return
+        }
 
-        deleteRange(frag.start, frag.end, true)
+        if (frag) {
+          // if (!contextableParent(frag.start)) {
+          //   console.warn('DEBUG frag.start does not have a parent')
+          //   return
+          // }
 
-        // const range = new Range
-        // range.setStartBefore(frag.start)
-        // range.setEndAfter(frag.end)
-        // range.deleteContents()
-      } else {
-        ;(walkable as Element).remove?.()
+          deleteRange(frag.start, frag.end, true)
+
+          // const range = new Range
+          // range.setStartBefore(frag.start)
+          // range.setEndAfter(frag.end)
+          // range.deleteContents()
+        } else {
+          ;(walkable as Element).remove?.()
+        }
       }
     },
 
-    effect(fn, cleanup?) {
+    schedule(fn) {
       setTimeout(() => {
+        if (!dead) {
+          fn()
+        }
+      })
+    },
+
+    effect(fn, cleanup?) {
+      ctx.schedule(() => {
         type EffectFuncNonAsync = (() => void) | (() => (() => void))
 
         const fnFix: EffectFuncNonAsync = isAsyncFunction(fn)
@@ -207,7 +221,13 @@ const makeContext = (
     },
 
     onTeardown(fn: () => void) {
-      teardowns.push(fn)
+      // Cleanup registered after teardown, such as by an effect which tore down its own context, runs
+      // now.  Otherwise it would never run.
+      if (dead) {
+        fn()
+      } else {
+        teardowns.push(fn)
+      }
     },
 
     eval(exp: string | symbol, data?: DataRecord | null): unknown {

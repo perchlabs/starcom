@@ -21,12 +21,16 @@ export interface Context {
   start: Text | ContextableNode
   // Local receiver registry, shared by every context of one component.
   readonly registry: Registry
+  // Only set for a receiver: the context of its content, which a pipe tears down when it replaces it.
+  content?: Context
 
   mount(root: ContextableNode, anchor: Node): Context
   scope(el: Element, data?: DataRecord): Context
   teardown(): void
 
   onTeardown: (fn: () => void) => void
+  // Run `fn` after setup, unless the context has been torn down by then.
+  schedule: (fn: () => void) => void
   effect: (fn: EffectFunc, cleanup?: () => void) => void
   eval: (exp: string | symbol, data?: DataRecord | null) => unknown
   data: DataRecord

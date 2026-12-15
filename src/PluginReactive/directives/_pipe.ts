@@ -12,6 +12,7 @@ import { KEBAB } from '../../directive.ts'
 import { printEffect } from '../print.ts'
 import { place } from '../placement.ts'
 import { registryFor } from '../registry.ts'
+import type { Receiver } from '../registry.ts'
 
 export const OP_PIPE_TEXT = '|%%'
 export const OP_PIPE_HTML = '|!!'
@@ -43,9 +44,9 @@ export const _pipe: DirectiveHandler = (
   // `.prepend` do not repeat content.
   let latest: string | undefined
   let version = 0
-  const delivered = new WeakMap<Element, number>()
+  const delivered = new WeakMap<Receiver, number>()
 
-  const deliver = (receiver: Element | undefined) => {
+  const deliver = (receiver: Receiver | undefined) => {
     if (receiver && latest !== undefined && delivered.get(receiver) !== version) {
       delivered.set(receiver, version)
       place(mods, receiver, isHTML ? createDocumentFragment(latest) : latest)
