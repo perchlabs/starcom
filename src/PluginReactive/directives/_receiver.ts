@@ -32,5 +32,8 @@ export const _receiver: DirectiveHandler = (
   }
   el.id = kebab
 
-  ctx.onTeardown(registryFor(ctx, op).register(kebab, el))
+  // The content gets its own context, so that a pipe can replace it without stopping the receiver.
+  ctx.content = ctx.scope(el)
+
+  ctx.onTeardown(registryFor(ctx, op).register(kebab, [el, ctx.content]))
 }
