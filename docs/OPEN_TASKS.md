@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.
 - **Every bug was reproduced** in headless Firefox against the current build.
 - **"Tested fix"** means it was built, type-checked and tried in Firefox, but not applied.  **"Suggested fix"** is only an idea.
-- **Sizes** are differences from 22,085 bytes raw and 9,826 gzipped.  Measure again before relying on them.
+- **Sizes** are differences from 22,067 bytes raw and 9,821 gzipped.  Measure again before relying on them.
 
 ## Summary
 
@@ -17,8 +17,8 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small | |
 | [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
 | [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small | |
-| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −2 |
-| [3H, 3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −14 / −3 |
+| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −1 |
+| [3H, 3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −14 / −4 |
 | [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −120 / −28 |
 | [1F](#1f-setting-a-param-property-early-fails) | Setting a param property early fails | Medium, needs a decision | |
 | [2D](#2d-import-inside-style-com-is-ignored) | `@import` inside `<style *com>` is ignored | Medium, needs a decision | |
@@ -181,7 +181,7 @@ new RegExp(`^(${opArr.map(RegExp.escape).join('|')})`)
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,071 raw (−14) and 9,823 gzipped (−3)**.  The combination passed the browser tests.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,053 raw (−14) and 9,817 gzipped (−4)**.  The combination passed the browser tests.
 
 | Label | Change | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- |
