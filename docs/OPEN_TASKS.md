@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.
 - **Every bug was reproduced** in headless Firefox against the current build.
 - **"Tested fix"** means it was built, type-checked and tried in Firefox, but not applied.  **"Suggested fix"** is only an idea.
-- **Sizes** are differences from 22,503 bytes raw and 10,008 gzipped.  Measure again before relying on them.
+- **Sizes** are differences from 22,479 bytes raw and 10,007 gzipped.  Measure again before relying on them.
 
 ## Summary
 
@@ -17,9 +17,9 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small | |
 | [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
 | [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small | |
-| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −6 |
-| [3C–3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −50 / −18 |
-| [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −119 / −32 |
+| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −3 |
+| [3F–3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −26 / −16 |
+| [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −119 / −31 |
 | [1F](#1f-setting-a-param-property-early-fails) | Setting a param property early fails | Medium, needs a decision | |
 | [2D](#2d-import-inside-style-com-is-ignored) | `@import` inside `<style *com>` is ignored | Medium, needs a decision | |
 | [2F](#2f-component-options-cannot-be-set) | Component options (`+mode`) cannot be set | Small, needs a decision | |
@@ -181,14 +181,13 @@ new RegExp(`^(${opArr.map(RegExp.escape).join('|')})`)
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,453 raw (−50) and 9,990 gzipped (−18)**.  The combination passed the browser tests.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,453 raw (−26) and 9,991 gzipped (−16)**.  The combination passed the browser tests.
 
 | Label | Change | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- |
-| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one active use each | −24 | −1 | 10 |
-| **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −7 | 10 |
-| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | 0 | 3 |
-| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −4 | 3 |
+| **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −9 | 10 |
+| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −2 | 3 |
+| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −2 | 3 |
 
 **For 3K:** `component_manager.ts` also uses `ArrayFrom` to find the `<param>` elements, so keep that import.
 
