@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.
 - **Every bug was reproduced** in headless Firefox against the current build.
 - **"Tested fix"** means it was built, type-checked and tried in Firefox, but not applied.  **"Suggested fix"** is only an idea.
-- **Sizes** are differences from 22,569 bytes raw and 10,025 gzipped.  Measure again before relying on them.
+- **Sizes** are differences from 22,547 bytes raw and 10,021 gzipped.  Measure again before relying on them.
 
 ## Summary
 
@@ -17,9 +17,9 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small | |
 | [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
 | [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small | |
-| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −4 |
-| [3B–3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −116 / −35 |
-| [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −120 / −23 |
+| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −6 |
+| [3B–3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −94 / −31 |
+| [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −120 / −24 |
 | [1F](#1f-setting-a-param-property-early-fails) | Setting a param property early fails | Medium, needs a decision | |
 | [2D](#2d-import-inside-style-com-is-ignored) | `@import` inside `<style *com>` is ignored | Medium, needs a decision | |
 | [2F](#2f-component-options-cannot-be-set) | Component options (`+mode`) cannot be set | Small, needs a decision | |
@@ -181,16 +181,15 @@ new RegExp(`^(${opArr.map(RegExp.escape).join('|')})`)
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,453 raw (−116) and 9,990 gzipped (−35)**.  The combination passed the browser tests.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,453 raw (−94) and 9,990 gzipped (−31)**.  The combination passed the browser tests.
 
 | Label | Change | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- |
-| **3B** | Inline `getTopLevelChildren`, which is only used for `param` in `component_manager.ts` | −30 | −6 | 10 |
-| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one active use each | −24 | +2 | 10 |
-| **3D** | Replace `createDocumentFragment` with a `createTemplate(html)` which returns the template, and use it in `fetchTemplate` too | −22 | −4 | 10 |
+| **3B** | Inline `getTopLevelChildren`, which is only used for `param` in `component_manager.ts` | −30 | −10 | 10 |
+| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one active use each | −24 | −1 | 10 |
 | **3E** | `isValidComponentName`: use the `i` flag instead of `toLowerCase()` | −14 | −3 | 10 |
-| **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −5 | 10 |
-| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −2 | 3 |
+| **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −11 | 10 |
+| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −5 | 3 |
 | **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −2 | 3 |
 
 **Combining 3B and 3K:** the tested 3B uses `ArrayFrom` in `component_manager.ts`, so keep that import.
