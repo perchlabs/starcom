@@ -8,9 +8,6 @@ DST_DIR="$ROOT_DIR/dist"
 TOOL="${TOOL:-esbuild}"
 PORT="${PORT:-8000}"
 
-# Reset SIGTERM to prevent an infinite loop, then kill the entire process group.
-trap "trap - SIGTERM && kill -- -$$" SIGINT SIGTERM EXIT
-
 SRC_FILE="$SRC_DIR/starcom.ts"
 DST_FILE="$DST_DIR/starcom.js"
 cd "$DST_DIR"
@@ -21,11 +18,12 @@ if [ ! -f "$SRC_FILE" ]; then
 fi
 
 if [[ -n "$DEV_MODE" ]]; then
+  # Stop the server on exit.  Reset SIGTERM to prevent an infinite loop, then kill the entire process group.
   trap "trap - SIGTERM && kill -- -$$" SIGINT SIGTERM EXIT
 
   declare -A list=(
     [busybox]="busybox httpd -f -p ${PORT}"
-    [caddy]="file-server --listen :${PORT} --browse"
+    [caddy]="caddy file-server --listen :${PORT} --browse"
     [python3]="python3 -m http.server ${PORT}"
     [php]="php -S 0.0.0.0:${PORT}"
     [ruby]="ruby -run -ehttpd . -p${PORT}"
