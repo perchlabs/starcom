@@ -46,7 +46,7 @@ export const ObjectEntriesEach = <T>(
 
 export const reComponentPath = new RegExp(`.*?(([a-z]+)(\-[a-z0-9]+)+)(${FILE_POSTFIX}|${DIR_POSTFIX})$`)
 export const isValidComponentPath = (path: string) => reComponentPath.test(path)
-export const isValidComponentName = (v: string) => /^[a-z]+(\-[a-z0-9]+)+$/.test(v.toLowerCase())
+export const isValidComponentName = (v: string) => /^[a-z]+(-[a-z0-9]+)+$/i.test(v)
 export const isSimplePath = (v: string) => v.startsWith('./') || v.startsWith('/')
 
 export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
