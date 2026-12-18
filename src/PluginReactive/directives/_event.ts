@@ -2,7 +2,7 @@ import type {
   DirectiveHandler,
 } from '../reference.ts'
 import { isFunction } from '../../common.ts'
-import { simplePathRE } from '../expression.ts'
+import { reArrowFunction, simplePathRE } from '../expression.ts'
 
 type handlerFunc = ($event: Event) => any
 
@@ -25,7 +25,8 @@ export const _event: DirectiveHandler = (
       handler = value
     }
   } else {
-    handler = ctx.eval(`$event => ${exp}`) as handlerFunc
+    // The braces let every statement run, such as `a++; b++`.
+    handler = ctx.eval(reArrowFunction.test(exp) ? exp : `$event => { ${exp} }`) as handlerFunc
   }
 
   if (handler) {

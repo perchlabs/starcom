@@ -7,6 +7,9 @@ import { ObjectKeys, ObjectValues, logError } from '../common.ts'
 export const simplePathRE =
   /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\['[^']*?']|\["[^"]*?"]|\[\d+]|\[[A-Za-z_$][\w$]*])*$/
 
+// This can determine if an expression is an arrow function, such as `() => ...`, `e => ...` or `async (e) => ...`.
+export const reArrowFunction = /^(async\s*)?(\([^)]*\)|[\w$]+)\s*=>/
+
 export const quotedRE = 
   /^(["'`])((?:\\\1|(?:(?!\1)).)*)(\1)$/
 

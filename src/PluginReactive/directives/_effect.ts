@@ -4,9 +4,7 @@ import type {
 import { MOD_ONCE } from '../reference.ts'
 import { DIR_EXP, DIR_MODS } from '../../reference.ts'
 import { isFunction, logWarn } from '../../common.ts'
-import { simplePathRE } from '../expression.ts'
-
-const reArrowFunction = /^(async\s*)?\(\s*\)\s*=>/
+import { reArrowFunction, simplePathRE } from '../expression.ts'
 
 export const _effect: DirectiveHandler = (
   ctx,
