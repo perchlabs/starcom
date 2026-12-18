@@ -52,13 +52,13 @@ export default (plugins: Plugin[]): PluginManager  => {
     },
 
     [ATTRIBUTE_CHANGED](builder: PluginCallbackBuilderParams, params: Parameters<AttributeChangedCallback>) {
-      provide<AttributeChangedCallback>(ATTRIBUTE_CHANGED, builder).map(async f => await f(...params))
+      provide<AttributeChangedCallback>(ATTRIBUTE_CHANGED, builder).map(async f => f(...params))
     },
     [CONNECTED](builder: PluginCallbackBuilderParams) {
-      provide<ConnectedCallback>(CONNECTED, builder).map(async f => await f())
+      provide<ConnectedCallback>(CONNECTED, builder).map(async f => f())
     },
     [DISCONNECTED](builder: PluginCallbackBuilderParams) {
-      provide<DisconnectedCallback>(DISCONNECTED, builder).map(async f => await f())
+      provide<DisconnectedCallback>(DISCONNECTED, builder).map(async f => f())
     },
     // [FORM_ASSOCIATED](builder: PluginCallbackBuilderParams, params: Parameters<FormAssociatedCallback>) {
     //   provide<FormAssociatedCallback>(FORM_ASSOCIATED, builder).map(async f => await f(...params))
