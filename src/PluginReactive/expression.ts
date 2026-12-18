@@ -13,10 +13,14 @@ export const reArrowFunction = /^(async\s*)?(\([^)]*\)|[\w$]+)\s*=>/
 export const quotedRE = 
   /^(["'`])((?:\\\1|(?:(?!\1)).)*)(\1)$/
 
+// Each expression is compiled once, because an effect evaluates it again on every change.
+const compiled: Record<string, Function> = {}
+
 export const evaluate = (exp: string, $data: DataRecord, other: DataRecord): unknown => {
   const params: DataRecord = {...other, $data}
+  const keys = ObjectKeys(params)
   try {
-    const fn = new Function(...ObjectKeys(params), `with($data) { return ${exp}; }`)
+    const fn = compiled[keys + exp] ??= new Function(...keys, `with($data) { return ${exp}; }`)
     return fn(...ObjectValues(params))
   } catch (err) {
     logError('[run] ', exp, err)
