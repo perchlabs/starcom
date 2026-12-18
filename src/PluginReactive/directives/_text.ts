@@ -3,7 +3,7 @@ import type {
 } from '../reference.ts'
 import {
   isMetaElement,
-  createDocumentFragment,
+  createTemplate,
   deleteRange,
   logWarn,
 } from '../../common.ts'
@@ -39,7 +39,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
   printEffect(ctx.content ?? ctx, exprReal || STORE_DEFAULT_INDEX, mods, text => {
     if (isHTML) {
       deleteRange(start, end, false)
-      end.before(createDocumentFragment(text))
+      end.before(createTemplate(text).content)
     } else {
       start.nodeValue = text
     }

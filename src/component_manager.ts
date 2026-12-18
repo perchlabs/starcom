@@ -33,7 +33,7 @@ import {
 } from './reference.ts'
 import {
   ArrayFrom,
-  createElement,
+  createTemplate,
   cloneTemplateContent,
   getTopLevelChildren,
   reComponentPath,
@@ -134,10 +134,7 @@ const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
     throwFetchError(path, 'Content started with <!DOCTYPE')
   }
 
-  const tpl = createElement('template')
-  tpl.innerHTML = text
-
-  return tpl
+  return createTemplate(text)
 }
 
 const throwFetchError = (path: string, reason: string): never => {

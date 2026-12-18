@@ -5,7 +5,7 @@ import {
   STORE_DEFAULT_INDEX,
 } from '../reference.ts'
 import {
-  createDocumentFragment,
+  createTemplate,
   logWarn,
 } from '../../common.ts'
 import { KEBAB } from '../../directive.ts'
@@ -49,7 +49,7 @@ export const _pipe: DirectiveHandler = (
   const deliver = (receiver: Receiver | undefined) => {
     if (receiver && latest !== undefined && delivered.get(receiver) !== version) {
       delivered.set(receiver, version)
-      place(mods, receiver, isHTML ? createDocumentFragment(latest) : latest)
+      place(mods, receiver, isHTML ? createTemplate(latest).content : latest)
     }
   }
 

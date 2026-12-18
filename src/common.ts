@@ -92,10 +92,10 @@ export const hashContent = (tpl: HTMLTemplateElement): number =>
   ArrayFrom(tpl.innerHTML)
     .reduce((hash, char) => char.charCodeAt(0) + (hash << 6) + (hash << 16) - hash, 0)
 
-export const createDocumentFragment = (text: string) => {
+export const createTemplate = (html: string) => {
   const tpl = createElement('template')
-  tpl.innerHTML = text
-  return tpl.content
+  tpl.innerHTML = html
+  return tpl
 }
 
 export const deleteRange = (start: Node, end: Node, inclusive: boolean) => {
