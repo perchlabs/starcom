@@ -23,7 +23,6 @@ import {
 } from './alien-signals'
 import {
   isSymbol,
-  isAsyncFunction,
   isFunction,
   isShadowRoot,
   isTemplateElement,
@@ -207,13 +206,11 @@ const makeContext = (
 
     effect(fn, cleanup?) {
       ctx.schedule(() => {
-        type EffectFuncNonAsync = (() => void) | (() => (() => void))
-
-        const fnFix: EffectFuncNonAsync = isAsyncFunction(fn)
-          ? () => { fn() } 
-          : fn as EffectFuncNonAsync
-
-        ctx.onTeardown(createEffect(fnFix))
+        // Only a function is a cleanup.  Anything else, such as a promise, is ignored.
+        ctx.onTeardown(createEffect(() => {
+          const result: unknown = fn()
+          return isFunction(result) ? result : undefined
+        }))
         if (cleanup) {
           ctx.onTeardown(cleanup)
         }

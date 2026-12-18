@@ -6,9 +6,7 @@ import { DIR_EXP, DIR_MODS } from '../../reference.ts'
 import { isFunction, logWarn } from '../../common.ts'
 import { simplePathRE } from '../expression.ts'
 
-// FIXME: This does not match async arrows.  `()="async () => { ... }"` is wrapped in another function
-// below, so the async function is created but never called.  Naming a function, `()="fn"`, avoids this.
-const reArrowFunction = /^\(\s*\)\s*=>/
+const reArrowFunction = /^(async\s*)?\(\s*\)\s*=>/
 
 export const _effect: DirectiveHandler = (
   ctx,
