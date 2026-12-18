@@ -45,17 +45,11 @@ interface Frag {
   end: Text
 }
 
-const STORE_ITEM_TYPE_SYMBOL = 'symbol'
-const STORE_ITEM_TYPE_FUNCTION = 'function'
-const STORE_ITEM_TYPE_SIGNAL = 'signal'
-const STORE_ITEM_TYPE_COMPUTED = 'computed'
-
-type StoreItemType = typeof STORE_ITEM_TYPE_SYMBOL | typeof STORE_ITEM_TYPE_FUNCTION | typeof STORE_ITEM_TYPE_SIGNAL | typeof STORE_ITEM_TYPE_COMPUTED
-
 type StoreItem = [
   camel: string | symbol,
-  value: (...args: any[]) => any,
-  type: StoreItemType,
+  value: any,
+  // Read and written by calling `value`, as signals and computed values are.
+  isReactive?: boolean,
 ]
 type StoreItemRecord = Record<string, StoreItem>
 
@@ -238,7 +232,7 @@ const makeContext = (
     },
 
     [STORE_MOD_CALC](entry) {
-      addItem(createComputedItem(entry))
+      addItem([entry[0], createComputed(entry[1]), true])
     },
 
     [STORE_MOD_SYNC]([camel, value]) {
@@ -258,7 +252,7 @@ const makeContext = (
 
       const persistItem = (): StoreItem => {
         if (isFunction(value)) {
-          return [camel, value, STORE_ITEM_TYPE_FUNCTION]
+          return [camel, value]
         }
 
         const json = localStorage.getItem(keyId)
@@ -268,7 +262,7 @@ const makeContext = (
           localStorage.setItem(keyId, JSON.stringify(signal()))
         })
 
-        return [camel, signal, STORE_ITEM_TYPE_SIGNAL]
+        return [camel, signal, true]
       }
 
       const keyId = `${storeName}-${camel}`
@@ -277,40 +271,22 @@ const makeContext = (
     },
   }
 
-  const addItem = ([camel, val, type]: StoreItem) => {
-    switch (type) {
-      case STORE_ITEM_TYPE_SYMBOL:
-      case STORE_ITEM_TYPE_FUNCTION:
-        data[camel] = val
-        break
-      case STORE_ITEM_TYPE_SIGNAL:
-      case STORE_ITEM_TYPE_COMPUTED:
-        ObjectDefineProperty(data, camel, {
-          get() { return val() },
-          set(valNew) { val(valNew) },
-          enumerable: true,
-        })
+  const addItem = ([camel, val, isReactive]: StoreItem) => {
+    if (isReactive) {
+      ObjectDefineProperty(data, camel, {
+        get() { return val() },
+        set(valNew) { val(valNew) },
+        enumerable: true,
+      })
+    } else {
+      data[camel] = val
     }
   }
 
-  const createSymbolItem = (entry: StoreAdderEntry): StoreItem =>
-    [...entry, STORE_ITEM_TYPE_SYMBOL]
-
-  const createFunctionItem = ([key, val]: StoreAdderEntry): StoreItem =>
-    [key, val.bind(host), STORE_ITEM_TYPE_FUNCTION]
-
-  const createSignalItem = ([key, val]: StoreAdderEntry): StoreItem =>
-    [key, createSignal(val), STORE_ITEM_TYPE_SIGNAL]
-
-  const createComputedItem = ([key, val]: StoreAdderEntry): StoreItem =>
-    [key, createComputed(val), STORE_ITEM_TYPE_SIGNAL]
-
-  const createSimpleItem = (entry: StoreAdderEntry): StoreItem => {
-    const [, val] = entry
-    return isSymbol(val) ? createSymbolItem(entry) : 
-      isFunction(val) ? createFunctionItem(entry) :
-      createSignalItem(entry)
-  }
+  const createSimpleItem = ([key, val]: StoreAdderEntry): StoreItem =>
+    isSymbol(val) ? [key, val] :
+    isFunction(val) ? [key, val.bind(host)] :
+    [key, createSignal(val), true]
 
   Reflect.ownKeys(dataRaw).forEach((key => addItem(createSimpleItem([key, dataRaw[key]]))))
 
