@@ -31,15 +31,15 @@ const loadSheets = async (): Promise<CSSStyleSheet[]> => {
   const loading = queryForStyles(document.head)
     .map(async el => el.sheet ??
       new Promise((resolve, reject) => {
-        el.addEventListener('load', () => resolve(el.sheet), false)
-        el.addEventListener('error', () => reject(new Error('theme loading')), false)
+        el.addEventListener('load', () => resolve(el.sheet))
+        el.addEventListener('error', reject)
       })
     )
 
   return (await Promise.allSettled(loading))
-    .filter(v => v?.status === 'fulfilled')
-    .map(v => v.value as CSSStyleSheet)
-    .map(domSheet => {
+    .filter(v => v.status === 'fulfilled')
+    .map(v => {
+      const domSheet = v.value as CSSStyleSheet
       // Shadowdom can only use constructable style sheets.
       const sheet = new CSSStyleSheet()
       sheet.replaceSync(ArrayFrom(domSheet.cssRules, v => v.cssText).join(' '))
@@ -47,7 +47,5 @@ const loadSheets = async (): Promise<CSSStyleSheet[]> => {
     })
 }
 
-const queryForStyles = (root: QueryableRoot) => {
-  const selector = ['STYLE', 'LINK'].map(k => `${k}[${CSS.escape(SYS_CODE)}]`).join(',')
-  return queryAll<HTMLStyleElement | HTMLLinkElement>(root, selector)
-}
+const queryForStyles = (root: QueryableRoot) =>
+  queryAll<HTMLStyleElement | HTMLLinkElement>(root, `:is(style,link)[${CSS.escape(SYS_CODE)}]`)
