@@ -53,8 +53,8 @@ export const _attribute: DirectiveHandler = (
       else if (value == null) {
         el.removeAttribute(attrName)
       }
-      // Normal attribute value
-      else if (value) {
+      // Normal attribute value, including 0 and ''
+      else {
         el.setAttribute(attrName, `${value}`)
       }
     } catch (e) {
