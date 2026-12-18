@@ -329,7 +329,7 @@ const createFallbackProxy = (data: DataRecord, parent: DataRecord) =>
       if (camel === Symbol.unscopables) {
         return
       }
-      return data[camel] ?? parent[camel]
+      return camel in data ? data[camel] : parent[camel]
     },
     set(_target, camel, val) {
       if (camel in data) {
