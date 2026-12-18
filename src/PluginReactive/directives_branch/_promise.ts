@@ -79,7 +79,7 @@ export const _promise: BranchDirectiveHandler = (
   let ptr: WalkableReturn = elRoot
 
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
-  const method = op !== OP_AWAIT && op.slice(1)
+  const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
   removePromiseDirectives(elRoot)
   const blkSpecs: BlockSpecs = {
