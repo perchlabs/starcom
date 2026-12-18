@@ -32,7 +32,6 @@ Known bugs and improvements found while reviewing the project in December 2026. 
 | [3A–3L](#3-bundle-size) | Bundle size | Tiny to small, all tested |
 | [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small |
 | [4B](#4b-each-rebuilds-every-row-too-often) | `*each` rebuilds every row too often | Medium |
-| [4C](#4c-buildsh-can-report-failure-after-a-successful-build) | `build.sh` can report failure after a successful build | Small |
 
 **Suggested order:**
 
@@ -332,17 +331,6 @@ Changing `outer` rebuilds every row, so inputs lose their text and focus.
 
 **Related:** the keyed `*each` in [ROADMAP.md](ROADMAP.md) would reduce rebuilding when the list itself changes.
 
-### 4C. `build.sh` can report failure after a successful build
-*Reproduced.*
-
-When the script leads its own process group, as it does when started from an interactive shell, it ends with SIGTERM whether the build worked or not.  When it runs as a child of another script, the exit code is correct.
-
-**Cause:** the `EXIT` trap runs `kill -- -$$`, which kills the script itself.
-
-**Suggested fix:** only set the trap in `--dev` mode, where there is a server to stop.  That block already sets the same trap.
-
-**Related:** the `caddy` entry in the `--dev` server list is missing the `caddy` command before `file-server` (*from reading*).
-
 ## Testing notes
 
 There is no automated test suite.  The results above came from small HTML pages loaded in headless Firefox against the built `dist/starcom.js`.
@@ -367,3 +355,4 @@ A few permanent pages like these would catch most of the bugs in this file, with
 | **1A** | Effects which return something other than a function crashed, and `()="async () => ..."` never ran | `5a53dcc` |
 | **1G** | Custom `observedAttributes` caused unhandled rejections | `f64d44e` |
 | **4D** | Components could be downloaded more than once, and errors from defining a component in `man.get` were not caught | `37bb9ca` |
+| **4C** | `build.sh` reported failure after a successful build, and `--dev` could not start `caddy` | `3d69d3a` |
