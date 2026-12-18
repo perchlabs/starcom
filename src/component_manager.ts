@@ -35,7 +35,7 @@ import {
   ArrayFrom,
   createTemplate,
   cloneTemplateContent,
-  getTopLevelChildren,
+  safeNodeName,
   reComponentPath,
   hashContent,
   logError,
@@ -203,7 +203,8 @@ const processFragment = async (frag: DocumentFragment): Promise<ParsedFragment> 
     ...exports
   } = module as {default: RawComponentConstructor} & ModuleExports
 
-  const paramArr = getTopLevelChildren<HTMLParamElement>(frag, 'param')
+  const paramArr = ArrayFrom(frag.children)
+    .filter(el => safeNodeName(el) === 'param')
     .flatMap(el => {
       el.remove()
       return getDirectives(el)
