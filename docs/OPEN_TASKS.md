@@ -6,21 +6,20 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.
 - **Every bug was reproduced** in headless Firefox against the current build.
 - **"Tested fix"** means it was built, type-checked and tried in Firefox, but not applied.  **"Suggested fix"** is only an idea.
-- **Sizes** are differences from 22,612 bytes raw and 10,058 gzipped.  Measure again before relying on them.
+- **Sizes** are differences from 22,597 bytes raw and 10,038 gzipped.  Measure again before relying on them.
 
 ## Summary
 
 | Label | Task | Effort | Raw / gzip |
 | --- | --- | --- | --- |
-| [2C](#2c-lazy-components-already-in-the-template-never-load) | Lazy components already in the template never load | Small, tested | −15 / −20 |
 | [1I](#1i-as-does-not-stop-the-old-elements-directives) | `*as` does not stop the old element's directives | Small | |
 | [1D](#1d-one-broken-component-stops-later-ones) | One broken component stops later ones | Small | |
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small | |
 | [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
 | [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small | |
-| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −6 |
-| [3B–3L](#bundle-size) | Bundle size, total including 2G | Small, tested | −143 / −55 |
-| [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −119 / −36 |
+| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −5 |
+| [3B–3L](#bundle-size) | Bundle size, total including 2G | Small, tested | −144 / −48 |
+| [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −120 / −23 |
 | [1F](#1f-setting-a-param-property-early-fails) | Setting a param property early fails | Medium, needs a decision | |
 | [2D](#2d-import-inside-style-com-is-ignored) | `@import` inside `<style *com>` is ignored | Medium, needs a decision | |
 | [2F](#2f-component-options-cannot-be-set) | Component options (`+mode`) cannot be set | Small, needs a decision | |
@@ -133,44 +132,6 @@ Each time `which` changes, the old element's effects keep running.  After three 
 
 **Suggested fix:** give each element its own child context, and tear it down before making the next one, as `*if` does.
 
-### 2C. Lazy components already in the template never load
-
-```html
-<template *com="my-page">
-  <source src="/components/my-chart.html" lazy>
-  <my-chart></my-chart>  <!-- never loads -->
-</template>
-```
-
-Elements which appear later, such as from `*if` or `*as`, do load.
-
-**Cause:** `construct` in [PluginImport.ts](../src/PluginImport.ts) only checks elements reported by a `MutationObserver`, and the template content is added before the observer exists.
-
-**Tested fix:** check the shadow root when the component connects, after the branch directives have removed their elements.  A component in a hidden `*if` is then not downloaded until it is shown.
-
-1. In `PluginImport.ts`, replace `processUndefinedElements` and `queryForUndefined` with one function:
-
-   ```ts
-   // Load the lazy components which are used by `root` or by the elements inside it.
-   const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
-     for (const el of [root as Element, ...queryAll(root, ':not(:defined)')]) {
-       const item = man.lazy[safeNodeName(el)]
-       if (item) {
-         man.get(item.path)
-       }
-     }
-   }
-   ```
-2. Call it with `root` in `$import`, and with `el` in the `observeMutations` callback.
-3. Add a handler to the plugin:
-
-   ```ts
-   [CONNECTED]({man, root}: PluginCallbackBuilderParams) {
-     return () => loadLazyElements(man, root)
-   },
-   ```
-4. In [starcom.ts](../src/starcom.ts), move `pluginImport` to the end of the list, so that it runs after `pluginReactive`.
-
 ### 2D. `@import` inside `<style *com>` is ignored
 
 The README shows this form, but the imported rules never reach the components.
@@ -220,20 +181,20 @@ new RegExp(`^(${opArr.map(RegExp.escape).join('|')})`)
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,469 raw (−143) and 10,003 gzipped (−55)**, and that combined build passed the browser tests.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,453 raw (−144) and 9,990 gzipped (−48)**.  The combination passed the browser tests.
 
 | Label | Change | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- |
-| **3B** | Inline `getTopLevelChildren`, which is only used for `param` in `component_manager.ts` | −29 | −11 | 10 |
-| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one active use each | −24 | −1 | 10 |
-| **3D** | Replace `createDocumentFragment` with a `createTemplate(html)` which returns the template, and use it in `fetchTemplate` too | −22 | −6 | 10 |
+| **3B** | Inline `getTopLevelChildren`, which is only used for `param` in `component_manager.ts` | −30 | −6 | 10 |
+| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one active use each | −24 | +3 | 10 |
+| **3D** | Replace `createDocumentFragment` with a `createTemplate(html)` which returns the template, and use it in `fetchTemplate` too | −22 | −4 | 10 |
 | **3E** | `isValidComponentName`: use the `i` flag instead of `toLowerCase()` | −14 | −4 | 10 |
 | **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −4 | 10 |
-| **3G** | Use `ArrayFrom(list, fn)` instead of `ArrayFrom(list).map(fn)` in `attributeEntries` and `loadSheets` | −10 | −2 | 3 |
-| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −2 | 3 |
+| **3G** | Use `ArrayFrom(list, fn)` instead of `ArrayFrom(list).map(fn)` in `attributeEntries` and `loadSheets` | −10 | −3 | 3 |
+| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −1 | 3 |
 | **3I** | Delete the unused `isValidCamel` and `isPromise`, and the commented-out `kebabToCamel` | −8 | −2 | 3 |
 | **3J** | Remove the unused separator parameter of `split` | −6 | −9 | 3 |
-| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −5 | 3 |
+| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −3 | 3 |
 | **3L** | Drop `?? []` in `queryAll`, because `querySelectorAll` never returns `null` | −4 | 0 | 1 |
 
 **Combining 3B and 3K:** the tested 3B uses `ArrayFrom` in `component_manager.ts`, so keep that import.
