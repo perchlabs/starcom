@@ -32,6 +32,7 @@ export const ObjectFromEntries = Object.fromEntries
 export const ObjectDefineProperty = Object.defineProperty
 export const ArrayFrom = Array.from
 export const PromiseResolve = Promise.resolve.bind(Promise)
+export const PromiseReject = Promise.reject.bind(Promise)
 export const logWarn = console.warn.bind(console)
 
 export const createElement = document.createElement.bind(document)

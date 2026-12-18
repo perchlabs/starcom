@@ -3,7 +3,7 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `22.2k` minified
+- `22.3k` minified
 - `9.8k` gzipped
 
 **Notice** This technology is currently unversioned.
@@ -358,6 +358,14 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 <!-- *get creates and stores a fetch promise to the default store value -->
 <!-- !! prints raw html from the default store value -->
 <div *get="/content.html" !!></div>
+```
+
+A response with an error status (any status outside 200-299) goes to `*catch` with the `Response` as its value.  A network failure also goes to `*catch`, but its value is an `Error`, which has no `status`.  Without a `*catch` nothing is shown and the error is logged to the console.
+
+```html
+<div *get="/content.html">Loading</div>
+<div *then="res" !!res></div>
+<div *catch="err">Failed: <meta %%="err.status"> <meta !!err></div>
 ```
 
 #### Dynamic Element Creation

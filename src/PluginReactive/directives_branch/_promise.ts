@@ -14,6 +14,7 @@ import {
   isSimplePath,
   isPromisePending,
   ObjectValues,
+  PromiseReject,
   PromiseResolve,
 } from '../../common.ts'
 import {
@@ -170,7 +171,8 @@ export const _promise: BranchDirectiveHandler = (
         if (!isString(url)) {
           throw `Fetch ${method} URL is not a string`
         }
-        promise = fetch(url, {method, signal})
+        // An HTTP error rejects with its response, so that `*catch` can read the status and the body.
+        promise = fetch(url, {method, signal}).then(res => res.ok ? res : PromiseReject(res))
       } else {
         promise = PromiseResolve(ctxRoot.eval(expRoot))
       }
@@ -188,6 +190,10 @@ export const _promise: BranchDirectiveHandler = (
         value = err
       }
       if (!signal.aborted) {
+        // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
+        if (key === Block.Catch && !blkSpecs[key]) {
+          console.error(`[${op}] `, value)
+        }
         show(key, value)
       }
     } catch (err) {
