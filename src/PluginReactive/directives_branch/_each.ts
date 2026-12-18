@@ -3,7 +3,7 @@ import type {
   BranchDirectiveHandler,
   DataRecord,
 } from '../reference.ts'
-import { isNumber, isObject, isArray, logError, logWarn } from '../../common.ts'
+import { isObject, isArray, logError, logWarn } from '../../common.ts'
 import { parentAndAnchor, contextableParent, nextWalkable } from '../utils.ts'
 
 const forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/
@@ -61,7 +61,7 @@ export const _each: BranchDirectiveHandler = (
       for (;i < source.length; i++) {
         dataArr.push(createChildData(source[i], i))
       }
-    } else if (isNumber(source)) {
+    } else if (typeof source === 'number') {
       for (;i < source; i++) {
         dataArr.push(createChildData(i, i))
       }

@@ -6,7 +6,6 @@ import { DIR_EXP, DIR_KEBAB } from '../../reference.ts'
 import {
   isObject,
   isString,
-  isBoolean,
   ArrayFrom,
   ObjectEntriesEach,
   camelToKebab,
@@ -43,7 +42,7 @@ export const _attribute: DirectiveHandler = (
       const value = ctx.eval(exprReal)
 
       // Handle boolean attributes (disabled, checked, readonly, etc.)
-      if (isBoolean(value)) {
+      if (typeof value === 'boolean') {
         if (value) {
           el.setAttribute(attrName, '')
         } else {

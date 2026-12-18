@@ -4,7 +4,6 @@ import type {
   BranchDirectiveHandler,
 } from '../reference.ts'
 import {
-  isNumber,
   isObject,
   isArray,
   pullAttr,
@@ -82,7 +81,7 @@ export const _each: BranchDirectiveHandler = (
       for (let i = 0; i < source.length; i++) {
         dataArr.push(createChildData(source[i], i))
       }
-    } else if (isNumber(source)) {
+    } else if (typeof source === 'number') {
       for (let i = 0; i < source; i++) {
         dataArr.push(createChildData(i, i))
       }
