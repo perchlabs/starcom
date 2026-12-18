@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.
 - **Every bug was reproduced** in headless Firefox against the current build.
 - **"Tested fix"** means it was built, type-checked and tried in Firefox, but not applied.  **"Suggested fix"** is only an idea.
-- **Sizes** are differences from 22,597 bytes raw and 10,038 gzipped.  Measure again before relying on them.
+- **Sizes** are differences from 22,569 bytes raw and 10,025 gzipped.  Measure again before relying on them.
 
 ## Summary
 
@@ -17,8 +17,8 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small | |
 | [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
 | [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small | |
-| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −5 |
-| [3B–3L](#bundle-size) | Bundle size, total including 2G | Small, tested | −144 / −48 |
+| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −4 |
+| [3B–3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −116 / −35 |
 | [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −120 / −23 |
 | [1F](#1f-setting-a-param-property-early-fails) | Setting a param property early fails | Medium, needs a decision | |
 | [2D](#2d-import-inside-style-com-is-ignored) | `@import` inside `<style *com>` is ignored | Medium, needs a decision | |
@@ -28,7 +28,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 
 The table is in suggested order.  Two groups of tasks affect each other:
 
-- **1E, 2D and 3G** all change `loadSheets`.  Start with 1E.
+- **1E and 2D** both change `loadSheets`.  Start with 1E.
 - **2F and 3K**: deleting the component options also removes part of 3K, so decide 2F first.
 
 ## Bugs
@@ -181,21 +181,17 @@ new RegExp(`^(${opArr.map(RegExp.escape).join('|')})`)
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,453 raw (−144) and 9,990 gzipped (−48)**.  The combination passed the browser tests.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **22,453 raw (−116) and 9,990 gzipped (−35)**.  The combination passed the browser tests.
 
 | Label | Change | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- |
 | **3B** | Inline `getTopLevelChildren`, which is only used for `param` in `component_manager.ts` | −30 | −6 | 10 |
-| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one active use each | −24 | +3 | 10 |
+| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one active use each | −24 | +2 | 10 |
 | **3D** | Replace `createDocumentFragment` with a `createTemplate(html)` which returns the template, and use it in `fetchTemplate` too | −22 | −4 | 10 |
-| **3E** | `isValidComponentName`: use the `i` flag instead of `toLowerCase()` | −14 | −4 | 10 |
-| **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −4 | 10 |
-| **3G** | Use `ArrayFrom(list, fn)` instead of `ArrayFrom(list).map(fn)` in `attributeEntries` and `loadSheets` | −10 | −3 | 3 |
-| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −1 | 3 |
-| **3I** | Delete the unused `isValidCamel` and `isPromise`, and the commented-out `kebabToCamel` | −8 | −2 | 3 |
-| **3J** | Remove the unused separator parameter of `split` | −6 | −9 | 3 |
-| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −3 | 3 |
-| **3L** | Drop `?? []` in `queryAll`, because `querySelectorAll` never returns `null` | −4 | 0 | 1 |
+| **3E** | `isValidComponentName`: use the `i` flag instead of `toLowerCase()` | −14 | −3 | 10 |
+| **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −5 | 10 |
+| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −2 | 3 |
+| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −2 | 3 |
 
 **Combining 3B and 3K:** the tested 3B uses `ArrayFrom` in `component_manager.ts`, so keep that import.
 
