@@ -42,7 +42,7 @@ const loadSheets = async (): Promise<CSSStyleSheet[]> => {
     .map(domSheet => {
       // Shadowdom can only use constructable style sheets.
       const sheet = new CSSStyleSheet()
-      sheet.replaceSync(ArrayFrom(domSheet.cssRules).map(v => v.cssText).join(' '))
+      sheet.replaceSync(ArrayFrom(domSheet.cssRules, v => v.cssText).join(' '))
       return sheet
     })
 }

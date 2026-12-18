@@ -15,7 +15,7 @@ export const isFunction = (v: unknown): v is ((...args: any[]) => any) => typeof
 export const isArray = Array.isArray
 export const isObject = (v: unknown): v is Record<any, any> =>
   typeof v === 'object' && v !== null && !isArray(v)
-export const isPromise = (v: unknown): v is Promise<any> => v instanceof Promise
+// export const isPromise = (v: unknown): v is Promise<any> => v instanceof Promise
 
 export const isElement = (v: Node): v is Element => v?.nodeType === 1
 export const isHTMLElement = (v: unknown): v is HTMLElement => v instanceof HTMLElement
@@ -64,7 +64,7 @@ export const pullAttr = (el: Element, name: string) => {
 }
 
 export const attributeEntries = (el: Element): [k: string, v: string][] =>
-  ArrayFrom(el.attributes).map(({name, value}) => [name, value])
+  ArrayFrom(el.attributes, ({name, value}) => [name, value])
 
 export const uniqueArr = (...arrArr: any[]) =>
   [...new Set(arrArr.flat())]
@@ -73,7 +73,7 @@ export const cloneTemplateContent = (tpl: HTMLTemplateElement) =>
   tpl.content.cloneNode(true) as DocumentFragment
 
 export const queryAll = <T extends Element>(root: QueryableRoot, selector: string) =>
-  ArrayFrom(root.querySelectorAll(selector) ?? []) as T[]
+  ArrayFrom(root.querySelectorAll<T>(selector))
 
 export const getTopLevelChildren = <T extends HTMLElement>(
   container: DocumentFragment | HTMLElement,
@@ -86,9 +86,7 @@ export const camelToKebab = (v: string) => v.replace(/([A-Z])/g, '-$1').toLowerC
 // export const kebabToCamel = (v: string) => v.replace(/-./g, m => m.toUpperCase()[1])
 export const kebabToCamel = (v: string) => v.replace(/-./g, m => m[1].toUpperCase())
 
-export const isValidCamel = (v: string) => /^[a-z]+([a-zA-Z0-9]+)*$/.test(v)
-
-export const split = (v: string, s: string = ' ') => v.split(s).filter(c => c)
+export const split = (v: string) => v.split(' ').filter(c => c)
 
 export const hashContent = (tpl: HTMLTemplateElement): number =>
   ArrayFrom(tpl.innerHTML)
