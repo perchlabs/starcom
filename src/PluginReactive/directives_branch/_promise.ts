@@ -90,7 +90,7 @@ export const _promise: BranchDirectiveHandler = (
   let done = false
   // Takes `ptr` as `key`'s block if it has that block's directive (removing the directive), and
   // moves on to the next element when it does or when `forceWalk` is set.
-  const scan = (key: Block.Then | Block.Catch, forceWalk: boolean) => {
+  const scan = (key: Block.Then | Block.Catch, forceWalk?: boolean) => {
     let tpl: BlockSpec | undefined
     if (ptr && !done) {
       if (getDirectives(ptr, rePromise).length) {
@@ -107,14 +107,12 @@ export const _promise: BranchDirectiveHandler = (
     }
     return tpl
   }
-  const soft = (key: Block.Then | Block.Catch) => scan(key, false)
-  const hard = (key: Block.Then | Block.Catch) => scan(key, true)
 
-  if (soft(Block.Then)) {
-    soft(Block.Catch)
-  } else if (!hard(Block.Catch)) {
-    soft(Block.Then)
-    soft(Block.Catch)
+  if (scan(Block.Then)) {
+    scan(Block.Catch)
+  } else if (!scan(Block.Catch, true)) {
+    scan(Block.Then)
+    scan(Block.Catch)
   }
 
   const [parent, anchor] = parentAndAnchor(elRoot)
@@ -124,9 +122,7 @@ export const _promise: BranchDirectiveHandler = (
     return ptr
   }
 
-  const isAwaitOp = op === OP_AWAIT
-  const hasResultBlock = !!(blkSpecs[Block.Then] || blkSpecs[Block.Catch])
-  if (!isAwaitOp && !hasResultBlock) {
+  if (method && !blkSpecs[Block.Then] && !blkSpecs[Block.Catch]) {
     blkSpecs[Block.Then] = [elRoot, '']
     // A piped result is printed by its receiver instead.  (The response body can only be read once.)
     if (!getDirectives(elRoot, rePrint).length) {
