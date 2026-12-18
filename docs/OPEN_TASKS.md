@@ -9,7 +9,7 @@ Known bugs and improvements found while reviewing the project in December 2026. 
   - *From reading*: found in the code, not seen failing.
   - *Fix tested*: a fix was built and tested, but not applied.
   - A suggested fix without *fix tested* is only an idea.
-- **Sizes** were measured at commit `f64d44e`: 22,599 bytes raw and 10,040 gzipped.  Measure again before relying on them.
+- **Sizes** for 1C and group 3 were measured at commit `f64d44e`: 22,599 bytes raw and 10,040 gzipped.  Sizes for 1H, 2A, 2B and 2C were measured at `37bb9ca`: 22,641 raw and 10,066 gzipped.  Measure again before relying on them.
 
 ## Summary
 
@@ -19,11 +19,12 @@ Known bugs and improvements found while reviewing the project in December 2026. 
 | [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, fix tested, parked |
 | [1D](#1d-one-broken-component-stops-later-ones) | One broken component stops later ones | Small |
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small |
-| [1F](#1f-setting-a-param-property-before-connecting-throws) | Setting a param property before connecting throws | Medium |
-| [1H](#1h-null-values-fall-through-to-the-outer-scope) | `null` values fall through to the outer scope | Tiny |
-| [2A](#2a-arrow-functions-in-event-handlers-do-nothing) | Arrow functions in event handlers do nothing | Small |
-| [2B](#2b-only-the-first-statement-of-an-event-handler-runs) | Only the first statement of an event handler runs | Small, do with 2A |
-| [2C](#2c-lazy-imports-miss-elements-already-in-the-template) | `lazy` imports miss elements already in the template | Small |
+| [1F](#1f-setting-a-param-property-before-connecting-throws) | Setting a param property before connecting throws, or breaks the property | Medium |
+| [1H](#1h-null-values-fall-through-to-the-outer-scope) | `null` values fall through to the outer scope | Tiny, fix tested |
+| [1I](#1i-as-does-not-stop-the-old-elements-directives) | `*as` does not stop the old element's directives | Small |
+| [2A](#2a-arrow-functions-in-event-handlers-do-nothing) | Arrow functions in event handlers do nothing | Small, fix tested |
+| [2B](#2b-only-the-first-statement-of-an-event-handler-runs) | Only the first statement of an event handler runs | Small, do with 2A, fix tested |
+| [2C](#2c-lazy-imports-miss-elements-already-in-the-template) | `lazy` imports miss elements already in the template | Small, fix tested |
 | [2D](#2d-import-inside-style-com-is-dropped) | `@import` inside `<style *com>` is dropped | Medium |
 | [2E](#2e-absolute-imports-break-inline-components) | Absolute imports break inline components | Small |
 | [2F](#2f-component-options-cannot-be-set) | Component options (`+mode`) cannot be set | Small, restore or delete |
@@ -33,7 +34,20 @@ Known bugs and improvements found while reviewing the project in December 2026. 
 | [4B](#4b-each-rebuilds-every-row-too-often) | `*each` rebuilds every row too often | Medium |
 | [4C](#4c-buildsh-can-report-failure-after-a-successful-build) | `build.sh` can report failure after a successful build | Small |
 
-Good places to start: **1H** (about one line), **2A + 2B** (most visible to users), or **3I + 3J + 3L** (easy cleanup).
+**Suggested order:**
+
+1. **1H**: one line, tested.
+2. **2A + 2B**: tested, and makes the README examples work.
+3. **2C**: tested, and makes the bundle smaller.
+4. **1I**, **1D** and **1E**: small fixes.
+5. **Group 3**: size work, once the bug fixes above are done.
+6. **1F**, **1C**, **4B** and **1B**: larger, and 1B and 4B need a decision.
+
+**Tasks which affect each other:**
+
+- **1E, 2D and 3G** all change `loadSheets`.  Do them together, starting with 1E.
+- **1D and 3A** both change `PluginDOM.ts`, and **2C and 3A** both change `PluginImport.ts`.  Fix the bugs first, then measure 3A again.
+- **2F before 3K**: deleting the component options also removes part of 3K.
 
 ## 1. Bugs in core behaviour
 
@@ -102,8 +116,6 @@ If any component on the page fails to define, such as from a script syntax error
 
 **Suggested fix:** catch and log errors per template in `processTemplates`, so that one failure does not reject the whole group.
 
-**Related:** `man.get` returns its promise without `await`, so its own `catch` misses errors from defining the component (*from reading*).
-
 ### 1E. A cross-origin theme stops every component
 *Reproduced.*
 
@@ -124,10 +136,12 @@ document.body.append(el)
 
 **Cause:** the property setters defined in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) use `$data`, which only exists after `connectedCallback`.  The getters have the same problem.
 
-**Suggested fix:** keep values set early, and use them in `makeContextData` when the element connects.  Decide whether an early property wins over an attribute.
+**Also when the component is not defined yet** (*reproduced*): setting `el.count = 5` on an element which is still waiting for its definition creates an ordinary property on that element.  It hides the component's setter for good, so the component shows its default, and setting `el.count = 7` later does nothing either.  Lazy components make this more likely.
+
+**Suggested fix:** keep values set early, and use them in `makeContextData` when the element connects.  For elements which were not defined yet, read the element's own property and delete it, so that the setter works again.  Decide whether an early property wins over an attribute.
 
 ### 1H. `null` values fall through to the outer scope
-*Reproduced.*
+*Reproduced.  Fix tested: +6 bytes raw, +2 gzipped.*
 
 ```html
 <meta $user="'outer'">
@@ -138,14 +152,27 @@ A variable which is `null` also reads as `undefined` when there is no outer vari
 
 **Cause:** the `get` trap of `createFallbackProxy` in [context.ts](../src/PluginReactive/context.ts) uses `data[camel] ?? parent[camel]`.  The `set` trap already checks `camel in data`.
 
-**Suggested fix:** `return camel in data ? data[camel] : parent[camel]`
+**Tested fix:** `return camel in data ? data[camel] : parent[camel]`.  Names which are not set in the inner scope still come from the outer one.
 
 **Check:** `<meta $p>` without a value gives `undefined`, and would now also hide an outer variable of the same name.
+
+### 1I. `*as` does not stop the old element's directives
+*Reproduced.*
+
+```html
+<template *as="which" ()="console.log(tick)"></template>
+```
+
+After `which` changes from `x-one` to `x-two`, one change of `tick` runs the effect twice.  Each further switch should add another run.  `*as` is used by the router, so this matters if its template has directives.
+
+**Cause:** the effect in [_as.ts](../src/PluginReactive/directives_branch/_as.ts) removes the old element and walks the new one with the same `ctx`.  The directives of the old element belong to that context, which is only torn down with the whole component.
+
+**Suggested fix:** give each element its own child context, and tear it down before making the next one, as `*if` does.
 
 ## 2. Features or README examples that do not work
 
 ### 2A. Arrow functions in event handlers do nothing
-*Reproduced.  The README shows this form twice.*
+*Reproduced.  The README shows this form twice.  Fix tested together with 2B: +58 bytes raw, +23 gzipped.*
 
 ```html
 <div @click="() => count++">Never increments</div>
@@ -153,10 +180,25 @@ A variable which is `null` also reads as `undefined` when there is no outer vari
 
 **Cause:** `_event` in [_event.ts](../src/PluginReactive/directives/_event.ts) wraps the expression as `$event => ${exp}`.  The result is a function which returns the arrow function without calling it.
 
-**Suggested fix:** detect arrow functions and use them directly as the handler, as `_effect` does with `reArrowFunction` in [_effect.ts](../src/PluginReactive/directives/_effect.ts).  An event arrow can take a parameter, such as `e => ...` or `(e) => ...`, and can be `async`.
+**Tested fix for 2A and 2B:** use an arrow function directly as the handler, and wrap anything else in a block.
+
+```ts
+const reArrow = /^(async\s*)?(\([^)]*\)|[\w$]+)\s*=>/
+
+handler = ctx.eval(reArrow.test(exp) ? exp : `$event => { ${exp} }`) as handlerFunc
+```
+
+| Handler | Now | Fixed |
+| --- | --- | --- |
+| `() => a++`, `e => o = e.type`, `async (e) => { c++ }` | does nothing | works |
+| `a++; b++` | only `a++` runs | works |
+| `if (c) c = 9` | syntax error | works |
+| `{ a++; b++ }`, `b = (x => x)(5)`, `a = $event.type` | works | works |
+
+**Limit:** an arrow with parentheses inside its parameters, such as `(e = f()) => ...`, is not recognised.
 
 ### 2B. Only the first statement of an event handler runs
-*Reproduced.  Best done together with 2A.*
+*Reproduced.  Fix tested, see 2A.*
 
 ```html
 <button @click="a++; b++">Only increments a</button>
@@ -164,14 +206,40 @@ A variable which is `null` also reads as `undefined` when there is no outer vari
 
 **Cause:** `evaluate` in [expression.ts](../src/PluginReactive/expression.ts) builds `return $event => a++; b++;`, so everything after the first statement is never reached.
 
-**Suggested fix:** wrap the expression in a block, `$event => { ${exp} }`.  The handler's return value is ignored by `addEventListener`.  Check that existing handlers which are already a block still work.
+**Tested fix:** wrap the expression in a block, as shown in 2A.  `addEventListener` ignores the handler's return value.
 
 ### 2C. `lazy` imports miss elements already in the template
-*Reproduced.  The README example does not load its lazy components.*
+*Reproduced.  The README example does not load its lazy components.  Fix tested: −15 bytes raw, −16 gzipped.*
 
 **Cause:** `construct` in [PluginImport.ts](../src/PluginImport.ts) only checks elements reported by a `MutationObserver`.  The template content is added before the observer exists.  Elements which appear later, such as from `*as`, do work.
 
-**Suggested fix:** call `processUndefinedElements(queryForUndefined(root))` once in `construct`.  `queryForUndefined` reads the node name of its root, so check that it accepts a shadow root.  `$import` already passes one.
+**Tested fix:** check the shadow root when the component connects, after the branch directives have removed their elements.  A component in a hidden `*if` is then not downloaded until it is shown.
+
+1. In `PluginImport.ts`, replace `processUndefinedElements` and `queryForUndefined` with one function:
+
+   ```ts
+   const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
+     for (const el of [root as Element, ...queryAll(root, ':not(:defined)')]) {
+       const item = man.lazy[safeNodeName(el)]
+       if (item) {
+         man.get(item.path)
+       }
+     }
+   }
+   ```
+2. Call it with `root` in `$import`, and for each added element in the `MutationObserver` callback.
+3. Add a handler to the plugin:
+
+   ```ts
+   [CONNECTED]({man, root}: PluginCallbackBuilderParams) {
+     return () => loadLazyElements(man, root)
+   },
+   ```
+4. In [starcom.ts](../src/starcom.ts), move `pluginImport` to the end of the list, so that it runs after `pluginReactive`.
+
+**Simpler option:** call `processUndefinedElements(queryForUndefined(root))` in `construct` (+8 raw, +3 gzipped).  It also works, but downloads components inside a plain `<x-foo *if>` or `<x-foo *each>` which is not shown.
+
+**When testing:** check that a failed download is tried again when another copy of the element is added.  This worked in the tested build.
 
 ### 2D. `@import` inside `<style *com>` is dropped
 *Reproduced.  The README shows this form.*
@@ -279,6 +347,8 @@ When the script leads its own process group, as it does when started from an int
 
 There is no automated test suite.  The results above came from small HTML pages loaded in headless Firefox against the built `dist/starcom.js`.
 
+- `./build.sh --dev` replaces `dist/starcom.js` with an unminified build.  Run `./build.sh` before measuring, testing or committing the bundle.
+- `gzip` stores the file name, so compare gzip sizes of files with the same name.
 - Compare every fix with the previous build on the same page.
 - Use a new Firefox profile for each page, and delete the profiles afterwards.  They are large, and `/tmp` may be held in memory.
 - Shadow roots are closed (see 2F).  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
@@ -296,3 +366,4 @@ A few permanent pages like these would catch most of the bugs in this file, with
 | – | Simplified `hashContent` | `1796ec2` |
 | **1A** | Effects which return something other than a function crashed, and `()="async () => ..."` never ran | `5a53dcc` |
 | **1G** | Custom `observedAttributes` caused unhandled rejections | `f64d44e` |
+| **4D** | Components could be downloaded more than once, and errors from defining a component in `man.get` were not caught | `37bb9ca` |
