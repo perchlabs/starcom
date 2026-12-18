@@ -112,9 +112,11 @@ export default {
 
     return (kebab: string, _oldValue: string | null, newValue: string | null) => {
       const data = (el as UpgradeComponent)[DataIndex]
-      const [camel, pipe] = propDefs[kebab]
+      // The component class may also observe attributes which are not a `<param>`.
+      const def = propDefs[kebab]
 
-      if (data && camel) {
+      if (data && def) {
+        const [camel, pipe] = def
         data[camel] = pipe(newValue)
       }
     }
