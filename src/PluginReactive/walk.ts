@@ -27,7 +27,7 @@ import { _each } from './directives_branch/_each.ts'
 // import { _each } from './directives_branch/_each_experimental.ts'
 import {
   _promise,
-  OP_AWAIT, OP_GET, OP_QUERY, OP_POST, OP_PUT, OP_PATCH, OP_DELETE,
+  promiseOps,
 } from './directives_branch/_promise.ts'
 import { _as } from './directives_branch/_as.ts'
 
@@ -109,13 +109,7 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
   ['*each', _each],
   ['*as', _as],
 
-  [OP_AWAIT, _promise],
-  [OP_GET, _promise],
-  [OP_QUERY, _promise],
-  [OP_POST, _promise],
-  [OP_PUT, _promise],
-  [OP_PATCH, _promise],
-  [OP_DELETE, _promise],
+  ...promiseOps.map((op): [string, BranchDirectiveHandler] => [op, _promise]),
 ]
 
 const containerPreWalk = makeWalkDefinition({

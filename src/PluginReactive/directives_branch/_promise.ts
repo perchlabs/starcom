@@ -21,16 +21,10 @@ import {
   pullDir,
 } from '../../directive.ts'
 
-export const OP_AWAIT = '*await'
+const OP_AWAIT = '*await'
 const OP_THEN = '*then'
 const OP_CATCH = '*catch'
-
-export const OP_GET = '*get'
-export const OP_QUERY = '*query'
-export const OP_POST = '*post'
-export const OP_PUT = '*put'
-export const OP_PATCH = '*patch'
-export const OP_DELETE = '*delete'
+export const promiseOps = [OP_AWAIT, '*get', '*query', '*post', '*put', '*patch', '*delete']
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
 const enum Block {
@@ -50,19 +44,19 @@ interface BlockSpecs {
   [Block.Catch]?: BlockSpec
 }
 
-const makeDirectiveFilter = (opArr: string[]) =>
-  new RegExp('^' + ObjectValues(opArr).map(RegExp.escape).join('|'))
-const rePromise = makeDirectiveFilter([OP_AWAIT, OP_GET, OP_QUERY, OP_POST, OP_PUT, OP_PATCH, OP_DELETE])
 // The directive which marks each result block.
 const blockOps = {
   [Block.Then]: OP_THEN,
   [Block.Catch]: OP_CATCH,
 }
-const rePrint = /^\|?(%%|!!)/
 
-
-const removePromiseDirectives = (el: Element) =>
+const makeDirectiveFilter = (opArr: string[]) =>
+  new RegExp('^' + ObjectValues(opArr).map(RegExp.escape).join('|'))
+const rePromise = makeDirectiveFilter(promiseOps)
+const removePromiseInitiators = (el: Element) =>
   getDirectives(el, rePromise).forEach(def => el.removeAttribute(def[DIR_FULL]))
+
+const rePrint = /^\|?(%%|!!)/
 
 export const _promise: BranchDirectiveHandler = (
   ctxRoot,
@@ -81,7 +75,7 @@ export const _promise: BranchDirectiveHandler = (
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
-  removePromiseDirectives(elRoot)
+  removePromiseInitiators(elRoot)
   const blkSpecs: BlockSpecs = {
     [Block.Promise]: [elRoot, expRoot]
   }
