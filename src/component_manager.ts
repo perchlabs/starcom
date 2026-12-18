@@ -100,8 +100,18 @@ export default (pluginsRaw: Plugin[]) => {
     async get(url: string, tpl?: HTMLTemplateElement) {
       try {
         const {name, path} = man.resolve(url)
-        tpl ??= await fetchTemplate(path)
-        return idents[name] ??= defineActual(name, path, tpl)
+        // Saved before the download finishes, so that other requests share it.
+        return await (idents[name] ??= tpl
+          ? defineActual(name, path, tpl)
+          : fetchTemplate(path).then(
+            tpl => defineActual(name, path, tpl),
+            e => {
+              // Forget a failed download, so that a later request tries again.
+              delete idents[name]
+              throw e
+            },
+          )
+        )
       } catch (e) {
         logError(e)
       }
