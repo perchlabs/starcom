@@ -8,7 +8,6 @@ import {
   SYS_CODE,
 } from './reference.ts'
 import {
-  isElement,
   createElement,
   isValidComponentName,
   queryAll,
@@ -20,16 +19,11 @@ export default {
   async start(man: ComponentManager) {
     await processTemplates(man, queryForTemplates(document))
 
-    observeMutations(document, muts =>
+    observeMutations(document, el =>
       processTemplates(man,
-        [...muts].
-        flatMap(v => [...v.addedNodes]).
-        filter(isElement).
-        flatMap(el =>
-          isTemplateElement(el) && el.hasAttribute(SYS_CODE)
-          ? el
-          : queryForTemplates(el)
-        )
+        isTemplateElement(el) && el.hasAttribute(SYS_CODE)
+        ? [el]
+        : queryForTemplates(el)
       )
     )
   },

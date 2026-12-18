@@ -10,7 +10,6 @@ import type {
 } from './reference.ts'
 import {
   isString,
-  isElement,
   ArrayFrom,
   ObjectFromEntries,
   safeNodeName,
@@ -58,14 +57,7 @@ export default {
       }
     }
 
-    observeMutations(root, muts =>
-      processUndefinedElements(
-        [...muts].
-        flatMap(v => [...v.addedNodes]).
-        filter(isElement).
-        flatMap(el => queryForUndefined(el))
-      )
-    )
+    observeMutations(root, el => processUndefinedElements(queryForUndefined(el)))
   },
 } as Plugin
 

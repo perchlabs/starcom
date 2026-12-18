@@ -112,8 +112,14 @@ export const deleteRange = (start: Node, end: Node, inclusive: boolean) => {
   range.deleteContents()
 }
 
-export const observeMutations = (target: Node, callback: MutationCallback) =>
-  new MutationObserver(callback)
+// Calls back with each element which is added anywhere inside the target.
+export const observeMutations = (target: Node, callback: (el: Element) => void) =>
+  new MutationObserver(muts =>
+    muts.
+    flatMap(v => [...v.addedNodes]).
+    filter(isElement).
+    forEach(callback)
+  )
     .observe(target, {
       childList: true,
       subtree: true,
