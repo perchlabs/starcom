@@ -91,12 +91,9 @@ export const isValidCamel = (v: string) => /^[a-z]+([a-zA-Z0-9]+)*$/.test(v)
 
 export const split = (v: string, s: string = ' ') => v.split(s).filter(c => c)
 
-export const hashContent = (tpl: HTMLTemplateElement): number => {
-  const div = createElement('div')
-  div.appendChild(cloneTemplateContent(tpl))
-  return ArrayFrom(div.innerHTML)
+export const hashContent = (tpl: HTMLTemplateElement): number =>
+  ArrayFrom(tpl.innerHTML)
     .reduce((hash, char) => char.charCodeAt(0) + (hash << 6) + (hash << 16) - hash, 0)
-}
 
 export const createDocumentFragment = (text: string) => {
   const tpl = createElement('template')
