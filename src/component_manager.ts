@@ -38,6 +38,7 @@ import {
   getTopLevelChildren,
   reComponentPath,
   hashContent,
+  logError,
 } from './common.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
@@ -102,7 +103,7 @@ export default (pluginsRaw: Plugin[]) => {
         tpl ??= await fetchTemplate(path)
         return idents[name] ??= defineActual(name, path, tpl)
       } catch (e) {
-        console.error(e)
+        logError(e)
       }
     },
   }

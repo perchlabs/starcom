@@ -1,6 +1,5 @@
 import type { Context } from './reference.ts'
 import { MOD_ONCE } from './reference.ts'
-import { PromiseResolve } from '../common.ts'
 
 // Evaluate an expression and pass its text to `write`, again on every change unless `.once` is used.
 export const printEffect = (
@@ -18,7 +17,7 @@ export const printEffect = (
   const schedule: (fn: () => Promise<void>) => void = mods.has(MOD_ONCE) ? ctx.schedule : ctx.effect
   schedule(async () => {
     const run = ++latestRun
-    const valResolved = await PromiseResolve(ctx.eval(exp))
+    const valResolved = await ctx.eval(exp)
     if (run === latestRun) {
       const val = valResolved instanceof Response ? await valResolved.text() : valResolved
       if (run === latestRun) {

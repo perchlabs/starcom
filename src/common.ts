@@ -24,16 +24,16 @@ export const isShadowRoot = (v: unknown): v is ShadowRoot => v instanceof Shadow
 export const isMetaElement = (v: Node): v is HTMLMetaElement => v?.nodeName === 'META'
 export const isTemplateElement = (v: Node): v is HTMLTemplateElement => v?.nodeName === 'TEMPLATE'
 
-export const ObjectAssign = Object.assign
-export const ObjectKeys = Object.keys
-export const ObjectValues = Object.values
-export const ObjectEntries = Object.entries
-export const ObjectFromEntries = Object.fromEntries
-export const ObjectDefineProperty = Object.defineProperty
 export const ArrayFrom = Array.from
-export const PromiseResolve = Promise.resolve.bind(Promise)
-export const PromiseReject = Promise.reject.bind(Promise)
-export const logWarn = console.warn.bind(console)
+export const {
+  assign: ObjectAssign,
+  keys: ObjectKeys,
+  values: ObjectValues,
+  entries: ObjectEntries,
+  fromEntries: ObjectFromEntries,
+  defineProperty: ObjectDefineProperty,
+} = Object
+export const {warn: logWarn, error: logError} = console
 
 export const createElement = document.createElement.bind(document)
 

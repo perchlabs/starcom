@@ -11,6 +11,7 @@ import {
   ObjectEntriesEach,
   camelToKebab,
   split,
+  logError,
 } from '../../common.ts'
 
 export const _attribute: DirectiveHandler = (
@@ -58,7 +59,7 @@ export const _attribute: DirectiveHandler = (
         el.setAttribute(attrName, `${value}`)
       }
     } catch (e) {
-      console.error(`[:${attrName}] `, e)
+      logError(`[:${attrName}] `, e)
     }
   })
 }
@@ -92,7 +93,7 @@ export const bindClass = (ctx: Context, el: HTMLElement, exp: string): undefined
       // Apply the final class list
       el.className = ArrayFrom(classes).join(' ')
     } catch (e) {
-      console.error('[:class] ', e)
+      logError('[:class] ', e)
     }
   })
 }
@@ -125,7 +126,7 @@ const bindStyle = (ctx: Context, el: HTMLElement, exp: string): undefined => {
         })
       }
     } catch (e) {
-      console.error('[:style] ', e)
+      logError('[:style] ', e)
     }
   })
 }

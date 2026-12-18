@@ -5,6 +5,7 @@ import {
   isShadowRoot,
   createElement,
   isMetaElement,
+  logError,
 } from '../../common.ts'
 import {
   contextableParent,
@@ -52,7 +53,7 @@ export const _cssprop: DirectiveHandler = (
         (el as HTMLElement)?.style.setProperty(propName, value)
       }
     } catch (e) {
-      console.error(`[${propName}] `, e)
+      logError(`[${propName}] `, e)
     }
   })
 }

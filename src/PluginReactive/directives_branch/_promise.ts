@@ -14,8 +14,7 @@ import {
   isSimplePath,
   isPromisePending,
   ObjectValues,
-  PromiseReject,
-  PromiseResolve,
+  logError,
 } from '../../common.ts'
 import {
   getDirectives,
@@ -151,7 +150,7 @@ export const _promise: BranchDirectiveHandler = (
       try {
         ctx = ctxRoot.scope(el, data).mount(parent, anchor)
       } catch (err) {
-        console.error(err)
+        logError(err)
       }
     }
   }
@@ -172,9 +171,9 @@ export const _promise: BranchDirectiveHandler = (
           throw `Fetch ${method} URL is not a string`
         }
         // An HTTP error rejects with its response, so that `*catch` can read the status and the body.
-        promise = fetch(url, {method, signal}).then(res => res.ok ? res : PromiseReject(res))
+        promise = fetch(url, {method, signal}).then(res => res.ok ? res : Promise.reject(res))
       } else {
-        promise = PromiseResolve(ctxRoot.eval(expRoot))
+        promise = Promise.resolve(ctxRoot.eval(expRoot))
       }
 
       if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
@@ -192,12 +191,12 @@ export const _promise: BranchDirectiveHandler = (
       if (!signal.aborted) {
         // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
         if (key === Block.Catch && !blkSpecs[key]) {
-          console.error(`[${op}] `, value)
+          logError(`[${op}] `, value)
         }
         show(key, value)
       }
     } catch (err) {
-      console.error(err)
+      logError(err)
     }
   })
 

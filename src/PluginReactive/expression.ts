@@ -1,7 +1,7 @@
 import type {
   DataRecord,
 } from './reference.ts'
-import { ObjectKeys, ObjectValues } from '../common.ts'
+import { ObjectKeys, ObjectValues, logError } from '../common.ts'
 
 // This can determine if an expression is a normal property accessor.
 export const simplePathRE =
@@ -16,6 +16,6 @@ export const evaluate = (exp: string, $data: DataRecord, other: DataRecord): unk
     const fn = new Function(...ObjectKeys(params), `with($data) { return ${exp}; }`)
     return fn(...ObjectValues(params))
   } catch (err) {
-    console.error('[run] ', exp, err)
+    logError('[run] ', exp, err)
   }
 }

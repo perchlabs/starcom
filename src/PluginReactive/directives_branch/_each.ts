@@ -3,7 +3,7 @@ import type {
   BranchDirectiveHandler,
   DataRecord,
 } from '../reference.ts'
-import { isNumber, isObject, isArray, logWarn } from '../../common.ts'
+import { isNumber, isObject, isArray, logError, logWarn } from '../../common.ts'
 import { parentAndAnchor, contextableParent, nextWalkable } from '../utils.ts'
 
 const forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/
@@ -130,7 +130,7 @@ export const _each: BranchDirectiveHandler = (
 
       ctxs.forEach(ctx => ctx.mount(parent!, anchor))
     } catch (e) {
-      console.error('[*each] ', e)
+      logError('[*each] ', e)
     }
   })
 
