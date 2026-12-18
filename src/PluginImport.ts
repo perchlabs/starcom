@@ -16,7 +16,6 @@ import {
   ObjectFromEntries,
   safeNodeName,
   queryAll,
-  attrToggled,
   attributeEntries,
   observeMutations,
 } from './common.ts'
@@ -70,7 +69,7 @@ const importTopLevelElements = async (man: ComponentManager, elArr: Element[]): 
       case 'base':
         el.remove()
         urlPrefix = el.getAttribute('href') ?? ''
-        lazy = attrToggled(el, 'lazy')
+        lazy = el.hasAttribute('lazy')
         break
       case 'source':
         el.remove()
@@ -80,7 +79,7 @@ const importTopLevelElements = async (man: ComponentManager, elArr: Element[]): 
           const {name, path} = ident
 
           if (!man.has(name)) {
-            if (lazy || attrToggled(el, 'lazy')) {
+            if (lazy || el.hasAttribute('lazy')) {
               man.lazy[name] = ident
             } else {
               man.get(path)

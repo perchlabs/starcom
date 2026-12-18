@@ -51,9 +51,6 @@ export const isSimplePath = (v: string) => v.startsWith('./') || v.startsWith('/
 
 export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
 
-export const attrToggled = (el: Element, name: string) =>
-  el.hasAttribute(name) ?? false
-
 export const pullAttr = (el: Element, name: string) => {
   let val = el.getAttribute(name)
   if (val != null) {
