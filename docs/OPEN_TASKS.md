@@ -9,7 +9,7 @@ Known bugs and improvements found while reviewing the project in December 2026. 
   - *From reading*: found in the code, not seen failing.
   - *Fix tested*: a fix was built and tested, but not applied.
   - A suggested fix without *fix tested* is only an idea.
-- **Sizes** for 1C and group 3 were measured at commit `f64d44e`: 22,599 bytes raw and 10,040 gzipped.  Sizes for 1H, 2A, 2B and 2C were measured at `37bb9ca`: 22,641 raw and 10,066 gzipped.  Measure again before relying on them.
+- **Sizes** were all measured against the same build, which includes 1H and 3A: 22,584 bytes raw and 10,054 gzipped.  Measure again before relying on them.
 
 ## Summary
 
@@ -20,7 +20,6 @@ Known bugs and improvements found while reviewing the project in December 2026. 
 | [1D](#1d-one-broken-component-stops-later-ones) | One broken component stops later ones | Small |
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small |
 | [1F](#1f-setting-a-param-property-before-connecting-throws) | Setting a param property before connecting throws, or breaks the property | Medium |
-| [1H](#1h-null-values-fall-through-to-the-outer-scope) | `null` values fall through to the outer scope | Tiny, fix tested |
 | [1I](#1i-as-does-not-stop-the-old-elements-directives) | `*as` does not stop the old element's directives | Small |
 | [2A](#2a-arrow-functions-in-event-handlers-do-nothing) | Arrow functions in event handlers do nothing | Small, fix tested |
 | [2B](#2b-only-the-first-statement-of-an-event-handler-runs) | Only the first statement of an event handler runs | Small, do with 2A, fix tested |
@@ -29,23 +28,21 @@ Known bugs and improvements found while reviewing the project in December 2026. 
 | [2E](#2e-absolute-imports-break-inline-components) | Absolute imports break inline components | Small |
 | [2F](#2f-component-options-cannot-be-set) | Component options (`+mode`) cannot be set | Small, restore or delete |
 | [2G](#2g-promise-directive-filter-is-not-fully-anchored) | Promise directive filter is not fully anchored | Tiny, fix tested |
-| [3A–3L](#3-bundle-size) | Bundle size | Tiny to small, all tested |
+| [3B–3L](#3-bundle-size) | Bundle size | Tiny to small, all tested |
 | [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small |
 | [4B](#4b-each-rebuilds-every-row-too-often) | `*each` rebuilds every row too often | Medium |
 
 **Suggested order:**
 
-1. **1H**: one line, tested.
-2. **2A + 2B**: tested, and makes the README examples work.
-3. **2C**: tested, and makes the bundle smaller.
-4. **1I**, **1D** and **1E**: small fixes.
-5. **Group 3**: size work, once the bug fixes above are done.
-6. **1F**, **1C**, **4B** and **1B**: larger, and 1B and 4B need a decision.
+1. **2A + 2B**: tested, and makes the README examples work.
+2. **2C**: tested, and makes the bundle smaller.
+3. **1I**, **1D** and **1E**: small fixes.
+4. **Group 3**: size work, once the bug fixes above are done.
+5. **1F**, **1C**, **4B** and **1B**: larger, and 1B and 4B need a decision.
 
 **Tasks which affect each other:**
 
 - **1E, 2D and 3G** all change `loadSheets`.  Do them together, starting with 1E.
-- **1D and 3A** both change `PluginDOM.ts`, and **2C and 3A** both change `PluginImport.ts`.  Fix the bugs first, then measure 3A again.
 - **2F before 3K**: deleting the component options also removes part of 3K.
 
 ## 1. Bugs in core behaviour
@@ -86,7 +83,7 @@ Moving a connected component, such as with `document.body.append(el)`, leaves it
 
 **Cause:** [_if.ts](../src/PluginReactive/directives_branch/_if.ts) and [_promise.ts](../src/PluginReactive/directives_branch/_promise.ts) save their parent node at setup.  Inside a template that parent is a temporary fragment, so it is wrong once the content is mounted.  `*each` works because it looks up the parent on each run.
 
-**Tested fix:** `mount` takes only the anchor, and inserts relative to wherever the anchor is now.  Result: 22,480 raw (−119) and 10,008 gzipped (−32).
+**Tested fix:** `mount` takes only the anchor, and inserts relative to wherever the anchor is now.  Result: 22,465 raw (−119) and 10,012 gzipped (−42).
 
 1. In [reference.ts](../src/PluginReactive/reference.ts), change the type to `mount(anchor: ChildNode): Context`.
 2. In `mount` in [context.ts](../src/PluginReactive/context.ts):
@@ -139,22 +136,6 @@ document.body.append(el)
 
 **Suggested fix:** keep values set early, and use them in `makeContextData` when the element connects.  For elements which were not defined yet, read the element's own property and delete it, so that the setter works again.  Decide whether an early property wins over an attribute.
 
-### 1H. `null` values fall through to the outer scope
-*Reproduced.  Fix tested: +6 bytes raw, +2 gzipped.*
-
-```html
-<meta $user="'outer'">
-<div $user="null"><i %%user></i></div>  <!-- shows "outer" -->
-```
-
-A variable which is `null` also reads as `undefined` when there is no outer variable, so `b === null` never matches.
-
-**Cause:** the `get` trap of `createFallbackProxy` in [context.ts](../src/PluginReactive/context.ts) uses `data[camel] ?? parent[camel]`.  The `set` trap already checks `camel in data`.
-
-**Tested fix:** `return camel in data ? data[camel] : parent[camel]`.  Names which are not set in the inner scope still come from the outer one.
-
-**Check:** `<meta $p>` without a value gives `undefined`, and would now also hide an outer variable of the same name.
-
 ### 1I. `*as` does not stop the old element's directives
 *Reproduced.*
 
@@ -171,7 +152,7 @@ After `which` changes from `x-one` to `x-two`, one change of `tick` runs the eff
 ## 2. Features or README examples that do not work
 
 ### 2A. Arrow functions in event handlers do nothing
-*Reproduced.  The README shows this form twice.  Fix tested together with 2B: +58 bytes raw, +23 gzipped.*
+*Reproduced.  The README shows this form twice.  Fix tested together with 2B: +58 bytes raw, +21 gzipped.*
 
 ```html
 <div @click="() => count++">Never increments</div>
@@ -208,7 +189,7 @@ handler = ctx.eval(reArrow.test(exp) ? exp : `$event => { ${exp} }`) as handlerF
 **Tested fix:** wrap the expression in a block, as shown in 2A.  `addEventListener` ignores the handler's return value.
 
 ### 2C. `lazy` imports miss elements already in the template
-*Reproduced.  The README example does not load its lazy components.  Fix tested: −15 bytes raw, −16 gzipped.*
+*Reproduced.  The README example does not load its lazy components.  Fix tested: −15 bytes raw, −19 gzipped.*
 
 **Cause:** `construct` in [PluginImport.ts](../src/PluginImport.ts) only checks elements reported by a `MutationObserver`.  The template content is added before the observer exists.  Elements which appear later, such as from `*as`, do work.
 
@@ -236,7 +217,7 @@ handler = ctx.eval(reArrow.test(exp) ? exp : `$event => { ${exp} }`) as handlerF
    ```
 4. In [starcom.ts](../src/starcom.ts), move `pluginImport` to the end of the list, so that it runs after `pluginReactive`.
 
-**Simpler option:** call `processUndefinedElements(queryForUndefined(root))` in `construct` (+8 raw, +3 gzipped).  It also works, but downloads components inside a plain `<x-foo *if>` or `<x-foo *each>` which is not shown.
+**Simpler option:** call `processUndefinedElements(queryForUndefined(root))` in `construct` (+8 raw, +2 gzipped).  It also works, but downloads components inside a plain `<x-foo *if>` or `<x-foo *each>` which is not shown.
 
 **When testing:** check that a failed download is tried again when another copy of the element is added.  This worked in the tested build.
 
@@ -274,7 +255,7 @@ Script imports of the form `from "/x.js"` and `from "./x.js"` use the same code 
 **Decision needed:** add `\+` back to the pattern and document the options, or delete the option code and make the bundle smaller.
 
 ### 2G. Promise directive filter is not fully anchored
-*From reading.  Fix tested: 0 bytes raw, −7 gzipped.*
+*From reading.  Fix tested: 0 bytes raw, −6 gzipped.*
 
 `makeDirectiveFilter` in [_promise.ts](../src/PluginReactive/directives_branch/_promise.ts) builds `^\*await|\*get|...`, so `^` only applies to the first option.  It could match an attribute which has `*get` in the middle of its name.
 
@@ -284,28 +265,27 @@ new RegExp(`^(${opArr.map(RegExp.escape).join('|')})`)
 
 ## 3. Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  **Everything here together with 2G gives 22,405 raw (−194) and 9,990 gzipped (−50).**
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  **Everything here together with 2G gives 22,441 raw (−143) and 10,007 gzipped (−47).**
 
 | Label | Change | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- |
-| **3A** | Have `observeMutations` pass the added elements to its callback.  `PluginDOM.ts` and `PluginImport.ts` repeat the same `flatMap` and `filter(isElement)`. | −51 | −6 | 10 |
-| **3B** | Inline `getTopLevelChildren`, which is only used for `param` in `component_manager.ts` | −29 | −9 | 10 |
-| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one use each | −24 | −3 | 10 |
-| **3D** | Replace `createDocumentFragment` with a `createTemplate(html)` which returns the template, and use it in `fetchTemplate` too | −22 | −10 | 10 |
+| **3B** | Inline `getTopLevelChildren`, which is only used for `param` in `component_manager.ts` | −29 | −16 | 10 |
+| **3C** | Inline `isBoolean` (`_attribute.ts`) and `isNumber` (`_each.ts`), which have one use each | −24 | −2 | 10 |
+| **3D** | Replace `createDocumentFragment` with a `createTemplate(html)` which returns the template, and use it in `fetchTemplate` too | −22 | −9 | 10 |
 | **3E** | `isValidComponentName`: use the `i` flag instead of `toLowerCase()` | −14 | −4 | 10 |
-| **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −4 | 10 |
+| **3F** | Replace `attrToggled` with `el.hasAttribute('lazy')` | −12 | −8 | 10 |
 | **3G** | Use `ArrayFrom(list, fn)` instead of `ArrayFrom(list).map(fn)` in `attributeEntries` and `loadSheets` | −10 | −2 | 3 |
-| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | +1 | 3 |
-| **3I** | Delete the unused `isValidCamel` and `isPromise`, and the commented-out `kebabToCamel` | −8 | 0 | 3 |
-| **3J** | Remove the unused separator parameter of `split` | −6 | −7 | 3 |
-| **3K** | Loop over the `params` set directly, without `ArrayFrom`.  Deleting the current item while looping over a set is safe. | −6 | −4 | 3 |
+| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −5 | 3 |
+| **3I** | Delete the unused `isValidCamel` and `isPromise`, and the commented-out `kebabToCamel` | −8 | −4 | 3 |
+| **3J** | Remove the unused separator parameter of `split` | −6 | −9 | 3 |
+| **3K** | Loop over the `params` set directly, without `ArrayFrom`.  Deleting the current item while looping over a set is safe. | −6 | −5 | 3 |
 | **3L** | Drop `?? []` in `queryAll`, because `querySelectorAll` never returns `null` | −4 | 0 | 1 |
 
 **Combining 3B and 3K:** the tested 3B uses `ArrayFrom` in `component_manager.ts`, so keep that import.
 
 **Tried and rejected**, because they make the gzip size larger:
 - Testing `isObject` with `!!v` instead of `v !== null` (−5 raw, +3 gzip).
-- Choosing the method names in `deleteRange` with a ternary (−2 raw, +6 gzip).
+- Choosing the method names in `deleteRange` with a ternary (−2 raw, +5 gzip).
 
 ## 4. Performance and tooling
 
@@ -356,3 +336,5 @@ A few permanent pages like these would catch most of the bugs in this file, with
 | **1G** | Custom `observedAttributes` caused unhandled rejections | `f64d44e` |
 | **4D** | Components could be downloaded more than once, and errors from defining a component in `man.get` were not caught | `37bb9ca` |
 | **4C** | `build.sh` reported failure after a successful build, and `--dev` could not start `caddy` | `3d69d3a` |
+| **1H** | `null` and `undefined` variables showed the outer variable of the same name | `6484967` |
+| **3A** | `observeMutations` calls back with each added element (−63 raw, −14 gzipped) | `985a451` |
