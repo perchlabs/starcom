@@ -9,7 +9,7 @@ Known bugs and improvements found while reviewing the project in December 2026. 
   - *From reading*: found in the code, not seen failing.
   - *Fix tested*: a fix was built and tested, but not applied.
   - A suggested fix without *fix tested* is only an idea.
-- **Sizes** were all measured against the same build, which includes 1H and 3A: 22,584 bytes raw and 10,054 gzipped.  Measure again before relying on them.
+- **Sizes** were all measured against the same build, which includes 1H and 3A: 22,584 bytes raw and 10,054 gzipped.  2A and 2B were finished after that, and made it 22,612 raw and 10,058 gzipped.  Measure again before relying on them.
 
 ## Summary
 
@@ -21,8 +21,6 @@ Known bugs and improvements found while reviewing the project in December 2026. 
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small |
 | [1F](#1f-setting-a-param-property-before-connecting-throws) | Setting a param property before connecting throws, or breaks the property | Medium |
 | [1I](#1i-as-does-not-stop-the-old-elements-directives) | `*as` does not stop the old element's directives | Small |
-| [2A](#2a-arrow-functions-in-event-handlers-do-nothing) | Arrow functions in event handlers do nothing | Small, fix tested |
-| [2B](#2b-only-the-first-statement-of-an-event-handler-runs) | Only the first statement of an event handler runs | Small, do with 2A, fix tested |
 | [2C](#2c-lazy-imports-miss-elements-already-in-the-template) | `lazy` imports miss elements already in the template | Small, fix tested |
 | [2D](#2d-import-inside-style-com-is-dropped) | `@import` inside `<style *com>` is dropped | Medium |
 | [2E](#2e-absolute-imports-break-inline-components) | Absolute imports break inline components | Small |
@@ -34,11 +32,10 @@ Known bugs and improvements found while reviewing the project in December 2026. 
 
 **Suggested order:**
 
-1. **2A + 2B**: tested, and makes the README examples work.
-2. **2C**: tested, and makes the bundle smaller.
-3. **1I**, **1D** and **1E**: small fixes.
-4. **Group 3**: size work, once the bug fixes above are done.
-5. **1F**, **1C**, **4B** and **1B**: larger, and 1B and 4B need a decision.
+1. **2C**: tested, and makes the bundle smaller.
+2. **1I**, **1D** and **1E**: small fixes.
+3. **Group 3**: size work, once the bug fixes above are done.
+4. **1F**, **1C**, **4B** and **1B**: larger, and 1B and 4B need a decision.
 
 **Tasks which affect each other:**
 
@@ -150,43 +147,6 @@ After `which` changes from `x-one` to `x-two`, one change of `tick` runs the eff
 **Suggested fix:** give each element its own child context, and tear it down before making the next one, as `*if` does.
 
 ## 2. Features or README examples that do not work
-
-### 2A. Arrow functions in event handlers do nothing
-*Reproduced.  The README shows this form twice.  Fix tested together with 2B: +58 bytes raw, +21 gzipped.*
-
-```html
-<div @click="() => count++">Never increments</div>
-```
-
-**Cause:** `_event` in [_event.ts](../src/PluginReactive/directives/_event.ts) wraps the expression as `$event => ${exp}`.  The result is a function which returns the arrow function without calling it.
-
-**Tested fix for 2A and 2B:** use an arrow function directly as the handler, and wrap anything else in a block.
-
-```ts
-const reArrow = /^(async\s*)?(\([^)]*\)|[\w$]+)\s*=>/
-
-handler = ctx.eval(reArrow.test(exp) ? exp : `$event => { ${exp} }`) as handlerFunc
-```
-
-| Handler | Now | Fixed |
-| --- | --- | --- |
-| `() => a++`, `e => o = e.type`, `async (e) => { c++ }` | does nothing | works |
-| `a++; b++` | only `a++` runs | works |
-| `if (c) c = 9` | syntax error | works |
-| `{ a++; b++ }`, `b = (x => x)(5)`, `a = $event.type` | works | works |
-
-**Limit:** an arrow with parentheses inside its parameters, such as `(e = f()) => ...`, is not recognised.
-
-### 2B. Only the first statement of an event handler runs
-*Reproduced.  Fix tested, see 2A.*
-
-```html
-<button @click="a++; b++">Only increments a</button>
-```
-
-**Cause:** `evaluate` in [expression.ts](../src/PluginReactive/expression.ts) builds `return $event => a++; b++;`, so everything after the first statement is never reached.
-
-**Tested fix:** wrap the expression in a block, as shown in 2A.  `addEventListener` ignores the handler's return value.
 
 ### 2C. `lazy` imports miss elements already in the template
 *Reproduced.  The README example does not load its lazy components.  Fix tested: −15 bytes raw, −19 gzipped.*
@@ -338,3 +298,5 @@ A few permanent pages like these would catch most of the bugs in this file, with
 | **4C** | `build.sh` reported failure after a successful build, and `--dev` could not start `caddy` | `3d69d3a` |
 | **1H** | `null` and `undefined` variables showed the outer variable of the same name | `6484967` |
 | **3A** | `observeMutations` calls back with each added element (−63 raw, −14 gzipped) | `985a451` |
+| **2A** | Arrow functions in event handlers did nothing | `618e0e4` |
+| **2B** | Only the first statement of an event handler ran | `618e0e4` |
