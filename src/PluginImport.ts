@@ -3,17 +3,18 @@ import type {
   Plugin,
   PluginParseParams,
   PluginConstructParams,
+  PluginCallbackBuilderParams,
   QueryableRoot,
   ComponentIdentity,
   ComponentManager,
   ComponentDef,
 } from './reference.ts'
+import { CONNECTED } from './reference.ts'
 import {
   isString,
   ArrayFrom,
   ObjectFromEntries,
   safeNodeName,
-  isValidComponentName,
   queryAll,
   attrToggled,
   attributeEntries,
@@ -26,23 +27,6 @@ export default {
   },
 
   construct({man, el, root}: PluginConstructParams): void {
-    const processUndefinedElements = async (undefArr: Element[]) =>
-      undefArr.forEach(el => {
-        const item = man.lazy[safeNodeName(el)]
-        if (item) {
-          man.get(item.path)
-        }
-      })
-
-    const queryForUndefined = (root: QueryableRoot) => {
-      const arr = queryAll(root, ':not(:defined)')
-      const nodeName = safeNodeName(root)
-      if (isValidComponentName(nodeName) && !man.has(nodeName)) {
-        arr.push(root as Element)
-      }
-      return arr
-    }
-
     ;(el as UpgradeComponent).$import = async (ref: unknown) => {
       if (isString(ref)) {
         return man.get(ref)
@@ -52,14 +36,30 @@ export default {
           man,
           (ref as HTMLSlotElement).assignedElements?.() ?? ref.children
         )
-        processUndefinedElements(queryForUndefined(root))
+        loadLazyElements(man, root)
         return dataArr
       }
     }
 
-    observeMutations(root, el => processUndefinedElements(queryForUndefined(el)))
+    observeMutations(root, el => loadLazyElements(man, el))
+  },
+
+  // Runs after PluginReactive has removed the elements of branch directives, so that a component inside
+  // a hidden `*if` is not loaded.  The observer above handles elements which are added later.
+  [CONNECTED]({man, root}: PluginCallbackBuilderParams) {
+    return () => loadLazyElements(man, root)
   },
 } as Plugin
+
+// Load the lazy components which are used by `root` or by the elements inside it.
+const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
+  for (const el of [root as Element, ...queryAll(root, ':not(:defined)')]) {
+    const item = man.lazy[safeNodeName(el)]
+    if (item) {
+      man.get(item.path)
+    }
+  }
+}
 
 const importTopLevelElements = async (man: ComponentManager, elArr: Element[]): Promise<ImportComponentData[]> => {
   let urlPrefix = ''
