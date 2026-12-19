@@ -36,15 +36,10 @@ export default {
 
 const queryForTemplates = (root: QueryableRoot) => queryAll<HTMLTemplateElement>(root, `template[${CSS.escape(SYS_CODE)}]`)
 
-const templateHandler = (
-  tplArr: HTMLTemplateElement[],
-  fn: (tpl: HTMLTemplateElement) => Promise<void>,
-) => Promise.all(tplArr.map(tpl => fn(tpl)))
-
 const processTemplates = async (
   man: ComponentManager,
   tplArr: HTMLTemplateElement[],
-) => templateHandler(tplArr, async (tpl) => {
+) => Promise.all(tplArr.map(async tpl => {
   const ref = tpl.getAttribute(SYS_CODE)
 
   if (ref) {
@@ -58,4 +53,4 @@ const processTemplates = async (
       tpl.replaceWith(createElement(ident.name))
     }
   }
-})
+}))
