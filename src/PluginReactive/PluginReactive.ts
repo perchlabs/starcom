@@ -62,14 +62,12 @@ export default {
 
     // From user custom prototype.
     const funcs: FunctionRecord = {}
-    Object.getOwnPropertyNames(rawProto)
-      .filter(isUserKey)
-      .forEach(k => {
-        const v = rawProto[k]
-        if (isFunction(v)) {
-          funcs[k] = v
-        }
-      })
+    // Descriptors are used because reading a getter here would run it without an element.
+    ObjectEntriesEach(Object.getOwnPropertyDescriptors(rawProto), ([k, {value}]) => {
+      if (isUserKey(k) && isFunction(value)) {
+        funcs[k] = value
+      }
+    })
 
     const propDefs = parseParams(funcs, params)
     ObjectAssign(Upgrade, {

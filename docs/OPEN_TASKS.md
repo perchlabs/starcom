@@ -15,7 +15,6 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Stops a whole component** | | |
-| B3 | A getter in the component class stops it from being defined | +38 / +12 |
 | B4 | Templates added while the page starts are never defined | +8 / +6 |
 | B5 | Imports break inline components | +18 / +12 |
 | B6 | A JSON script is run as the component's module | +18 / +11 |
@@ -46,18 +45,6 @@ In suggested order within each group.
 Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
 ## Bugs
-
-### B3. A getter in the component class stops it from being defined
-
-```js
-export default class extends HTMLElement {
-  get total() { return this.$data.a + 1 }
-}
-```
-
-**Cause:** `define` in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) reads `rawProto[k]`, which runs the getter on the prototype, where there is no `$data`.
-
-**Fix:** use `Object.getOwnPropertyDescriptor(rawProto, k)!.value`.
 
 ### B4. Templates added while the page starts are never defined
 
