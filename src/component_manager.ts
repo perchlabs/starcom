@@ -50,9 +50,9 @@ export default (pluginsRaw: Plugin[]) => {
   const idents: Record<string, Promise<ComponentDef>> = {}
   const lazy: Record<string, ComponentIdentity> = {}
 
-  const defineActual = (name: string, path: string, tpl: HTMLTemplateElement) => {
+  const defineActual = (path: string, name: string, tpl: HTMLTemplateElement) => {
     delete lazy?.[name]
-    return defineComponent(man, plugins, {name, path, tpl})
+    return defineComponent(man, plugins, {path, name, tpl})
   }
 
   const man: ComponentManager = {
@@ -70,7 +70,8 @@ export default (pluginsRaw: Plugin[]) => {
       return name in idents || !!customElements.get(name)
     },
 
-    resolve(url: string): ComponentIdentity {
+    // A relative path is resolved against the base, which is normally the path of the component it is used in.
+    resolve(url: string, base = document.baseURI): ComponentIdentity {
       const matches = reComponentPath.exec(url)
       if (!matches) {
         throw Error(`Resolve '${url}'`)
@@ -83,27 +84,31 @@ export default (pluginsRaw: Plugin[]) => {
 
       return {
         name,
-        path: import.meta.resolve(url),
+        // `import.meta.resolve` alone would use the location of this script.  It is needed for import maps.
+        path: import.meta.resolve(/^[./]/.test(url) ? new URL(url, base).href : url),
       }
     },
 
-    // Define a component by name.  If name is null then create a name based upon the hash of the template contents.
-    async define(name: string | null, tpl: HTMLTemplateElement) {
-      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent(tpl)}`
-      return idents[name] ??= defineActual(name, '', tpl )
+    // Define a component by name.  Relative imports are resolved against the path, which is only given for a
+    // template inside of another component.  If name is null then create a name based upon the hash of the folder and
+    // the template contents, because the same contents can import different files from another folder.  The rest of the
+    // path is left out, because the query and hash of a page can change, and `.save` uses the name.
+    async define(name: string | null, tpl: HTMLTemplateElement, path?: string) {
+      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent((path ? new URL('.', path) : '') + tpl.innerHTML)}`
+      return idents[name] ??= defineActual(path ?? document.baseURI, name, tpl)
     },
 
     // Import a component.  Providing the optional template argument prevents a fetch operation.  This is useful
     // for inlining components on the server (with a plugin providing this functionality).  The URL is useful in
     // this case for allowing relative imports according to the public web path of the component.
-    async get(url: string, tpl?: HTMLTemplateElement) {
+    async get(url: string, tpl?: HTMLTemplateElement, base?: string) {
       try {
-        const {name, path} = man.resolve(url)
+        const {name, path} = man.resolve(url, base)
         // Saved before the download finishes, so that other requests share it.
         return await (idents[name] ??= tpl
-          ? defineActual(name, path, tpl)
+          ? defineActual(path, name, tpl)
           : fetchTemplate(path).then(
-            tpl => defineActual(name, path, tpl),
+            tpl => defineActual(path, name, tpl),
             e => {
               // Forget a failed download, so that a later request tries again.
               delete idents[name]

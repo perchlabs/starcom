@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.2k` minified
-- `9.5k` gzipped
+- `21.4k` minified
+- `9.6k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -417,7 +417,9 @@ You can use the `source` tag inside of any component to declaratively import com
 <div>This is another component.</div>
 ```
 
-You may use an [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) for component paths.  All paths are resolved with [import.meta.resolve](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import.meta/resolve).
+You may use an [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) for component paths.
+
+Paths which start with `./` or `../` are relative to the component file they are used in, or to the page when the component is not from a file.  This also applies to `this.$import('./other-component.html')`.
 
 Use a `base` element to reduce redundancy.  Settings on `base` are sticky until the next `base`.
 
@@ -503,6 +505,24 @@ The component will be a `.html` file with the same name as the `.starcom` direct
   @import "./data_theme.css";
 </style>
 ```
+
+### Inlining Component Files
+
+A server can put component files into the page, which saves a request for each one.  Set `*com` to the path of the file and use its contents as the template.
+
+```html
+<template *com="/components/nested-directory/my-component.html">
+  <!-- Contents of the file -->
+  <script>
+    // Imports /components/nested-directory/library.js
+    import lib from './library.js'
+  </script>
+</template>
+```
+
+The component is named `my-component` and works as if it had been loaded from that path.  A `source` tag for the same file does not fetch it again.  Directory components (`.starcom`) and [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) paths can be used too.
+
+In a template without a path, relative imports are resolved against the page, or against the component file which the template is in.
 
 ### Advanced Examples
 

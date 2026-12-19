@@ -29,8 +29,8 @@ export default {
     )
   },
 
-  async parse({man, frag}: PluginParseParams) {
-    await processTemplates(man, queryForTemplates(frag))
+  async parse({man, def, frag}: PluginParseParams) {
+    await processTemplates(man, queryForTemplates(frag), def.path)
   },
 } as Plugin
 
@@ -40,6 +40,8 @@ const queryForTemplates = (root: QueryableRoot) => queryAll<HTMLTemplateElement>
 const processTemplates = async (
   man: ComponentManager,
   tplArr: HTMLTemplateElement[],
+  // Of the component which the templates are in.
+  path?: string,
 ) => Promise.all(tplArr.map(async tpl => {
   // One broken component must not stop the others, or the ones which are added later.
   try {
@@ -47,11 +49,10 @@ const processTemplates = async (
 
     if (ref) {
       tpl.remove()
-      const method = isValidComponentName(ref) ? man.define : man.get
-      await method(ref, tpl)
+      await (isValidComponentName(ref) ? man.define(ref, tpl, path) : man.get(ref, tpl, path))
     } else {
       // Annonymous bootstrap app
-      const ident = await man.define(null, tpl)
+      const ident = await man.define(null, tpl, path)
       if (ident) {
         tpl.replaceWith(createElement(ident.name))
       }

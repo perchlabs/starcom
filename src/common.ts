@@ -93,8 +93,8 @@ export const kebabToCamel = (v: string) => v.replace(/-./g, m => m[1].toUpperCas
 
 export const split = (v: string) => v.split(' ').filter(c => c)
 
-export const hashContent = (tpl: HTMLTemplateElement): number =>
-  ArrayFrom(tpl.innerHTML)
+export const hashContent = (text: string): number =>
+  ArrayFrom(text)
     .reduce((hash, char) => char.charCodeAt(0) + (hash << 6) + (hash << 16) - hash, 0)
 
 export const createTemplate = (html: string) => {

@@ -1,11 +1,11 @@
 
 export interface ComponentIdentity {
-  readonly name: string,
   readonly path: string,
+  readonly name: string,
 }
 export type ComponentDef = {
-  readonly name: string,
   readonly path: string,
+  readonly name: string,
   readonly tpl: HTMLTemplateElement,
 }
 
@@ -101,9 +101,9 @@ export interface ComponentManager {
   resolve: ComponentResolver,
   has: (name: string) => boolean
 }
-export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement) => Promise<ComponentDef | undefined>
-export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement) => Promise<ComponentDef | undefined> 
-export type ComponentResolver = (url: string) => ComponentIdentity
+export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement, path?: string) => Promise<ComponentDef | undefined>
+export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement, base?: string) => Promise<ComponentDef | undefined> 
+export type ComponentResolver = (url: string, base?: string) => ComponentIdentity
 
 export type PluginParseParams = {
   man: ComponentManager,

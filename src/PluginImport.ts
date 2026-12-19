@@ -21,14 +21,14 @@ import {
 } from './common.ts'
 
 export default {
-  async parse({man, frag}: PluginParseParams) {
-    await importTopLevelElements(man, ArrayFrom(frag.children))
+  async parse({man, def, frag}: PluginParseParams) {
+    await importTopLevelElements(man, ArrayFrom(frag.children), def.path)
   },
 
-  construct({man, el, root}: PluginConstructParams): void {
+  construct({man, Com, el, root}: PluginConstructParams): void {
     ;(el as UpgradeComponent).$import = async (ref: unknown) => {
       if (isString(ref)) {
-        return man.get(ref)
+        return man.get(ref, undefined, Com.def.path)
       }
       if (ref instanceof HTMLSlotElement) {
         const dataArr = importTopLevelElements(
@@ -60,7 +60,7 @@ const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
   }
 }
 
-const importTopLevelElements = async (man: ComponentManager, elArr: Element[]): Promise<ImportComponentData[]> => {
+const importTopLevelElements = async (man: ComponentManager, elArr: Element[], base?: string): Promise<ImportComponentData[]> => {
   let urlPrefix = ''
   let lazy = false
 
@@ -75,7 +75,7 @@ const importTopLevelElements = async (man: ComponentManager, elArr: Element[]): 
         el.remove()
         const src = el.getAttribute('src')
         if (src) {
-          const ident = man.resolve(urlPrefix + src)
+          const ident = man.resolve(urlPrefix + src, base)
           const {name, path} = ident
 
           if (!man.has(name)) {

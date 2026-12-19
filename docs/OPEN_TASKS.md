@@ -5,8 +5,8 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Only open tasks are listed.**  Delete a task from this file when it is finished.  Git keeps the history.
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
-- **Every fix for a `B` was tested:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from 21,664 bytes raw and 9,720 gzipped, each measured on its own.  Measure again before relying on them.
+- **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 21,890 raw and 9,812 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -16,7 +16,6 @@ In suggested order within each group.
 | --- | --- | --- |
 | **Stops a whole component** | | |
 | B4 | Templates added while the page starts are never defined | +8 / +6 |
-| B5 | Imports break inline components | +18 / +12 |
 | B6 | A JSON script is run as the component's module | +18 / +11 |
 | **Wrong result** | | |
 | B8 | `.save` of `undefined` breaks the variable for good | +4 / +3 |
@@ -29,6 +28,9 @@ In suggested order within each group.
 | B15 | Component names with a digit in the first part fail | +16 / +7 |
 | B16 | A lower-case `<!doctype>` page is registered as a component | −5 / +9 |
 | B17 | Promise directives warn about unrelated attributes | 0 / −5 |
+| B18 | `@import url(...)` and `@import "x.css"` use the folder of the page | |
+| B19 | Text in a style or script which looks like an import is changed | |
+| B20 | `?style` changes the name of a CSS variable with capitals | |
 | **Needs a decision** | | |
 | D1 | Moving a component breaks it | |
 | D2 | Setting a param property early fails | |
@@ -39,7 +41,7 @@ In suggested order within each group.
 | D7 | Second and later scripts run globally | |
 | D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
-| I1–I9 | [Improvements](#improvements) | |
+| I1–I11 | [Improvements](#improvements) | |
 | S1–S12 | [Bundle size](#bundle-size) | −148 / −91 |
 
 Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 makes S10 unnecessary.  **D6** removes S12 and part of S2.
@@ -51,14 +53,6 @@ Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 
 **Cause:** `start` in [PluginDOM.ts](../src/PluginDOM.ts) only starts watching the document after every initial component is defined.  One slow import or top-level `await` leaves a long gap.
 
 **Fix:** start processing, then watch, and only then await the processing.
-
-### B5. Imports break inline components
-
-An inline component is never defined if it has `@import "/x.css"`, or imports from `"/x.js"` or `"./x.js"`.
-
-**Cause:** inline components have an empty path, so `new URL(innerPath, '')` throws in [PluginRelative.ts](../src/PluginRelative.ts).
-
-**Fix:** `new URL(innerPath, path || document.baseURI)`.
 
 ### B6. A JSON script is run as the component's module
 
@@ -138,6 +132,30 @@ Servers which answer a missing file with their index page, such as many dev serv
 
 **Fix:** put the names in a group: `^(...)`.
 
+### B18. `@import url(...)` and `@import "x.css"` use the folder of the page
+
+In the component file `/sub/my-comp.html`, both `@import url("./x.css")` and `@import "x.css"` load `/x.css`.  Only `@import "./x.css"` loads `/sub/x.css`.
+
+**Cause:** the pattern in [PluginRelative.ts](../src/PluginRelative.ts) needs a quote straight after `import`, and a path which starts with `/`, `./` or `../`.
+
+**Fix (not tested):** use a separate pattern for styles which accepts `url(` and paths without `./`.  Do it together with B19.
+
+### B19. Text in a style or script which looks like an import is changed
+
+`content: 'from "/a/b.css"'` in a style, and `'copied from "/a/b"'` in a script, show the full URL instead.
+
+**Cause:** [PluginRelative.ts](../src/PluginRelative.ts) searches the raw text for `import` or `from`, in styles as well as scripts.
+
+**Fix (not tested):** only match `@import` in styles.  Strings in a script cannot be told apart from imports without a parser, so document that limit.
+
+### B20. `?style` changes the name of a CSS variable with capitals
+
+`?style="{'--myVar': '3px'}"` sets `--my-var`.
+
+**Cause:** `bindStyle` in [_attribute.ts](../src/PluginReactive/directives/_attribute.ts) converts every name with `camelToKebab`.
+
+**Fix (not tested):** keep names which start with `--`.
+
 ## Decisions needed
 
 ### D1. Moving a component breaks it
@@ -206,6 +224,8 @@ Only the first `<script>` of an inline component becomes its module.  The others
 | **I7** | Keep `this` for `@click="obj.method"` | The method is called with the element as `this`. |
 | **I8** | Let `Object.keys($data)` work in every scope | Inside a nested scope it gave nothing in testing.  See `ownKeys` in `createFallbackProxy`. |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | Saves no bytes, as it is already left out of the bundle. |
+| **I10** | Give a slow theme to components which were made before it loaded | They never get it now.  Idea: adopt an empty stylesheet for each theme straight away, and fill it with `replaceSync` once the theme has loaded.  See [PluginStyle.ts](../src/PluginStyle.ts). |
+| **I11** | Add licences | `alien-signals` is copied in without its licence notice, and Starcom has no licence of its own. |
 
 **Tried and dropped:** skipping the lazy component search when nothing is lazy made no measurable difference to list speed.
 
