@@ -18,8 +18,7 @@ import {
 
 export default {
   async start(man: ComponentManager) {
-    await processTemplates(man, queryForTemplates(document))
-
+    // Watch first, so that a template which is added while the others are processed is not missed.
     observeMutations(document, el =>
       processTemplates(man,
         isTemplateElement(el) && el.hasAttribute(SYS_CODE)
@@ -27,6 +26,8 @@ export default {
         : queryForTemplates(el)
       )
     )
+
+    await processTemplates(man, queryForTemplates(document))
   },
 
   async parse({man, def, frag}: PluginParseParams) {

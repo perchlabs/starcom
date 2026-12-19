@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 21,890 raw and 9,812 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 21,943 raw and 9,841 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -15,7 +15,6 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Stops a whole component** | | |
-| B4 | Templates added while the page starts are never defined | +8 / +6 |
 | B6 | A JSON script is run as the component's module | +18 / +11 |
 | **Wrong result** | | |
 | B8 | `.save` of `undefined` breaks the variable for good | +4 / +3 |
@@ -47,12 +46,6 @@ In suggested order within each group.
 Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
 ## Bugs
-
-### B4. Templates added while the page starts are never defined
-
-**Cause:** `start` in [PluginDOM.ts](../src/PluginDOM.ts) only starts watching the document after every initial component is defined.  One slow import or top-level `await` leaves a long gap.
-
-**Fix:** start processing, then watch, and only then await the processing.
 
 ### B6. A JSON script is run as the component's module
 
