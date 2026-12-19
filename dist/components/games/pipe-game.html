@@ -1,0 +1,509 @@
+<!--
+  Turn the pipes so that the water gets from the tap to the bucket.  Every board has a solution which
+  goes through all of the coins.
+-->
+<meta
+  $tiles="[]"
+  $phase="'idle'"
+  $level=1
+  $lives=3
+  $score=0
+  $countdown=0
+  $rush=false
+  $coins=0
+  $start-row=0
+  $end-row=0
+  $leak="null"
+  $best.save=0
+  $sound.save=false
+>
+<meta --start-row --end-row>
+
+<header>
+  <span>Level <b class="level" %%level></b></span>
+  <span class="lives" ?aria-label="`${lives} lives`" %%="'♥'.repeat(lives) + '♡'.repeat(3 - lives)"></span>
+  <span>Score <b class="score" %%score></b></span>
+  <span>Best <b %%best></b></span>
+  <button class="sound" @click="sound = !sound" ?aria-pressed="`${sound}`" %%="sound ? '♪ on' : '♪ off'"></button>
+  <button class="rush" @click="openValve()" ?disabled="rush || (phase !== 'countdown' && phase !== 'flow')">
+    Open valve (×2)
+  </button>
+</header>
+
+<main ?class="phase">
+  <div class="end tap">
+    <span %%="phase === 'countdown' ? countdown : '🚰'"></span>
+  </div>
+
+  <div class="board" @keydown="moveFocus($event)">
+    <button *each="tile, i in tiles" :key="i"
+      ?class="`tile ${tile.water.length ? 'wet' : ''}`"
+      ?aria-label="describe(tile, i)"
+      @click="turn(i, $event.shiftKey ? -1 : 1)"
+      @contextmenu="turn(i, -1, $event)"
+    >
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <g class="pipe" ?style="`transform: rotate(${tile.turn * 90}deg)`">
+          <path class="edge" ?d="shape(tile)" />
+          <path class="metal" ?d="shape(tile)" />
+          <path class="inside" ?d="shape(tile)" />
+        </g>
+        <path *each="flow in tile.water" :key="flow.from" class="water" pathLength="1"
+          ?d="flow.d" ?style="`animation-duration: ${flow.ms}ms`" />
+      </svg>
+      <span *if="tile.coin" ?class="`coin ${tile.water.length ? 'taken' : ''}`"></span>
+    </button>
+
+    <div *if="leak" class="splash" ?style="`left: ${leak.x}%; top: ${leak.y}%`">💦</div>
+
+    <div *if="phase === 'idle'" class="notice">
+      <h3>Pipe Game</h3>
+      <p>Turn the pipes to lead the water from the tap to the bucket before it spills.</p>
+      <p>Coins and longer routes score more.  Pipes with water in them are stuck.</p>
+      <p><small>Click: turn right.  Right-click or Shift: turn left.<br>Keyboard: arrows and Enter.</small></p>
+      <button @click="newGame()">Start</button>
+    </div>
+    <div *else-if="phase === 'won'" class="notice">
+      <h3 %%="coins === 3 ? 'Perfect!' : 'Connected!'"></h3>
+      <p %%="`${coins} of 3 coins`"></p>
+      <button @click="nextLevel()">Next level</button>
+    </div>
+    <div *else-if="phase === 'leak'" class="notice">
+      <h3>It leaks!</h3>
+      <p %%="lives === 1 ? 'This is your last life.' : `${lives} lives left.`"></p>
+      <button @click="deal()">Try again</button>
+    </div>
+    <div *else-if="phase === 'over'" class="notice">
+      <h3>Game over</h3>
+      <p %%="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
+      <button @click="newGame()">Play again</button>
+    </div>
+  </div>
+
+  <div class="end bucket"><span>🪣</span></div>
+</main>
+
+<script>
+  const COLS = 8
+  const ROWS = 6
+  const COINS = 3
+
+  // Sides are numbered clockwise: top, right, bottom, left.
+  const LEFT = 3
+  const STEPS = [[-1, 0], [0, 1], [1, 0], [0, -1]]
+  const POINTS = [[50, 0], [100, 50], [50, 100], [0, 50]]
+
+  const SHAPES = {
+    straight: 'M50 0V100',
+    corner: 'M50 0A50 50 0 0 0 100 50',
+    cross: 'M0 50H100M50 0V100',
+  }
+
+  const random = n => Math.floor(Math.random() * n)
+  const opposite = side => (side + 2) % 4
+  const inBoard = (row, col) => row >= 0 && row < ROWS && col >= 0 && col < COLS
+
+  // The side where water leaves a tile which it entered from `from`.  Undefined if it cannot enter.
+  const exitSide = ({type, turn}, from) => {
+    const spin = ((turn % 4) + 4) % 4
+    const side = (from - spin + 4) % 4
+    const out =
+      type === 'corner' ? [1, 0][side] :
+      type === 'cross' || side % 2 === 0 ? opposite(side) :
+      undefined
+    return out === undefined ? out : (out + spin) % 4
+  }
+
+  const waterPath = (from, out) => {
+    const line = out === opposite(from) ? 'L' : `A50 50 0 0 ${out === (from + 1) % 4 ? 0 : 1} `
+    return `M${POINTS[from].join(' ')}${line}${POINTS[out].join(' ')}`
+  }
+
+  // Wanders from the left edge to the right edge without crossing itself.
+  const makeRoute = (min, max) => {
+    while (true) {
+      const route = []
+      const seen = new Set
+      let row = random(ROWS)
+      let col = 0
+      let from = LEFT
+      while (inBoard(row, col) && !seen.has(row * COLS + col) && route.length < max) {
+        seen.add(row * COLS + col)
+        const sides = [0, 1, 1, 2, 3].filter(side => side !== from)
+        const out = sides[random(sides.length)]
+        route.push({row, col, from, out})
+        row += STEPS[out][0]
+        col += STEPS[out][1]
+        from = opposite(out)
+      }
+      if (col === COLS && route.length >= min) {
+        return route
+      }
+    }
+  }
+
+  export default class extends HTMLElement {
+    #timer
+    #next
+    #audio
+
+    connectedCallback() {
+      this.deal('idle')
+    }
+
+    disconnectedCallback() {
+      clearTimeout(this.#timer)
+      this.#audio?.close()
+    }
+
+    // Template helpers
+
+    shape(tile) { return SHAPES[tile.type] }
+
+    describe(tile, i) {
+      return `${tile.type} pipe, row ${Math.floor(i / COLS) + 1}, column ${i % COLS + 1}`
+        + (tile.coin ? ', coin' : '') + (tile.water.length ? ', has water' : '')
+    }
+
+    // Player actions
+
+    newGame() {
+      Object.assign(this.$data, {level: 1, lives: 3, score: 0})
+      this.deal()
+    }
+
+    nextLevel() {
+      this.$data.level++
+      this.deal()
+    }
+
+    turn(i, by, event) {
+      event?.preventDefault()
+      const {tiles, phase} = this.$data
+      if ((phase === 'countdown' || phase === 'flow') && !tiles[i].water.length) {
+        this.#setTile(i, {turn: tiles[i].turn + by})
+        this.#beep(180, 0.03)
+      }
+    }
+
+    openValve() {
+      this.$data.rush = true
+      // Water which is already flowing first fills its tile.
+      if (this.$data.phase === 'countdown') {
+        this.#flow()
+      }
+    }
+
+    moveFocus(event) {
+      const side = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(event.key)
+      const tiles = [...event.currentTarget.querySelectorAll('.tile')]
+      const i = tiles.indexOf(event.target)
+      if (side >= 0 && i >= 0) {
+        event.preventDefault()
+        const row = Math.floor(i / COLS) + STEPS[side][0]
+        const col = i % COLS + STEPS[side][1]
+        if (inBoard(row, col)) {
+          tiles[row * COLS + col].focus()
+        }
+      }
+    }
+
+    // Game
+
+    deal(phase = 'countdown') {
+      const {$data} = this
+      const min = Math.min(9 + $data.level, 18)
+      const route = makeRoute(min, min + 6)
+      const types = ['straight', 'corner', 'corner', 'cross']
+      const tiles = Array.from({length: ROWS * COLS}, () =>
+        ({type: types[random(types.length)], turn: random(4), coin: false, water: []}))
+
+      route.forEach(({row, col, from, out}) => {
+        tiles[row * COLS + col].type =
+          out !== opposite(from) ? 'corner' : random(4) ? 'straight' : 'cross'
+      })
+      for (let n = 0; n < COINS; n++) {
+        // One in each third of the route.
+        const third = Math.floor(route.length / COINS)
+        const {row, col} = route[n * third + random(third)]
+        tiles[row * COLS + col].coin = true
+      }
+
+      this.#next = {row: route[0].row, col: 0, from: LEFT}
+      Object.assign($data, {
+        tiles,
+        phase,
+        coins: 0,
+        leak: null,
+        rush: false,
+        startRow: route[0].row,
+        endRow: route.at(-1).row,
+        countdown: Math.max(21 - $data.level, 8),
+      })
+      if (phase === 'countdown') {
+        this.#wait(1000, () => this.#tick())
+      }
+    }
+
+    #tick() {
+      const {$data} = this
+      $data.countdown--
+      if ($data.countdown) {
+        if ($data.countdown <= 3) {
+          this.#beep(440, 0.08)
+        }
+        this.#wait(1000, () => this.#tick())
+      } else {
+        this.#flow()
+      }
+    }
+
+    // Lets the water into the next tile.
+    #flow() {
+      const {$data} = this
+      const {row, col, from} = this.#next
+      const i = row * COLS + col
+      const tile = inBoard(row, col) ? $data.tiles[i] : null
+      const out = tile ? exitSide(tile, from) : undefined
+      $data.phase = 'flow'
+
+      if (out !== undefined) {
+        const ms = $data.rush ? 130 : Math.max(1500 - $data.level * 100, 500)
+        const isCoin = tile.coin && !tile.water.length
+        this.#setTile(i, {water: [...tile.water, {from, d: waterPath(from, out), ms}]})
+        $data.score += ((isCoin ? 50 : 0) + 10) * ($data.rush ? 2 : 1)
+        $data.coins += isCoin ? 1 : 0
+        this.#beep(isCoin ? 1200 : 300 + 20 * (ROWS - row) + 30 * col, isCoin ? 0.2 : 0.06)
+        this.#next = {row: row + STEPS[out][0], col: col + STEPS[out][1], from: opposite(out)}
+        this.#wait(ms, () => this.#flow())
+      } else if (col === COLS && row === $data.endRow) {
+        $data.score += 100 * $data.level
+        this.#finish('won')
+        ;[523, 659, 784, 1047].forEach((hz, n) => this.#beep(hz, 0.15, n * 0.1))
+      } else {
+        const [x, y] = POINTS[from]
+        $data.leak = {x: (col + x / 100) / COLS * 100, y: (row + y / 100) / ROWS * 100}
+        $data.lives--
+        this.#finish($data.lives ? 'leak' : 'over')
+        this.#beep(110, 0.5)
+      }
+    }
+
+    #finish(phase) {
+      const {$data} = this
+      $data.best = Math.max($data.best, $data.score)
+      $data.phase = phase
+    }
+
+    #setTile(i, changes) {
+      const {$data} = this
+      $data.tiles = $data.tiles.map((tile, n) => n === i ? {...tile, ...changes} : tile)
+    }
+
+    // Only one thing is ever waited for.
+    #wait(ms, fn) {
+      clearTimeout(this.#timer)
+      this.#timer = setTimeout(fn, ms)
+    }
+
+    #beep(hz, seconds, delay = 0) {
+      if (this.$data.sound) {
+        const audio = this.#audio ??= new AudioContext
+        const osc = audio.createOscillator()
+        const gain = audio.createGain()
+        const at = audio.currentTime + delay
+        osc.type = 'triangle'
+        osc.frequency.value = hz
+        gain.gain.setValueAtTime(0.15, at)
+        gain.gain.exponentialRampToValueAtTime(0.001, at + seconds)
+        osc.connect(gain).connect(audio.destination)
+        osc.start(at)
+        osc.stop(at + seconds)
+      }
+    }
+  }
+</script>
+
+<style>
+  :host {
+    --size: min(64px, 9.5vw);
+    display: inline-block;
+    font-family: monospace;
+    user-select: none;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    &:disabled {
+      cursor: default;
+    }
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.2rem;
+    width: calc(var(--size) * 8);
+    margin: 0 var(--size) 0.6rem;
+  }
+  .lives {
+    color: crimson;
+    font-size: 1.3em;
+  }
+  .rush {
+    margin-left: auto;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: var(--size) calc(var(--size) * 8) var(--size);
+    grid-template-rows: repeat(6, var(--size));
+  }
+  .board {
+    grid-area: 1 / 2 / -1 / 3;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(8, var(--size));
+    grid-auto-rows: var(--size);
+    background: #1d2b3a;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .end {
+    display: grid;
+    place-items: center;
+    font-size: calc(var(--size) * 0.5);
+    font-weight: bold;
+    background: linear-gradient(#0000 32%, #5b6b7a 32% 37%, #b8c4ce 37% 63%, #5b6b7a 63% 68%, #0000 68%);
+    & > span {
+      min-width: 1.6em;
+      line-height: 1.5em;
+      text-align: center;
+      background: white;
+      border: 2px solid #5b6b7a;
+      border-radius: 6px;
+    }
+  }
+  .tap {
+    grid-area: calc(var(--start-row) + 1) / 1;
+  }
+  .bucket {
+    grid-area: calc(var(--end-row) + 1) / 3;
+  }
+  .won .bucket > span {
+    animation: bounce 0.5s 3;
+  }
+
+  .tile {
+    position: relative;
+    padding: 0;
+    border: 1px solid #2c3e50;
+    background: none;
+    &:hover:not(.wet) {
+      background: #2c3e50;
+    }
+    &:focus-visible {
+      outline: 2px solid gold;
+      outline-offset: -3px;
+    }
+    &.wet {
+      cursor: default;
+    }
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  path {
+    fill: none;
+  }
+  .pipe {
+    transform-origin: 50px 50px;
+    transition: transform 0.15s;
+  }
+  .edge {
+    stroke: #5b6b7a;
+    stroke-width: 36;
+  }
+  .metal {
+    stroke: #b8c4ce;
+    stroke-width: 26;
+  }
+  .inside {
+    stroke: #3a4a58;
+    stroke-width: 14;
+  }
+  .water {
+    stroke: #29b6f6;
+    stroke-width: 14;
+    stroke-dasharray: 1 1;
+    animation: fill linear both;
+  }
+  .won .water {
+    stroke: #66e0a3;
+    transition: stroke 0.5s;
+  }
+
+  .coin {
+    position: absolute;
+    inset: 34%;
+    border-radius: 50%;
+    background: gold;
+    border: 2px solid #b8860b;
+    pointer-events: none;
+    &.taken {
+      animation: take 0.6s both;
+    }
+  }
+  .splash {
+    position: absolute;
+    translate: -50% -50%;
+    font-size: calc(var(--size) * 0.7);
+    pointer-events: none;
+    animation: bounce 0.5s infinite;
+  }
+
+  .notice {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 70%;
+    height: fit-content;
+    box-sizing: border-box;
+    padding: 1rem;
+    text-align: center;
+    background: #fffffff0;
+    border-radius: 8px;
+    animation: appear 0.3s both;
+    & > h3 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+    & > button {
+      padding: 0.4rem 1.2rem;
+    }
+  }
+  /* Leave time to see what happened. */
+  .won .notice, .leak .notice, .over .notice {
+    animation-delay: 0.9s;
+  }
+
+  @keyframes fill {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes take {
+    to { transform: translateY(-150%) scale(1.6); opacity: 0; }
+  }
+  @keyframes bounce {
+    50% { transform: scale(1.25); }
+  }
+  @keyframes appear {
+    from { opacity: 0; visibility: hidden; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pipe { transition: none; }
+    .splash, .bucket > span { animation: none !important; }
+  }
+</style>
