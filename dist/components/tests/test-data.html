@@ -97,11 +97,23 @@
   </style>
 </template>
 
+<!-- The block which this is in must not follow the data which is read here. -->
+<template *com="test-data-reader">
+  <meta $value=0 $saved.save=0>
+
+  <script>
+    export function connectedCallback() {
+      this.firstValue = this.$data.value
+    }
+  </script>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
-<meta $testing=true $given=5>
+<meta $testing=true $given=5 $reader="'test-data-reader'">
 <div *if="testing" hidden>
   <test-data-counter class="bound" ?count="given" @count="given = $event.count"></test-data-counter>
   <test-data-counter class="plain" name="plain" count="3"></test-data-counter>
+  <template *as="reader" class="reader"></template>
 </div>
 
 <h4>Try it</h4>
@@ -171,6 +183,15 @@ Outside it is <b %%outer></b>
     await press(bound, 'persist', '-')
     const persistent = persistUp && read(plain, 'persist') === persist && saved() === persist
 
+    const reader = this.$querySelector('.reader')
+    reader.$data.value++
+    await wait()
+    const kept = reader.isConnected
+    const next = 1 - reader.$data.saved
+    reader.$data.saved = next
+    await wait()
+    const stillSaves = localStorage.getItem('*com-test-data-reader-saved') === `${next}`
+
     $data.testing = false
 
     return [
@@ -183,6 +204,8 @@ Outside it is <b %%outer></b>
       ['.sync data is the same in every component with the same name', synchronized],
       ['.save data is too, and is written to the local storage', persistent],
       ['.calc data follows the data it uses', calculated],
+      ['A component which reads its data when it starts is not replaced when that changes', kept],
+      ['Such a component inside an *if still saves its .save data', stillSaves],
     ]
   }
 </script>

@@ -36,6 +36,7 @@ import {
 } from '../common.ts'
 import { evaluate } from './expression.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
+import { untracked } from './utils.ts'
 import type { Registry } from './registry.ts'
 import { createRegistry } from './registry.ts'
 
@@ -110,34 +111,36 @@ const makeContext = (
     },
 
     mount(anchor: ChildNode) {
-      if (mounted) {
-        const parent = anchor.parentNode!
-        // `moveBefore` keeps the focus of an input.  Safari does not have it yet.
-        const move = parent.moveBefore ?? parent.insertBefore
-        let node: Node | null = start
-        let next: Node | null
-        while (node) {
-          next = node.nextSibling
-          move.call(parent, node, anchor)
-          if (node === end) {
-            break
+      untracked(() => {
+        if (mounted) {
+          const parent = anchor.parentNode!
+          // `moveBefore` keeps the focus of an input.  Safari does not have it yet.
+          const move = parent.moveBefore ?? parent.insertBefore
+          let node: Node | null = start
+          let next: Node | null
+          while (node) {
+            next = node.nextSibling
+            move.call(parent, node, anchor)
+            if (node === end) {
+              break
+            }
+            node = next
           }
-          node = next
-        }
-      } else {
-        // The content is walked inside a fragment, so that a branch directive on the element itself
-        // has a parent to put its anchor in.
-        let content = new DocumentFragment
-        // A template with another branch directive is kept whole, so that the directive runs.
-        if (isTemplateElement(ptr) && !hasBranchDir(ptr)) {
-          content = cloneTemplateContent(ptr)
         } else {
-          content.append(ptr.cloneNode(true))
+          // The content is walked inside a fragment, so that a branch directive on the element itself
+          // has a parent to put its anchor in.
+          let content = new DocumentFragment
+          // A template with another branch directive is kept whole, so that the directive runs.
+          if (isTemplateElement(ptr) && !hasBranchDir(ptr)) {
+            content = cloneTemplateContent(ptr)
+          } else {
+            content.append(ptr.cloneNode(true))
+          }
+          walkChildren(ctx, content)
+          anchor.before(start, content, end)
+          mounted = true
         }
-        walkChildren(ctx, content)
-        anchor.before(start, content, end)
-        mounted = true
-      }
+      })
 
       return ctx
     },
@@ -146,18 +149,22 @@ const makeContext = (
       if (!dead) {
         dead = true
 
-        children.forEach(child => child.teardown())
-        teardowns.forEach(fn => attempt(fn))
-        siblings?.delete(ctx)
+        untracked(() => {
+          children.forEach(child => child.teardown())
+          teardowns.forEach(fn => attempt(fn))
+          siblings?.delete(ctx)
 
-        // Nothing happens here if the content was never mounted, as the marks have no siblings or parent.
-        removeBetween(start, end)
-        start.remove()
-        end.remove()
+          // Nothing happens here if the content was never mounted, as the marks have no siblings or parent.
+          removeBetween(start, end)
+          start.remove()
+          end.remove()
+        })
       }
     },
 
     schedule(fn, label = ctx.label) {
+      // TODO: This should be analyzed.
+      // queueMicrotask(() => {
       setTimeout(() => {
         if (!dead) {
           attempt(fn, label)

@@ -10,6 +10,7 @@ import {
 } from '../../common.ts'
 import {
   makeElementAs,
+  untracked,
 } from '../utils.ts'
 import { walk } from '../walk.ts'
 
@@ -31,33 +32,35 @@ export const _as: BranchDirectiveHandler = (
   let as: HTMLElement | undefined
 
   ctx.effect(() => {
-    as?.remove()
-    as = undefined
-
     const value = ctx.eval(exp)
-    if (!isString(value)) {
-      return
-    }
+    untracked(() => {
+      as?.remove()
+      as = undefined
 
-    let tagName: string
-    if (isValidComponentName(value)) {
-      tagName = value
-    } else if (isValidComponentPath(value)) {
-      try {
-        const {name, path} = man.resolve(value)
-        tagName = name
-        if (!man.has(tagName)) {
-         man.get(path)
-        }
-      } catch (e) {
+      if (!isString(value)) {
         return
       }
-    } else {
-      return
-    }
 
-    as = makeElementAs(el, tagName)
-    walk(ctx, as)
-    el.before(as)
+      let tagName: string
+      if (isValidComponentName(value)) {
+        tagName = value
+      } else if (isValidComponentPath(value)) {
+        try {
+          const {name, path} = man.resolve(value)
+          tagName = name
+          if (!man.has(tagName)) {
+           man.get(path)
+          }
+        } catch (e) {
+          return
+        }
+      } else {
+        return
+      }
+
+      as = makeElementAs(el, tagName)
+      walk(ctx, as)
+      el.before(as)
+    })
   })
 }

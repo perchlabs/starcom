@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,078 raw and 9,917 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,148 raw and 9,938 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -18,7 +18,6 @@ In suggested order within each group.
 | B8 | `.save` of `undefined` breaks the variable for good | +4 / +3 |
 | B10 | `:key` reads an outer variable of the same name | +2 / +3 |
 | B11 | `*as` does not stop the old element's directives | 0 / −3 |
-| B12 | Branch directives rerun for variables they do not use | +43 / +28 |
 | B13 | Setting a `.bool` property to `false` makes it `true` | +8 / +1 |
 | B14 | An undefined CSS property hides the fallback | +11 / +9 |
 | B15 | Component names with a digit in the first part fail | +16 / +7 |
@@ -28,7 +27,6 @@ In suggested order within each group.
 | B19 | Text in a style or script which looks like an import is changed | |
 | B20 | `?style` changes the name of a CSS variable with capitals | |
 | B21 | A component starts with the default instead of the value passed with `?` | +17 / +10 |
-| B22 | `.save` stops saving in a component inside a branch directive | +8 / +10 |
 | **Needs a decision** | | |
 | D1 | Putting a removed component back breaks it | about +312 / +160 to keep its state |
 | D2 | Setting a param property early fails | |
@@ -42,7 +40,7 @@ In suggested order within each group.
 | I1–I11 | [Improvements](#improvements) | |
 | S1–S12 | [Bundle size](#bundle-size) | −148 / −91 |
 
-Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 makes S10 unnecessary.  **D6** removes S12 and part of S2.
+**B11** makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
 ## Bugs
 
@@ -67,14 +65,6 @@ After three switches, one change runs the effect of `<template *as="which" ()=".
 **Cause:** [_as.ts](../src/PluginReactive/directives_branch/_as.ts) walks each new element with the same context.
 
 **Fix:** mount each element in its own context, `ctx.scope(makeElementAs(el, tagName)).mount(el)`, and tear that down on a change.  `mount` clones the element, so check that a component's constructor is not run twice.
-
-### B12. Branch directives rerun for variables they do not use
-
-`<template *as="name" $copy="n">` rebuilds its element, losing its state, each time `n` changes.  `*each` and `*if` also rerun, but keep their content.
-
-**Cause:** content is walked inside the directive's effect, which then depends on everything the walk reads.
-
-**Fix:** clear the active subscriber with `setActiveSub()` while `mount` walks and `teardown` runs, then restore it.
 
 ### B13. Setting a `.bool` property to `false` makes it `true`
 
@@ -141,16 +131,6 @@ With `<my-child ?count="n" @count="n = $event.count">`, a child which sends `cou
 **Fix:** in [_attribute.ts](../src/PluginReactive/directives/_attribute.ts), also set the attribute at once, before the effect is scheduled.  The expression then runs twice at the start, so check that this does not matter for one which calls a function.
 
 Until then, a component can skip the first run of its effect, as the counter in [test-data.html](../dist/components/tests/test-data.html) does.
-
-### B22. `.save` stops saving in a component inside a branch directive
-
-A component inside an `*if` which reads its own data in `connectedCallback`, and changes that data later, no longer writes its `.save` variables to the local storage.  Nothing is logged, and the variables still work until a reload.
-
-**Cause:** the component connects while the effect of the `*if` runs, so that effect follows the data which is read, as in B12.  The effect which saves the variable is made inside it too, and is stopped when the `*if` runs again.
-
-**Fix:** in `persistItem` in [context.ts](../src/PluginReactive/context.ts), clear the active subscriber with `setActiveSub()` while the saving effect is made, then restore it.  Only tested on one page with an `*if`.  The fix for B12 may solve this too.
-
-Until then, a component can read its data a moment later, such as in a `setTimeout`.
 
 ## Decisions needed
 

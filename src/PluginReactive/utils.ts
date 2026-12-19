@@ -2,11 +2,25 @@ import type {
   ContextableNode,
   WalkableReturn,
 } from './reference.ts'
+import { setActiveSub } from './alien-signals'
 import {
   createElement,
   isTemplateElement,
   attributeEntries,
 } from '../common.ts'
+
+// Run `fn` without subscribing the current effect to the data it reads.
+//
+// Branch directives add and remove their content inside an effect.  Without this, an `*if` would also
+// rerun when data changes which only its content has read, such as in a `connectedCallback`.
+export const untracked = (fn: () => void) => {
+  const sub = setActiveSub()
+  try {
+    fn()
+  } finally {
+    setActiveSub(sub)
+  }
+}
 
 export const contextableParent = (el: Node) => el?.parentNode as ContextableNode | null
 

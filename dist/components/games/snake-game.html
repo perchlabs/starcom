@@ -84,9 +84,7 @@
     #swipe
 
     connectedCallback() {
-      // Not at once, because an `*if` around the game would follow the data which is read here, and
-      // `.save` stops saving when that changes.
-      this.#timer = setTimeout(() => this.#reset())
+      this.#reset()
     }
 
     disconnectedCallback() {

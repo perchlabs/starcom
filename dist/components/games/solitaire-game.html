@@ -152,12 +152,9 @@
     #hasDragged = false
 
     connectedCallback() {
-      // Not at once, because an `*if` around the game would follow the data which is read here.
-      this.#timer = setTimeout(() => {
-        if (!this.$data.game) {
-          this.#deal()
-        }
-      })
+      if (!this.$data.game) {
+        this.#deal()
+      }
     }
 
     disconnectedCallback() {
