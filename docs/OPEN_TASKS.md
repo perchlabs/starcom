@@ -3,179 +3,285 @@
 Bugs and improvements which are still to be done.  New features belong in [ROADMAP.md](ROADMAP.md).
 
 - **Only open tasks are listed.**  Delete a task from this file when it is finished.  Git keeps the history.
-- **Labels are permanent.**  Never renumber or reuse one.
-- **Every bug was reproduced** in headless Firefox against the current build.
-- **"Tested fix"** means it was built, type-checked and tried in Firefox, but not applied.  **"Suggested fix"** is only an idea.
-- **Sizes** are differences from 21,373 bytes raw and 9,568 gzipped.  Measure again before relying on them.
+- **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
+- **Every `B` and `D` was reproduced** in headless Firefox against the current build.
+- **Every fix for a `B` was tested:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
+- **Sizes** are raw / gzip differences from 21,625 bytes raw and 9,695 gzipped, each measured on its own.  Measure again before relying on them.
+
+B1–B17, I1 and the size changes together give **21,790 raw (+165) and 9,756 gzipped (+61)**.
 
 ## Summary
 
-| Label | Task | Effort | Raw / gzip |
-| --- | --- | --- | --- |
-| [1I](#1i-as-does-not-stop-the-old-elements-directives) | `*as` does not stop the old element's directives | Small | |
-| [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small | |
-| [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
-| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −6 |
-| [3H, 3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −14 / −12 |
-| [3O, 3Q, 3R, 3T, 3U, 3W–3AB, 3AD–3AH](#untested-proposals) | More bundle size proposals | Small each, not browser-tested | see the list |
-| [1F](#1f-setting-a-param-property-early-fails) | Setting a param property early fails | Medium, needs a decision | |
-| [2D](#2d-import-inside-style-com-is-ignored) | `@import` inside `<style *com>` is ignored | Medium, needs a decision | |
-| [2F](#2f-component-options-cannot-be-set) | Component options (`+mode`) cannot be set | Small, needs a decision | |
-| [1B](#1b-moving-a-component-breaks-it) | Moving a component breaks it | Large, needs a decision | |
+In suggested order within each group.
 
-The table is in suggested order.  These tasks affect each other:
+| Label | Task | Raw / gzip |
+| --- | --- | --- |
+| **Stops a whole component** | | |
+| B1 | `?class` on an SVG element stops the component | +28 / +2 |
+| B2 | A theme which is slow or from another origin stops every component | +21 / +11 |
+| B3 | A getter in the component class stops it from being defined | +38 / +12 |
+| B4 | Templates added while the page starts are never defined | +8 / +6 |
+| B5 | Imports break inline components | +18 / +12 |
+| B6 | A JSON script is run as the component's module | +18 / +11 |
+| **Wrong result** | | |
+| B7 | An error in one effect stops other updates | +19 / +4 |
+| B8 | `.save` of `undefined` breaks the variable for good | +4 / +3 |
+| B9 | Reordering `*each` rows breaks components inside them, and loses focus | +71 / +35 |
+| B10 | `:key` reads an outer variable of the same name | +2 / +3 |
+| B11 | `*as` does not stop the old element's directives | 0 / −3 |
+| B12 | Branch directives rerun for variables they do not use | +43 / +28 |
+| B13 | Setting a `.bool` property to `false` makes it `true` | +8 / +1 |
+| B14 | An undefined CSS property hides the fallback | +11 / +9 |
+| B15 | Component names with a digit in the first part fail | +16 / +7 |
+| B16 | A lower-case `<!doctype>` page is registered as a component | −5 / +9 |
+| B17 | Promise directives warn about unrelated attributes | 0 / −5 |
+| **Needs a decision** | | |
+| D1 | Moving a component breaks it | |
+| D2 | Setting a param property early fails | |
+| D3 | `?name` cannot pass objects, and does not update an edited input | |
+| D4 | Instances share one default array or object | |
+| D5 | `@import` inside `<style *com>` is ignored | |
+| D6 | Component options (`+mode`) cannot be set | −277 / −124 to remove |
+| D7 | Second and later scripts run globally | |
+| D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
+| **Other** | | |
+| I1–I9 | [Improvements](#improvements) | |
+| S1–S12 | [Bundle size](#bundle-size) | −148 / −91 |
 
-- **1E, 2D and 3Y** all change `loadSheets`.  Start with 1E.
-- **2F and 3K**: deleting the component options also removes part of 3K, so decide 2F first.
-- **3Q with 2G, and 3AB with 1I** change the same code.  Do the bug first, then measure the proposal again.
+Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
 ## Bugs
 
-### 1B. Moving a component breaks it
+### B1. `?class` on an SVG element stops the component
 
-Moving a connected component, such as with `document.body.append(el)`, leaves it broken.  Its variables are undefined, its effects stop, and `*if` content disappears.
+`<circle ?class="'a'">` throws `split is not a function`, and nothing after it in the component works.
 
-```html
-<template *com="my-counter">
-  <meta $count=1>
-  <button @click="count++">+</button> <i %%count></i>
-</template>
-```
+**Cause:** `bindClass` in [_attribute.ts](../src/PluginReactive/directives/_attribute.ts) uses `el.className`, which is an object on SVG elements.
 
-**Cause:** a move runs `disconnectedCallback`, then `connectedCallback`.  Disconnecting tears down the context.  Connecting makes a new one and walks the shadow root again, but the first walk already removed every `<meta>` and replaced the branch elements.  See the `CONNECTED` and `DISCONNECTED` handlers in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) and the end of `walk` in [walk.ts](../src/PluginReactive/walk.ts).
+**Fix:** use `getAttribute('class') ?? ''` and `setAttribute('class', ...)`.
 
-**Decision needed:**
+### B2. A theme which is slow or from another origin stops every component
 
-- **Keep state:** delay the teardown, and cancel it if the element reconnects straight away.  This is probably what users expect.  Elements which are put back much later still need an answer.
-- **Rebuild:** fill the shadow root from the template again on reconnect.  Simpler, but the component loses its state.
+With a `<link *com>` from another origin without CORS, or one added by a script which is still loading, every component throws and stays empty.
 
-### 1E. A cross-origin theme stops every component
+**Cause:** in [PluginStyle.ts](../src/PluginStyle.ts), `sheets` is not set until every theme has loaded.  Reading `cssRules` of another origin throws, so then it is never set.
 
-A `<link *com>` stylesheet from another origin without CORS stops directives in every component on the page.
+**Fix:** start with `sheets = []`, and catch and log errors for each stylesheet.  Components which are made before a slow theme arrives will still miss that theme.
 
-**Cause:** `loadSheets` in [PluginStyle.ts](../src/PluginStyle.ts) reads `cssRules`, which throws a `SecurityError`.  `sheets` is then never assigned, so `construct` throws for each component.
-
-**Suggested fix:** start with `let sheets: CSSStyleSheet[] = []`, and catch and log errors for each stylesheet so that the others still load.  The README could mention that themes from another origin need the `crossorigin` attribute and CORS headers.
-
-### 1F. Setting a param property early fails
-
-**Before the element is connected**, both setting and reading throw a `TypeError`:
+### B3. A getter in the component class stops it from being defined
 
 ```js
-const el = document.createElement('my-counter')
-el.count = 5
-document.body.append(el)
+export default class extends HTMLElement {
+  get total() { return this.$data.a + 1 }
+}
 ```
 
-**Before the component is defined**, the property stops working for good.  The component shows its default, and setting `el.count = 7` later does nothing.  Lazy components make this more likely.
+**Cause:** `define` in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) reads `rawProto[k]`, which runs the getter on the prototype, where there is no `$data`.
 
-**Cause:** the accessors defined in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) use `$data`, which only exists after `connectedCallback`.  On an undefined element there is no accessor yet, so setting creates an ordinary property which hides it.
+**Fix:** use `Object.getOwnPropertyDescriptor(rawProto, k)!.value`.
 
-**Suggested fix:** keep values which are set early, and use them in `makeContextData` when the element connects.  If the element has its own property of that name, read it and delete it, so that the accessor works again.
+### B4. Templates added while the page starts are never defined
 
-**Decision needed:** if both a property and an attribute are set, which one wins?
+**Cause:** `start` in [PluginDOM.ts](../src/PluginDOM.ts) only starts watching the document after every initial component is defined.  One slow import or top-level `await` leaves a long gap.
 
-### 1I. `*as` does not stop the old element's directives
+**Fix:** start processing, then watch, and only then await the processing.
+
+### B5. Imports break inline components
+
+An inline component is never defined if it has `@import "/x.css"`, or imports from `"/x.js"` or `"./x.js"`.
+
+**Cause:** inline components have an empty path, so `new URL(innerPath, '')` throws in [PluginRelative.ts](../src/PluginRelative.ts).
+
+**Fix:** `new URL(innerPath, path || document.baseURI)`.
+
+### B6. A JSON script is run as the component's module
+
+If `<script type="application/json">` comes first, the component is never defined.
+
+**Cause:** `processFragment` in [component_manager.ts](../src/component_manager.ts) takes the first script of any type.
+
+**Fix:** select `script:not([type*=json])`.
+
+### B7. An error in one effect stops other updates
 
 ```html
-<template *as="which" ()="console.log(tick)"></template>
+<meta $n=0 ()="if (n == 1) throw Error()">
+<button @click="n++"></button> <b %%n></b>
 ```
 
-Each time `which` changes, the old element's effects keep running.  After three switches, one change of `tick` runs the effect four times.
+After a click, `<b>` still shows 0.
 
-**Cause:** the effect in [_as.ts](../src/PluginReactive/directives_branch/_as.ts) removes the old element and walks the new one with the same `ctx`.  Directives belong to that context, which is only torn down with the whole component.
+**Cause:** an error leaves the signal library's `flush`, which drops the effects still in its queue.
 
-**Suggested fix:** give each element its own child context, and tear it down before making the next one, as `*if` does.
+**Fix:** catch and log errors in `ctx.effect` in [context.ts](../src/PluginReactive/context.ts).
 
-**Also fix:** `*as` with `*await` on the same template stays on the pending content.  The new element is walked before it has a parent, so `*await` cannot place its anchor.  Mounting the child context at the template should fix both.
+### B8. `.save` of `undefined` breaks the variable for good
 
-### 2D. `@import` inside `<style *com>` is ignored
+Setting a `.save` variable to `undefined` stores the text `undefined`.  After a reload it is not valid JSON, so the variable does not exist.  This lasts until the storage is cleared.
 
-The README shows this form, but the imported rules never reach the components.
+**Fix:** `JSON.stringify(signal()) ?? ''` in [context.ts](../src/PluginReactive/context.ts), so that the default is used after a reload.  Pages which already stored `undefined` still need their storage cleared.
 
-**Cause:** `loadSheets` in [PluginStyle.ts](../src/PluginStyle.ts) copies rules into a constructed stylesheet, and browsers ignore `@import` there.
+### B9. Reordering `*each` rows breaks components inside them, and loses focus
 
-**Decision needed:**
+After reordering keyed rows, components in the moved rows stop working (see D1).  An input in a moved row also loses focus, although the README says that it is kept.
 
-- **Support it:** replace each `CSSImportRule` with the rules of its own `styleSheet`, including nested imports.
-- **Remove it:** delete the example from the README, and recommend `<link *com>`.
+**Cause:** `mount` in [context.ts](../src/PluginReactive/context.ts) moves nodes with `before`, which disconnects and reconnects them.
 
-### 2E. Absolute and relative imports break inline components
+**Fix:** use `moveBefore` where the browser has it, and add an empty `connectedMoveCallback` to the component class so that it is not disconnected.  Browsers without `moveBefore` keep the bug until D1 is done.
 
-An inline component is never defined if it contains any of these:
+### B10. `:key` reads an outer variable of the same name
 
-```html
-<template *com="my-box">
-  <style>@import "/style/test.css";</style>
-  <script>import {x} from "/x.js"</script>
-  <script>import {x} from "./x.js"</script>
-</template>
-```
+With `x in groups` around `x in x.items`, the inner `:key="x.id"` reads the outer `x`.  Every inner row gets the same key, so rows are rebuilt instead of moved.
 
-**Cause:** `parse` in [PluginRelative.ts](../src/PluginRelative.ts) resolves paths against the component's own path.  Inline components have an empty path, so `new URL('', '')` throws.
+**Cause:** `evaluate` passes the row's data as arguments, but `with($data)` is searched first.
 
-**Suggested fix:** use `document.baseURI` when the path is empty.
+**Fix:** in `ctx.eval`, evaluate with `createFallbackProxy(data, proxy)` when there is row data.
 
-### 2F. Component options cannot be set
+### B11. `*as` does not stop the old element's directives
 
-`<param +mode="open">` logs `Invalid directive '+mode'`.  `+slot-assignment`, `+delegates-focus` and `+internals` fail in the same way, and `+extends` uses the same code.  Every component therefore has a closed shadow root.
+After three switches, one change runs the effect of `<template *as="which" ()="...">` four times.  `*await` on the same template also stays on its pending content.
 
-**Cause:** `defineComponent` in [component_manager.ts](../src/component_manager.ts) reads directives with the `+` operator, but `reDirectiveExpand` in [directive.ts](../src/directive.ts) does not accept it.
+**Cause:** [_as.ts](../src/PluginReactive/directives_branch/_as.ts) walks each new element with the same context.
 
-**Decision needed:** add `\+` to the pattern and document the options, or delete the option code and make the bundle smaller.
+**Fix:** mount each element in its own context, `ctx.scope(makeElementAs(el, tagName)).mount(el)`, and tear that down on a change.  `mount` clones the element, so check that a component's constructor is not run twice.
 
-### 2G. Promise directives warn about unrelated attributes
+### B12. Branch directives rerun for variables they do not use
 
-An attribute which contains `*get` or a similar name, such as `data*get`, logs a false `Invalid directive` warning when it is on an element with a promise directive.
+`<template *as="name" $copy="n">` rebuilds its element, losing its state, each time `n` changes.  `*each` and `*if` also rerun, but keep their content.
 
-**Cause:** `makeDirectiveFilter` in [_promise.ts](../src/PluginReactive/directives_branch/_promise.ts) builds `^\*await|\*get|...`, so `^` only applies to the first name.
+**Cause:** content is walked inside the directive's effect, which then depends on everything the walk reads.
 
-**Tested fix:**
+**Fix:** clear the active subscriber with `setActiveSub()` while `mount` walks and `teardown` runs, then restore it.
 
-```ts
-new RegExp(`^(${opArr.map(RegExp.escape).join('|')})`)
-```
+### B13. Setting a `.bool` property to `false` makes it `true`
+
+**Cause:** the `.bool` conversion in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) is `v != null`, which suits attributes but not properties.
+
+**Fix:** `v != null && v !== false`.
+
+### B14. An undefined CSS property hides the fallback
+
+`<param $color>` with `<meta --color>` sets `--color: undefined`, so `var(--color, red)` does not use `red`.
+
+**Fix:** in [_cssprop.ts](../src/PluginReactive/directives/_cssprop.ts), use `'initial'` when the value is null or undefined.
+
+### B15. Component names with a digit in the first part fail
+
+`<template *com="h1-title">` logs `Resolve 'h1-title'`.
+
+**Fix:** allow `[a-z][a-z0-9]*` for the first part in both patterns in [common.ts](../src/common.ts).
+
+### B16. A lower-case `<!doctype>` page is registered as a component
+
+Servers which answer a missing file with their index page, such as many dev servers, hide a wrong path.
+
+**Fix:** test `/^<!doctype/i` in `fetchTemplate` in [component_manager.ts](../src/component_manager.ts).
+
+### B17. Promise directives warn about unrelated attributes
+
+`data*get` on an element with a promise directive logs `Invalid directive`.
+
+**Cause:** in [_promise.ts](../src/PluginReactive/directives_branch/_promise.ts) the pattern is `^\*await|\*get|...`, so `^` only applies to the first name.
+
+**Fix:** put the names in a group: `^(...)`.
+
+## Decisions needed
+
+### D1. Moving a component breaks it
+
+After `document.body.append(el)` on a connected component, its variables are undefined and its effects stop.  Moving runs `disconnectedCallback`, which tears down the context, and then walks a shadow root whose `<meta>` elements are already gone.
+
+- **Keep state:** delay the teardown, and cancel it if the element reconnects straight away.  Elements put back much later still need an answer.
+- **Rebuild:** fill the shadow root from the template again.  Simpler, but the state is lost.
+
+### D2. Setting a param property early fails
+
+Before the element is connected, `el.count = 5` throws.  Before the component is defined, it makes an ordinary property which hides the real one for good.
+
+**Idea:** keep early values and use them when the element connects.  **Decide:** if both a property and an attribute are set, which one wins?
+
+### D3. `?name` cannot pass objects, and does not update an edited input
+
+The README says that `?` sets properties, but it only sets attributes:
+
+- `<my-list ?items="arr">` receives text, and an object becomes `[object Object]`.
+- `<input ?value="text">` stops following `text` once the user has typed.  `?checked` sets its attribute in the same way.
+- `?aria-expanded="open"` removes the attribute when `open` is false, but ARIA needs `"false"`.
+
+**Decide:** set the property when the element has one, add separate syntax for properties, or correct the README.
+
+### D4. Instances share one default array or object
+
+With `<param $items="[]">`, `items.push(1)` in one component changes the default of every other one.  The default is evaluated once, in `parseParams`.
+
+**Decide:** evaluate it for each instance, or document it.
+
+### D5. `@import` inside `<style *com>` is ignored
+
+The README shows this form, but constructed stylesheets do not allow `@import`.
+
+**Decide:** copy the rules of each imported stylesheet, or remove the example and recommend `<link *com>`.
+
+### D6. Component options cannot be set
+
+`<param +mode="open">` logs `Invalid directive '+mode'`, as do `+slot-assignment`, `+delegates-focus`, `+internals` and `+extends`.  `reDirectiveExpand` in [directive.ts](../src/directive.ts) does not accept `+`.
+
+**Decide:** accept `+` and document the options, or remove the code.  Removing it is the largest size saving found (−277 / −124).  That was built, but not tried in Firefox.
+
+### D7. Second and later scripts run globally
+
+Only the first `<script>` of an inline component becomes its module.  The others stay in the template and run in the page's global scope, once for each instance.
+
+**Decide:** remove them with a warning, or document it.
+
+### D8. Event modifiers are ignored, and kebab-case events cannot be used
+
+`@click.once` runs every time, with no warning.  `@my-event` listens for `myEvent`, so an event named `my-event` can never be handled.
+
+**Decide:** which modifiers to support (`.once`, `.prevent`, `.stop`?), and how to write each kind of event name.  At least warn about unknown modifiers.
+
+## Improvements
+
+| Label | Change | Notes |
+| --- | --- | --- |
+| **I1** | Schedule effects with `queueMicrotask` instead of `setTimeout` in `ctx.schedule` | Tested.  Creating 2,000 rows took 143 ms instead of 167 ms (median of 5).  +4 / +5 bytes.  Effects then run before timers and the next paint. |
+| **I2** | Move fewer rows in `*each` | Bringing the last of 1,000 rows to the front moves 999 rows instead of 1.  With 2,000 rows it took 44 ms. |
+| **I3** | Resolve `import('./x.js')` in components | Only static imports are rewritten, so this fails. |
+| **I4** | Accept full URLs in `*get` and the other fetch directives | `*get="https://..."` is run as JavaScript.  `*get="'https://...'"` works. |
+| **I5** | Skip a null item in `*each="{n} in list"` | One null item stops the whole list from updating. |
+| **I6** | Support `Set`, `Map` and other iterables in `*each` | They show nothing, without a warning. |
+| **I7** | Keep `this` for `@click="obj.method"` | The method is called with the element as `this`. |
+| **I8** | Let `Object.keys($data)` work in every scope | Inside a nested scope it gave nothing in testing.  See `ownKeys` in `createFallbackProxy`. |
+| **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | Saves no bytes, as it is already left out of the bundle. |
+
+**Tried and dropped:** skipping the lazy component search when nothing is lazy made no measurable difference to list speed.
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **21,359 raw (−14) and 9,556 gzipped (−12)**.  The combination passed the browser tests.
-
-| Label | Change | Raw | Gzip | Points |
-| --- | --- | --- | --- | --- |
-| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −2 | 3 |
-| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −4 | 3 |
-
-**For 3K:** `component_manager.ts` also uses `ArrayFrom` to find the `<param>` elements, so keep that import.
-
-### Untested proposals
-
-Each one was built, type-checked and measured on its own, but **not tried in Firefox**.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **21,477 raw (−148) and 9,604 gzipped (−91)**, and that build passed the project's Test route.
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
-| **3O** | Make the `data` getter a plain property | `context.ts` | −14 | −5 | 10 |
-| **3Q** | Inline the single-use helpers `makeDirectiveFilter` and `removePromiseInitiators` | `_promise.ts` | −28 | −21 | 10 |
-| **3R** | Use numbered groups instead of named groups in `reTarget` | `_pipe.ts` | −27 | −20 | 10 |
-| **3T** | Find the placement modifier with one helper, shared by `place` and `_text.ts` | `placement.ts`, `_text.ts` | −18 | −8 | 10 |
-| **3U** | Pass `val` directly as `get` and `set` in `addItem` | `context.ts` | −18 | −6 | 10 |
-| **3W** | Remove the `exprReal` check, which can never fail | `_cssprop.ts` | −17 | −3 | 10 |
-| **3X** | Inline the `*then` and `*catch` constants | `_promise.ts` | −12 | −7 | 10 |
-| **3Y** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −7 | 10 |
-| **3Z** | Pair each directive with its handler, then filter | `walk.ts` | −10 | −8 | 3 |
-| **3AA** | Destructure `[expRoot, , , op]` in the parameters | `_promise.ts` | −10 | −15 | 3 |
-| **3AB** | Remove the `as = undefined` reset before each run | `_as.ts` | −9 | −5 | 3 |
-| **3AD** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −10 | 3 |
-| **3AE** | Declare `start` and `end` separately | `_text.ts` | −4 | −2 | 1 |
-| **3AF** | Remove the default of `dataRaw` in `createContext`, as `makeContext` has the same one | `context.ts` | −3 | −3 | 1 |
-| **3AG** | Use `delete lazy[name]` without `?.` | `component_manager.ts` | −2 | −2 | 1 |
-| **3AH** | Remove the needless `?.` after `el` | `_cssprop.ts` | −1 | −1 | 1 |
+| **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `_as.ts` | −8 | −4 | 3 |
+| **S2** | Loop over `params` without `ArrayFrom` | `component_manager.ts`, `PluginReactive.ts` | −6 | −4 | 3 |
+| **S3** | Make the `data` getter a plain property | `context.ts` | −14 | −6 | 10 |
+| **S4** | Inline `makeDirectiveFilter` and `removePromiseInitiators` (includes B17) | `_promise.ts` | −24 | −21 | 10 |
+| **S5** | Use numbered groups in `reTarget` | `_pipe.ts` | −27 | −19 | 10 |
+| **S6** | Pass `val` directly as `get` and `set` in `addItem` | `context.ts` | −19 | −4 | 10 |
+| **S7** | Remove the `exprReal` check, which can never fail, and `?.` after `el` | `_cssprop.ts` | −18 | −5 | 10 |
+| **S8** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −8 | 10 |
+| **S9** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −9 | 3 |
+| **S10** | Remove the `as = undefined` reset | `_as.ts` | −9 | −6 | 3 |
+| **S11** | Use `delete lazy[name]` without `?.` | `component_manager.ts` | −2 | −1 | 1 |
+| **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −1 | 1 |
 
 ## Testing
 
-There is no automated test suite.  Use small HTML pages in headless Firefox against the built `dist/starcom.js`, and compare each fix with the previous build on the same page.
+There is no automated test suite.  Use the Test route in `dist/`, and small HTML pages in headless Firefox against the built `dist/starcom.js`.  Compare each fix with the previous build on the same page.
 
-- Use a new Firefox profile for each page, and delete it afterwards.  Profiles are large, and `/tmp` may be held in memory.
-- Shadow roots are closed (see 2F).  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
+- Use a new Firefox profile for each run, and delete it afterwards.  Profiles are large, and `/tmp` may be held in memory.
+- Many small pages can run at once as iframes of one page, which is much faster than starting Firefox for each.
+- Shadow roots are closed (see D6).  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
 - Wrap `console.warn` and `console.error` before Starcom loads too, because it keeps the versions which exist at that moment.
 - `./build.sh --dev` serves the bundle from memory and does not write `dist/starcom.js`.  Run `./build.sh` before measuring, testing or committing the bundle.
 - `gzip` stores the file name, so compare gzip sizes of files with the same name.
