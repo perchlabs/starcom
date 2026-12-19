@@ -41,21 +41,11 @@ export const _attribute: DirectiveHandler = (
     try {
       const value = ctx.eval(exprReal)
 
-      // Handle boolean attributes (disabled, checked, readonly, etc.)
-      if (typeof value === 'boolean') {
-        if (value) {
-          el.setAttribute(attrName, '')
-        } else {
-          el.removeAttribute(attrName)
-        }
-      }
-      // Handle null/undefined - remove attribute
-      else if (value == null) {
+      // False, null and undefined remove the attribute.  Other values set it, including 0 and ''.
+      if (value == null || value === false) {
         el.removeAttribute(attrName)
-      }
-      // Normal attribute value, including 0 and ''
-      else {
-        el.setAttribute(attrName, `${value}`)
+      } else {
+        el.setAttribute(attrName, value === true ? '' : `${value}`)
       }
     } catch (e) {
       logError(`[:${attrName}] `, e)
