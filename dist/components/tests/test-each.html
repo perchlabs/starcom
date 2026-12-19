@@ -1,8 +1,13 @@
 <!--
   Reordering a keyed `*each` must move its rows, not rebuild them.  The checks run once when the
-  route is shown.  To try it by hand, type in some inputs and reorder: the text must follow its row,
-  and the counts must not change.
+  route is shown.  To try it by hand, type in some inputs, click some counters and reorder: the text
+  and the counters must follow their row and keep working, and no context may be created or destroyed.
 -->
+<template *com="test-each-counter">
+  <meta $count=0>
+  <button @click="count++">Clicked: <b %%count></b></button>
+</template>
+
 <meta
   $open.save=false
   $summary="'running…'"
@@ -11,7 +16,13 @@
   $items="['Apple', 'Banana', 'Cherry', 'Date']"
   $created=0
   $destroyed=0
+  $probes="[1, 2]"
 >
+
+<!-- For the focus check, because an input in the closed section cannot have focus.  Empty afterwards. -->
+<div class="probes">
+  <input *each="probe in probes" :key="probe" tabindex="-1">
+</div>
 
 <button class="toggle" @click="open = !open">
   <meta %%="open ? '▾' : '▸'">
@@ -36,6 +47,7 @@
       <button @click="moveUp(i)" ?disabled="i === 0">↑</button>
       <button @click="moveUp(i + 1)" ?disabled="i === items.length - 1">↓</button>
       <input placeholder="type here">
+      <test-each-counter></test-each-counter>
       <meta %%item>
     </div>
   </section>
@@ -69,6 +81,8 @@
     const getRows = () => [...this.$querySelectorAll('.row')]
     await wait()
     const [a, b, c, d] = getRows()
+    const counters = [a, b, c, d].map(row => row.querySelector('test-each-counter'))
+    const clickCounters = () => counters.forEach(el => el.$querySelector('button').click())
 
     // The very same elements must be there, in the new order.
     const inOrder = (...want) => {
@@ -76,9 +90,14 @@
       return rows.length === want.length && want.every((row, i) => row && row === rows[i])
     }
 
+    clickCounters()
     reverse.call(this)
     await wait()
     const reversed = inOrder(d, c, b, a)
+
+    clickCounters()
+    await wait()
+    const working = counters.every(el => el.$querySelector('b').textContent === '2')
 
     moveUp.call(this, 1)
     await wait()
@@ -88,12 +107,35 @@
     moveUp.call(this, 1)
     reverse.call(this)
     await wait()
+    const kept = $data.created === 4 && $data.destroyed === 0
+
+    $data.items = [...$data.items, 'Elderberry']
+    await wait()
+    const added = inOrder(a, b, c, d, getRows()[4]) && $data.created === 5 && $data.destroyed === 0
+    $data.items = $data.items.slice(0, 4)
+
+    // Moves the first input, which has focus, behind the second one.
+    const focusBefore = document.activeElement
+    const input = this.$querySelector('.probes > input')
+    input.focus({preventScroll: true})
+    $data.probes = [2, 1]
+    await wait()
+    // `:focus` does not match while the window is inactive.
+    const focused = !!input.previousElementSibling && input.getRootNode().activeElement === input
+    focusBefore?.focus({preventScroll: true})
+    $data.probes = []
 
     const checks = [
       ['Reversing moves the same row elements', reversed],
       ['Swapping two rows moves the same row elements', swapped],
-      ['No row context is created again or destroyed', $data.created === 4 && $data.destroyed === 0],
+      ['No row context is created again or destroyed', kept],
+      ['Components in moved rows keep their state and still work', working],
+      ['Adding a row keeps the other rows', added],
     ]
+    // Other browsers cannot keep the focus.
+    if ('moveBefore' in Element.prototype) {
+      checks.push(['An input in a moved row keeps its focus', focused])
+    }
     const count = checks.filter(([, passed]) => passed).length
     const passed = count === checks.length
     $data.checks = checks
@@ -113,6 +155,11 @@
   }
   .body {
     margin-top: 0.6rem;
+  }
+  .probes {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
   }
   .case {
     border: 1px solid #ccc;
