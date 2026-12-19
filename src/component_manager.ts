@@ -237,13 +237,13 @@ const createComponentConstructor = (
     static def = def
 
     #live = false
+    #content = frag.cloneNode(true) as DocumentFragment
     _root = this.attachShadow(shadowRootOpts)
     _internals = webComponentOpts.internals ? this.attachInternals() : undefined
 
     constructor() {
       super()
 
-      this._root.append(frag.cloneNode(true))
       plugins.construct(this.#params)
     }
 
@@ -256,6 +256,11 @@ const createComponentConstructor = (
       if (!this.#live) {
         this.#live = true
         plugins[CONNECTED](this.#params)
+        // Child components connect as soon as the content is added.  By now the directives on them are set
+        // up, so a child has the values passed with `?` before its own effects run.
+        //
+        // The content is only added once.  If the element is removed and put back, this adds nothing.
+        this._root.append(this.#content)
         await super[CONNECTED]?.()
       } else {
         // A browser with `moveBefore` calls this itself when the component has one.
@@ -299,6 +304,7 @@ const createComponentConstructor = (
         man,
         el: this,
         root: this._root,
+        content: this.#content,
       }
     }
   }

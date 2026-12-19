@@ -121,7 +121,7 @@ export default {
     }
   },
 
-  [CONNECTED]({Com, man, el, root}: UpgradedPluginCallbackBuilderParams) {
+  [CONNECTED]({Com, man, el, root, content}: UpgradedPluginCallbackBuilderParams) {
     return () => {
       const ctx = createContext(man, el, root, makeContextData(Com, el))
       ObjectAssign(el, {
@@ -130,7 +130,9 @@ export default {
         $effect(fn: EffectFunc) { ctx.effect(fn, '$effect') }
       })
 
-      walkChildren(ctx, root)
+      // The content moves to the root after the first connect, so look there if the element was removed and
+      // put back.
+      walkChildren(ctx, root.hasChildNodes() ? root : content)
     }
   },
 
@@ -211,5 +213,6 @@ type UpgradedPluginCallbackBuilderParams = {
   Raw: RawComponentConstructor
   el: UpgradeComponent
   root: ShadowRoot
+  content: DocumentFragment
   man: ComponentManager
 }

@@ -3,13 +3,11 @@ import type {
   Plugin,
   PluginParseParams,
   PluginConstructParams,
-  PluginCallbackBuilderParams,
   QueryableRoot,
   ComponentIdentity,
   ComponentManager,
   ComponentDef,
 } from './reference.ts'
-import { CONNECTED } from './reference.ts'
 import {
   isString,
   ArrayFrom,
@@ -41,12 +39,6 @@ export default {
     }
 
     observeMutations(root, el => loadLazyElements(man, el))
-  },
-
-  // Runs after PluginReactive has removed the elements of branch directives, so that a component inside
-  // a hidden `*if` is not loaded.  The observer above handles elements which are added later.
-  [CONNECTED]({man, root}: PluginCallbackBuilderParams) {
-    return () => loadLazyElements(man, root)
   },
 } as Plugin
 

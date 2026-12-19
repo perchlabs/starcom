@@ -24,6 +24,8 @@ export type PluginCallbackBuilderParams = {
   Raw: RawComponentConstructor,
   el: WebComponent,
   root: ShadowRoot,
+  // A copy of the template content.  It becomes empty when it's added to root because its elements are transferred.
+  content: DocumentFragment,
   man: ComponentManager,
 }
 

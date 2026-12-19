@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,151 raw and 9,940 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,169 raw and 9,957 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -26,7 +26,6 @@ In suggested order within each group.
 | B18 | `@import url(...)` and `@import "x.css"` use the folder of the page | |
 | B19 | Text in a style or script which looks like an import is changed | |
 | B20 | `?style` changes the name of a CSS variable with capitals | |
-| B21 | A component starts with the default instead of the value passed with `?` | +17 / +10 |
 | **Needs a decision** | | |
 | D1 | Putting a removed component back breaks it | about +312 / +160 to keep its state |
 | D2 | Setting a param property early fails | |
@@ -121,16 +120,6 @@ In the component file `/sub/my-comp.html`, both `@import url("./x.css")` and `@i
 **Cause:** `bindStyle` in [_attribute.ts](../src/PluginReactive/directives/_attribute.ts) converts every name with `camelToKebab`.
 
 **Fix (not tested):** keep names which start with `--`.
-
-### B21. A component starts with the default instead of the value passed with `?`
-
-With `<my-child ?count="n" @count="n = $event.count">`, a child which sends `count` in an effect first sends its default.  This overwrites `n`, so the value which was passed in is lost.  It only happens when the child is defined before its parent, and the parent's element is already on the page when the parent gets defined.  With the parent defined first, or created later, it works.
-
-**Cause:** the parent adds its content in its constructor, while it is already connected.  The child then connects before the parent does, so the child's effects run before the effect of `?count` has set the attribute.
-
-**Fix:** in [_attribute.ts](../src/PluginReactive/directives/_attribute.ts), also set the attribute at once, before the effect is scheduled.  The expression then runs twice at the start, so check that this does not matter for one which calls a function.
-
-Until then, a component can skip the first run of its effect, as the counter in [test-data.html](../dist/components/tests/test-data.html) does.
 
 ## Decisions needed
 

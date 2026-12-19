@@ -60,15 +60,9 @@
       increaseLocal() { this.$data.local++ }
 
       connectedCallback() {
-        let isFirst = true
         this.$effect(() => {
-          const {count} = this.$data
-          // Only changes are sent, because the first run can be before the value is passed in.
-          if (!isFirst) {
-            // Custom event classes have better ergonomics on the receiving end.
-            this.dispatchEvent(new CountEvent(count))
-          }
-          isFirst = false
+          // Custom event classes have better ergonomics on the receiving end.
+          this.dispatchEvent(new CountEvent(this.$data.count))
         })
       }
     }
@@ -116,6 +110,9 @@
   <template *use="reader" class="reader"></template>
 </div>
 
+<!-- The component for this is defined after its element is added. -->
+<div class="late" hidden></div>
+
 <h4>Try it</h4>
 <meta $outer=5>
 <button @click="outer++">Increase the parameter of the first counter</button>
@@ -128,6 +125,14 @@ Outside it is <b %%outer></b>
 
 <script>
   const DELAY = 200
+
+  const LATE = 'test-data-late'
+  const LATE_CONTENT = `
+    <meta $given=5>
+    <test-data-counter class="given" ?count="given" @count="given = $event.count"></test-data-counter>
+    <test-data-counter class="below" ?count="below"></test-data-counter>
+    <meta $below=7>
+  `
 
   const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
 
@@ -192,6 +197,19 @@ Outside it is <b %%outer></b>
     await wait()
     const stillSaves = localStorage.getItem('*com-test-data-reader-saved') === `${next}`
 
+    const late = document.createElement(LATE)
+    this.$querySelector('.late').append(late)
+    if (!customElements.get(LATE)) {
+      const template = document.createElement('template')
+      template.setAttribute('*com', LATE)
+      template.innerHTML = LATE_CONTENT
+      document.body.append(template)
+    }
+    await wait()
+    const lateGiven = late.$data?.given === 5 && late.$querySelector('.given').count === 5
+    const below = late.$querySelector?.('.below').count === 7
+    late.remove()
+
     $data.testing = false
 
     return [
@@ -206,6 +224,8 @@ Outside it is <b %%outer></b>
       ['.calc data follows the data it uses', calculated],
       ['A component which reads its data when it starts is not replaced when that changes', kept],
       ['Such a component inside an *if still saves its .save data', stillSaves],
+      ['A component has the value which is passed with ? when its effects start', lateGiven],
+      ['A value which is passed with ? can be declared further down', below],
     ]
   }
 </script>
