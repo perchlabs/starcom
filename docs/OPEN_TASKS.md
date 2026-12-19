@@ -6,9 +6,9 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from 21,653 bytes raw and 9,697 gzipped, each measured on its own.  Measure again before relying on them.
+- **Sizes** are raw / gzip differences from 21,664 bytes raw and 9,720 gzipped, each measured on its own.  Measure again before relying on them.
 
-B2–B17, I1 and the size changes together give **21,790 raw (+137) and 9,756 gzipped (+59)**.
+The bugs, I1 and the size changes together give **+119 raw and +58 gzipped**.
 
 ## Summary
 
@@ -23,7 +23,6 @@ In suggested order within each group.
 | B5 | Imports break inline components | +18 / +12 |
 | B6 | A JSON script is run as the component's module | +18 / +11 |
 | **Wrong result** | | |
-| B7 | An error in one effect stops other updates | +19 / +4 |
 | B8 | `.save` of `undefined` breaks the variable for good | +4 / +3 |
 | B9 | Reordering `*each` rows breaks components inside them, and loses focus | +71 / +35 |
 | B10 | `:key` reads an outer variable of the same name | +2 / +3 |
@@ -92,19 +91,6 @@ If `<script type="application/json">` comes first, the component is never define
 **Cause:** `processFragment` in [component_manager.ts](../src/component_manager.ts) takes the first script of any type.
 
 **Fix:** select `script:not([type*=json])`.
-
-### B7. An error in one effect stops other updates
-
-```html
-<meta $n=0 ()="if (n == 1) throw Error()">
-<button @click="n++"></button> <b %%n></b>
-```
-
-After a click, `<b>` still shows 0.
-
-**Cause:** an error leaves the signal library's `flush`, which drops the effects still in its queue.
-
-**Fix:** catch and log errors in `ctx.effect` in [context.ts](../src/PluginReactive/context.ts).
 
 ### B8. `.save` of `undefined` breaks the variable for good
 

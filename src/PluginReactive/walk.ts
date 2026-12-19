@@ -1,7 +1,7 @@
 import type {
   DirectiveDef,
 } from '../reference.ts'
-import { DIR_OP } from '../reference.ts'
+import { DIR_FULL, DIR_OP } from '../reference.ts'
 import type {
   Context,
   ContextableNode,
@@ -56,6 +56,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   if (isContainer) {
     for (const [key, handler] of branchDirs) {
       if (def = pullDir(el, key)) {
+        ctx.label = def[DIR_FULL]
         return handler(ctx, el, def)
       }
     }
@@ -76,7 +77,11 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   }
 
   // At this point nothing has been changed yet.
-  const run = (runDefs: RunDefinition[]) => runDefs.forEach(([def, handler]) => handler(ctx, el, def))
+  const run = (runDefs: RunDefinition[]) => runDefs.forEach(([def, handler]) => {
+    // Labels the current lifecycle for effect logging.
+    ctx.label = def[DIR_FULL]
+    handler(ctx, el, def)
+  })
   run(runPre)
   if (isContainer) {
     walkChildren(ctx.content ?? ctx, el)

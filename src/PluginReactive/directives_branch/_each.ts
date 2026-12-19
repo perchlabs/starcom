@@ -3,7 +3,7 @@ import type {
   BranchDirectiveHandler,
   DataRecord,
 } from '../reference.ts'
-import { isObject, isArray, pullAttr, logError, logWarn } from '../../common.ts'
+import { isObject, isArray, pullAttr, logWarn } from '../../common.ts'
 import { swapForAnchor, nextWalkable } from '../utils.ts'
 
 const forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/
@@ -95,45 +95,41 @@ export const _each: BranchDirectiveHandler = (
   let keyMap = new Map<unknown, Context>()
 
   ctxRoot.effect(() => {
-    try {
-      const prevKeyMap = keyMap
-      const nextKeyMap = new Map<unknown, Context>()
+    const prevKeyMap = keyMap
+    const nextKeyMap = new Map<unknown, Context>()
 
-      const nextCtxs = createDataArr(ctxRoot.eval(sourceExp)).map((data, index) => {
-        const key = keyExp ? ctxRoot.eval(keyExp, data) : index
-        let ctx = prevKeyMap.get(key)
-        if (ctx) {
-          // Taken out, so that a repeated key gets a row of its own.
-          prevKeyMap.delete(key)
-          for (const k in data) {
-            ctx.data[k] = data[k]
-          }
-        } else {
-          ctx = ctxRoot.scope(el, data)
+    const nextCtxs = createDataArr(ctxRoot.eval(sourceExp)).map((data, index) => {
+      const key = keyExp ? ctxRoot.eval(keyExp, data) : index
+      let ctx = prevKeyMap.get(key)
+      if (ctx) {
+        // Taken out, so that a repeated key gets a row of its own.
+        prevKeyMap.delete(key)
+        for (const k in data) {
+          ctx.data[k] = data[k]
         }
-        nextKeyMap.set(key, ctx)
-        return ctx
-      })
-
-      const kept = new Set(nextCtxs)
-      ctxs.forEach(ctx => kept.has(ctx) || ctx.teardown())
-
-      // Place the rows from the last one backwards.  A row which is already right before the
-      // following one stays, a moved row is moved and a new row is mounted.
-      let ref: ChildNode = anchor
-      for (let i = nextCtxs.length; i--;) {
-        const ctx = nextCtxs[i]
-        if (ctx.end.nextSibling !== ref) {
-          ctx.mount(ref)
-        }
-        ref = ctx.start
+      } else {
+        ctx = ctxRoot.scope(el, data)
       }
+      nextKeyMap.set(key, ctx)
+      return ctx
+    })
 
-      ctxs = nextCtxs
-      keyMap = nextKeyMap
-    } catch (e) {
-      logError('[*each] ', e)
+    const kept = new Set(nextCtxs)
+    ctxs.forEach(ctx => kept.has(ctx) || ctx.teardown())
+
+    // Place the rows from the last one backwards.  A row which is already right before the
+    // following one stays, a moved row is moved and a new row is mounted.
+    let ref: ChildNode = anchor
+    for (let i = nextCtxs.length; i--;) {
+      const ctx = nextCtxs[i]
+      if (ctx.end.nextSibling !== ref) {
+        ctx.mount(ref)
+      }
+      ref = ctx.start
     }
+
+    ctxs = nextCtxs
+    keyMap = nextKeyMap
   })
 
   return next

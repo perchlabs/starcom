@@ -10,7 +10,6 @@ import {
   ObjectEntriesEach,
   camelToKebab,
   split,
-  logError,
 } from '../../common.ts'
 
 export const _attribute: DirectiveHandler = (
@@ -38,17 +37,13 @@ export const _attribute: DirectiveHandler = (
   // General attribute binding
   const exprReal = exp || attrName
   ctx.effect(() => {
-    try {
-      const value = ctx.eval(exprReal)
+    const value = ctx.eval(exprReal)
 
-      // False, null and undefined remove the attribute.  Other values set it, including 0 and ''.
-      if (value == null || value === false) {
-        el.removeAttribute(attrName)
-      } else {
-        el.setAttribute(attrName, value === true ? '' : `${value}`)
-      }
-    } catch (e) {
-      logError(`[?${attrName}] `, e)
+    // False, null and undefined remove the attribute.  Other values set it, including 0 and ''.
+    if (value == null || value === false) {
+      el.removeAttribute(attrName)
+    } else {
+      el.setAttribute(attrName, value === true ? '' : `${value}`)
     }
   })
 }
@@ -58,28 +53,24 @@ export const bindClass = (ctx: Context, el: Element, exp: string): undefined => 
   const originalClasses = split(el.getAttribute('class') ?? '')
 
   ctx.effect(() => {
-    try {
-      const value = ctx.eval(exp)
+    const value = ctx.eval(exp)
 
-      // Start with original classes
-      const classes = new Set(originalClasses)
+    // Start with original classes
+    const classes = new Set(originalClasses)
 
-      if (isObject(value)) {
-        ObjectEntriesEach(value, ([cls, condition]) => {
-          if (condition) {
-            classes.add(cls)
-          }
-        })
-      } else if (isString(value)) {
-        // String (from ternary or direct expression): "bg-blue text-white"
-        split(value).forEach(c => classes.add(c))
-      }
-
-      // Apply the final class list
-      el.setAttribute('class', ArrayFrom(classes).join(' '))
-    } catch (e) {
-      logError('[?class] ', e)
+    if (isObject(value)) {
+      ObjectEntriesEach(value, ([cls, condition]) => {
+        if (condition) {
+          classes.add(cls)
+        }
+      })
+    } else if (isString(value)) {
+      // String (from ternary or direct expression): "bg-blue text-white"
+      split(value).forEach(c => classes.add(c))
     }
+
+    // Apply the final class list
+    el.setAttribute('class', ArrayFrom(classes).join(' '))
   })
 }
 
@@ -88,26 +79,22 @@ const bindStyle = (ctx: Context, el: Element & ElementCSSInlineStyle, exp: strin
   const originalStyle = el.getAttribute('style') || ''
 
   ctx.effect(() => {
-    try {
-      const value = ctx.eval(exp)
+    const value = ctx.eval(exp)
 
-      // Restore original styles first
-      el.setAttribute('style', originalStyle)
+    // Restore original styles first
+    el.setAttribute('style', originalStyle)
       
-      if (isString(value)) {
-        // String: "color: red; font-size: 14px"
-        el.style.cssText = `${originalStyle}; ${value}`
-      } else if (isObject(value)) {
-        // Object: { color: 'red', fontSize: '14px' }
-        ObjectEntriesEach(value, ([prop, val]) => {
-          if (val != null) {
-            // Convert camelCase to kebab-case (fontSize -> font-size)
-            el.style.setProperty(camelToKebab(prop), `${val}`)
-          }
-        })
-      }
-    } catch (e) {
-      logError('[?style] ', e)
+    if (isString(value)) {
+      // String: "color: red; font-size: 14px"
+      el.style.cssText = `${originalStyle}; ${value}`
+    } else if (isObject(value)) {
+      // Object: { color: 'red', fontSize: '14px' }
+      ObjectEntriesEach(value, ([prop, val]) => {
+        if (val != null) {
+          // Convert camelCase to kebab-case (fontSize -> font-size)
+          el.style.setProperty(camelToKebab(prop), `${val}`)
+        }
+      })
     }
   })
 }

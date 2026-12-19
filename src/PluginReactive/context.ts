@@ -32,6 +32,7 @@ import {
   cloneTemplateContent,
   removeBetween,
   logWarn,
+  logError,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
@@ -153,19 +154,19 @@ const makeContext = (
       }
     },
 
-    schedule(fn) {
+    schedule(fn, label = ctx.label) {
       setTimeout(() => {
         if (!dead) {
-          fn()
+          attempt(fn, label)
         }
       })
     },
 
-    effect(fn) {
+    effect(fn, label = ctx.label) {
       ctx.schedule(() => {
         // Only a function is a cleanup.  Anything else, such as a promise, is ignored.
         ctx.onTeardown(createEffect(() => {
-          const result: unknown = fn()
+          const result = attempt(fn, label)
           return isFunction(result) ? result : undefined
         }))
       })
@@ -253,6 +254,19 @@ const makeContext = (
   siblings?.add(ctx)
 
   return ctx
+}
+
+// Run `fn` and log its error, so that it cannot stop other effects.  A returned promise is ignored.
+const attempt = (fn: () => unknown, label?: string) => {
+  try {
+    return fn()
+  } catch (e) {
+    if (label) {
+      logError(`[${label}]`, e)
+    } else {
+      logError(e)
+    }
+  }
 }
 
 const createFallbackProxy = (data: DataRecord, parent: DataRecord) =>

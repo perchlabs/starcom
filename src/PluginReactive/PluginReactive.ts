@@ -128,7 +128,7 @@ export default {
       ObjectAssign(el, {
         [ContextIndex]: ctx,
         get [DataIndex]() { return ctx.data },
-        $effect(fn: EffectFunc) { ctx.effect(fn) }
+        $effect(fn: EffectFunc) { ctx.effect(fn, '$effect') }
       })
 
       walkChildren(ctx, root)

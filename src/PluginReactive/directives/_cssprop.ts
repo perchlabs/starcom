@@ -5,7 +5,6 @@ import {
   isShadowRoot,
   createElement,
   isMetaElement,
-  logError,
 } from '../../common.ts'
 import {
   contextableParent,
@@ -41,19 +40,15 @@ export const _cssprop: DirectiveHandler = (
   }
 
   ctx.effect(() => {
-    try {
-      let value = ctx.eval(exprReal) as string
-      if (mods.has('escape')) {
-        value = `"${CSS.escape(value)}"`
-      }
+    let value = ctx.eval(exprReal) as string
+    if (mods.has('escape')) {
+      value = `"${CSS.escape(value)}"`
+    }
 
-      if (style) {
-        style.textContent = `${metaScope} { ${propName}: ${value}; }`
-      } else {
-        (el as HTMLElement)?.style.setProperty(propName, value)
-      }
-    } catch (e) {
-      logError(`[${propName}] `, e)
+    if (style) {
+      style.textContent = `${metaScope} { ${propName}: ${value}; }`
+    } else {
+      (el as HTMLElement)?.style.setProperty(propName, value)
     }
   })
 }
