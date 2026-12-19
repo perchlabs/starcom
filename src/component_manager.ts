@@ -233,13 +233,7 @@ const createComponentConstructor = (
       super()
 
       this._root.append(frag.cloneNode(true))
-      plugins.construct({
-        man,
-        Com,
-        Raw,
-        el: this,
-        root: this._root,
-      })
+      plugins.construct(this.#params)
     }
 
     async [ATTRIBUTE_CHANGED](...params: Parameters<AttributeChangedCallback>) {
