@@ -1,6 +1,5 @@
 import {
   FILE_POSTFIX,
-  DIR_POSTFIX,
   CONSTRUCTOR,
 } from './reference.ts'
 import type {
@@ -58,7 +57,8 @@ export const ObjectEntriesEach = <T>(
 ): void => ObjectEntries(obj).forEach(each)
 
 
-export const reComponentPath = new RegExp(`.*?(([a-z]+)(\-[a-z0-9]+)+)(${FILE_POSTFIX}|${DIR_POSTFIX})$`)
+// The last group is the postfix: `.html` or nothing for a file, and `/` for a directory.
+export const reComponentPath = new RegExp(`.*?(([a-z]+)(\-[a-z0-9]+)+)(${FILE_POSTFIX}|/)?$`)
 export const isValidComponentPath = (path: string) => reComponentPath.test(path)
 export const isValidComponentName = (v: string) => /^[a-z]+(-[a-z0-9]+)+$/i.test(v)
 export const isSimplePath = (v: string) => v.startsWith('./') || v.startsWith('/')

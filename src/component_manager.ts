@@ -19,7 +19,6 @@ import type {
 } from './reference.ts'
 import {
   FILE_POSTFIX,
-  DIR_POSTFIX,
 
   ATTRIBUTE_CHANGED,
   CONNECTED,
@@ -79,8 +78,9 @@ export default (pluginsRaw: Plugin[]) => {
       }
 
       const [,name,,, postfix] = matches
-      if (postfix === DIR_POSTFIX) {
-        url += `/${name}${FILE_POSTFIX}`
+      // `/my-component` is `/my-component.html`, and `/my-component/` is `/my-component/my-component.html`.
+      if (postfix !== FILE_POSTFIX) {
+        url += (postfix ? name : '') + FILE_POSTFIX
       }
 
       return {

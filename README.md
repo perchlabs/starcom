@@ -406,7 +406,7 @@ You can use the `source` tag inside of any component to declaratively import com
 
 ```html
 <template *com="my-component">
-  <source src="/components/other-component.html">
+  <source src="/components/other-component">
 
   <header>Content</header>
   <other-component></other-component>
@@ -419,9 +419,11 @@ You can use the `source` tag inside of any component to declaratively import com
 <div>This is another component.</div>
 ```
 
+A path without an extension is a `.html` file.  You may also write the extension.  A path which ends with `/` is a [directory](#importing-components-as-directory).
+
 You may use an [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) for component paths.
 
-Paths which start with `./` or `../` are relative to the component file they are used in, or to the page when the component is not from a file.  This also applies to `this.$import('./other-component.html')`.
+Paths which start with `./` or `../` are relative to the component file they are used in, or to the page when the component is not from a file.  This also applies to `this.$import('./other-component')`.
 
 Use a `base` element to reduce redundancy.  Settings on `base` are sticky until the next `base`.
 
@@ -433,10 +435,10 @@ Use a `base` element to reduce redundancy.  Settings on `base` are sticky until 
 }</script>
 
 <template *com>
-  <source src="@com/widget-component-one.html">
+  <source src="@com/widget-component-one">
   <base href="@com/">
-  <source src="widget-component-two.html">
-  <source src="widget-component-three.html">
+  <source src="widget-component-two">
+  <source src="widget-component-three">
 
   <widget-component-one></widget-component-one>
   <widget-component-two></widget-component-two>
@@ -454,10 +456,10 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
 }</script>
 
 <template *com>
-  <source src="widget-component-one.html" lazy>
+  <source src="widget-component-one" lazy>
   <base href="@com/" lazy>
-  <source src="widget-component-two.html">
-  <source src="widget-component-three.html">
+  <source src="widget-component-two">
+  <source src="widget-component-three">
 
   <widget-component-one></widget-component-one>
   <widget-component-two></widget-component-two>
@@ -467,18 +469,18 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
 
 ### Importing Components As Directory
 
-Components can be specified as directory by using suffix `.starcom`.  This is useful for bundling libraries, themes and data files into an easily redistributable component.
+A component can be a directory.  End its path with `/` to import it.  This is useful for bundling libraries, themes and data files into an easily redistributable component.
 
 ```html
 <template *com>
-  <!-- To specify a component directory end with .starcom -->
-  <source src="/components/complex-component.starcom">
+  <!-- The `/` at the end makes it a directory. -->
+  <source src="/components/complex-component/">
 </template>
 ```
 
-The component will be a `.html` file with the same name as the `.starcom` directory.
+The component is a `.html` file with the same name as its directory.
 ```
-@com/complex-component.starcom/
+@com/complex-component/
 +-- complex-component.html
 +-- important_library.js
 +-- data_theme.css
@@ -486,7 +488,7 @@ The component will be a `.html` file with the same name as the `.starcom` direct
 ```
 
 ```html
-<!-- /components/complex-component.starcom/complex-component.html -->
+<!-- /components/complex-component/complex-component.html -->
 
 <header>This component does a lot of complicated things.</header>
 <main></main>
@@ -522,7 +524,7 @@ A server can put component files into the page, which saves a request for each o
 </template>
 ```
 
-The component is named `my-component` and works as if it had been loaded from that path.  A `source` tag for the same file does not fetch it again.  Directory components (`.starcom`) and [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) paths can be used too.
+The component is named `my-component` and works as if it had been loaded from that path.  A `source` tag for the same file does not fetch it again.  Paths without an extension, directories (`/`) and [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) paths can be used too.
 
 In a template without a path, relative imports are resolved against the page, or against the component file which the template is in.
 
