@@ -1,18 +1,14 @@
 <base href="@com/games/">
 <source src="counter-game.html">
-<source src="slot-game.html">
 <source src="pipe-game.html">
 
 <meta
   $games="[
     ['counter', '🔢', 'Counter Game'],
-    ['slot', '🔲', 'Slot Game'],
     ['pipe', '🚰', 'Pipe Game'],
   ]"
   $selected.save="'counter'"
   $count=5
-  $rows.save=4
-  $cols.save=4
 >
 
 <menu>
@@ -25,7 +21,12 @@
   </button>
 </menu>
 
-<section *if="selected === 'counter'">
+<section *if="selected === 'pipe'">
+  <pipe-game></pipe-game>
+</section>
+
+<!-- Also shown when the remembered game does not exist anymore. -->
+<section *else>
   <div>
     <button @click="count++">Click: <meta %%count></button>
   </div>
@@ -36,25 +37,6 @@
     @count="count = $event.count">
   </counter-game>
   <counter-game></counter-game>
-</section>
-
-<section *else-if="selected === 'slot'">
-  <header>
-    Game Size:
-    <input ?value="rows" @input="rows = parseInt($event.target.value)">
-    x
-    <input ?value="cols" @input="cols = parseInt($event.target.value)">
-  </header>
-
-  <slot-game ?rows ?cols>
-    <div slot="0:3">
-      HERE
-    </div>
-  </slot-game>
-</section>
-
-<section *else-if="selected === 'pipe'">
-  <pipe-game></pipe-game>
 </section>
 
 <style>
@@ -94,14 +76,5 @@
         font-size: 1.8rem;
       }
     }
-  }
-
-  header {
-    margin-bottom: 10px;
-  }
-
-  input {
-    width: 3rem;
-    text-align: center;
   }
 </style>
