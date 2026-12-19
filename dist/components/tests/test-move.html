@@ -1,7 +1,6 @@
-  <!--
-  Moving a component in one step, such as with `append`, must not stop it or reset its state.  The
-  checks run once when the route is shown.  To try it by hand, click the counter and move it: the
-  count must stay and the button must still work.
+<!--
+  Moving a component in one step, such as with `append`, must not stop it or reset its state.  To try
+  it by hand, click the counter and move it: the count must stay and the button must still work.
 -->
 <template *com="test-move-counter">
   <meta $count=0>
@@ -26,35 +25,11 @@
   </script>
 </template>
 
-<meta
-  $open.save=false
-  $summary="'running…'"
-  $state="'running'"
-  $checks="[]"
->
-
-<button class="toggle" @click="open = !open">
-  <meta %%="open ? '▾' : '▸'">
-  Moving components
-  <span ?class="state" %%summary></span>
-</button>
-
-<div class="body" ?hidden="!open">
-  <section class="case" *each="[label, passed] in checks">
-    <h4>
-      <span ?class="passed ? 'pass' : 'fail'" %%="passed ? '✓' : '✗'"></span>
-      <meta %%label>
-    </h4>
-  </section>
-
-  <section class="case">
-    <h4>Try it</h4>
-    <button @click="move()">Move</button>
-    <div class="boxes">
-      <div class="box"><test-move-counter></test-move-counter></div>
-      <div class="box"></div>
-    </div>
-  </section>
+<h4>Try it</h4>
+<button @click="move()">Move</button>
+<div class="boxes">
+  <div class="box"><test-move-counter></test-move-counter></div>
+  <div class="box"></div>
 </div>
 
 <script>
@@ -68,8 +43,7 @@
     this.$querySelectorAll('.box').find(box => !box.contains(el)).append(el)
   }
 
-  export async function connectedCallback() {
-    const {$data} = this
+  export async function run() {
     await wait()
     const el = this.$querySelector('test-move-counter')
     const [left, right] = this.$querySelectorAll('.box')
@@ -94,36 +68,17 @@
     left.after(right)
     left.append(el)
 
-    const checks = [
+    return [
       ['A moved component keeps its state and still works', moved],
       ['So does a component inside a moved element', movedInside],
       ['Only connectedMoveCallback runs for a move', calls === 'connected,moved'],
     ]
-    const count = checks.filter(([, passed]) => passed).length
-    const passed = count === checks.length
-    $data.checks = checks
-    $data.summary = `${count} / ${checks.length} passed ${passed ? '✓' : '✗'}`
-    $data.state = passed ? 'pass' : 'fail'
   }
 </script>
 
 <style>
   :host {
     display: block;
-  }
-  .toggle {
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  .body {
-    margin-top: 0.6rem;
-  }
-  .case {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 0.4rem 0.6rem;
-    margin-bottom: 0.6rem;
   }
   .boxes {
     display: flex;
@@ -138,16 +93,5 @@
   }
   h4 {
     margin: 0 0 0.3rem;
-  }
-  .pass {
-    color: green;
-  }
-  h4 > .pass {
-    font-size: 1.6em;
-    line-height: 1;
-    vertical-align: middle;
-  }
-  .fail {
-    color: red;
   }
 </style>

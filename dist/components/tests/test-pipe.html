@@ -1,7 +1,7 @@
 <!--
   A pipe (`|%%` text, `|!!` html) sends a value to a receiver (`#name` local, `##name` global).  The
-  checks run once when the route is shown, with their own senders and receivers.  Two receivers share
-  a name on purpose, so the console shows a warning about it.
+  checks have their own senders and receivers.  Two receivers share a name on purpose, so the console
+  shows a warning about it.
 -->
 <template *com="test-pipe-target">
   <h5>Inside another component</h5>
@@ -25,19 +25,6 @@
     }
   </style>
 </template>
-
-<meta
-  $open.save=false
-  $summary="'running…'"
-  $state="'running'"
-  $checks="[]"
->
-
-<button class="toggle" @click="open = !open">
-  <meta %%="open ? '▾' : '▸'">
-  Pipes and receivers
-  <span ?class="state" %%summary></span>
-</button>
 
 <!-- For the checks.  Removed when they are done. -->
 <meta
@@ -86,57 +73,46 @@
   <b #replaced><i ().once="track">before</i></b>
 </div>
 
-<div class="body" ?hidden="!open">
-  <section class="case" *each="[label, passed] in checks">
-    <h4>
-      <span ?class="passed ? 'pass' : 'fail'" %%="passed ? '✓' : '✗'"></span>
-      <meta %%label>
-    </h4>
-  </section>
+<h4>Try it</h4>
+<meta
+  $draft="'Hello <b>pipe</b>'"
+  $sent="{n: 1, text: draft}"
+  $message.calc="() => sent.text"
+  $line.calc="() => `<li value=${sent.n}>${sent.text}</li>`"
+  $show=true
+>
+<form @submit="(e) => { e.preventDefault(); sent = {n: sent.n + 1, text: draft} }">
+  <input ?value="draft" @input="draft = $event.target.value" aria-label="Message">
+  <button>Send</button>
+</form>
 
-  <section class="case">
-    <h4>Try it</h4>
-    <meta
-      $draft="'Hello <b>pipe</b>'"
-      $sent="{n: 1, text: draft}"
-      $message.calc="() => sent.text"
-      $line.calc="() => `<li value=${sent.n}>${sent.text}</li>`"
-      $show=true
-    >
-    <form @submit="(e) => { e.preventDefault(); sent = {n: sent.n + 1, text: draft} }">
-      <input ?value="draft" @input="draft = $event.target.value" aria-label="Message">
-      <button>Send</button>
-    </form>
+<!-- One message goes to every receiver.  The number makes a line differ from the one before it,
+     because a value which stays the same is not sent again. -->
+<meta |%%message="#try-text">
+<meta |!!message="#try-html">
+<meta |!!line.append="#try-log">
+<meta |%%message="#try-late">
+<meta |!!message="##test-pipe-message">
+<!-- A fetch result piped out of band.  Nothing is printed here. -->
+<div class="fetch" *get="/content.html" |!!="##test-pipe-fetched"></div>
 
-    <!-- One message goes to every receiver.  The number makes a line differ from the one before it,
-         because a value which stays the same is not sent again. -->
-    <meta |%%message="#try-text">
-    <meta |!!message="#try-html">
-    <meta |!!line.append="#try-log">
-    <meta |%%message="#try-late">
-    <meta |!!message="##test-pipe-message">
-    <!-- A fetch result piped out of band.  Nothing is printed here. -->
-    <div class="fetch" *get="/content.html" |!!="##test-pipe-fetched"></div>
+<div class="receivers">
+  <span>Text</span>
+  <div class="box" #try-text></div>
 
-    <div class="receivers">
-      <span>Text</span>
-      <div class="box" #try-text></div>
+  <span>HTML</span>
+  <div class="box" #try-html></div>
 
-      <span>HTML</span>
-      <div class="box" #try-html></div>
+  <span>Append</span>
+  <ol class="box" #try-log></ol>
 
-      <span>Append</span>
-      <ol class="box" #try-log></ol>
+  <!-- Gets the latest message when it is back. -->
+  <button @click="show = !show" %%="show ? 'Remove' : 'Restore'"></button>
+  <div class="box" *if="show" #try-late></div>
+  <div class="box gone" *else>no receiver</div>
 
-      <!-- Gets the latest message when it is back. -->
-      <button @click="show = !show" %%="show ? 'Remove' : 'Restore'"></button>
-      <div class="box" *if="show" #try-late></div>
-      <div class="box gone" *else>no receiver</div>
-
-      <span>Global</span>
-      <test-pipe-target></test-pipe-target>
-    </div>
-  </section>
+  <span>Global</span>
+  <test-pipe-target></test-pipe-target>
 </div>
 
 <script>
@@ -149,12 +125,11 @@
     return () => setTimeout(() => this.$data.stopped++)
   }
 
-  export async function connectedCallback() {
+  export async function run() {
     const {$data} = this
     const get = selector => this.$querySelector(selector)
     const has = (selector, text) => get(selector)?.textContent === text
-    // The page is still busy with starting the other tests.
-    await wait(1000)
+    await wait()
 
     const replacesText = has('#text', 'a')
     const plain = has('#plain', '<i>x</i>') && !get('#plain').children.length
@@ -199,7 +174,7 @@
 
     $data.testing = false
 
-    const checks = [
+    return [
       ['Text replaces the content of its receiver, again on each change', text],
       ['|%% sends markup as text', plain],
       ['|!! sends markup as HTML', html],
@@ -214,31 +189,12 @@
       ['A global receiver is reached from another component', global],
       ['An unnamed pipe sends a fetch result, and prints nothing itself', fetched],
     ]
-    const count = checks.filter(([, passed]) => passed).length
-    const passed = count === checks.length
-    $data.checks = checks
-    $data.summary = `${count} / ${checks.length} passed ${passed ? '✓' : '✗'}`
-    $data.state = passed ? 'pass' : 'fail'
   }
 </script>
 
 <style>
   :host {
     display: block;
-  }
-  .toggle {
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  .body {
-    margin-top: 0.6rem;
-  }
-  .case {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 0.4rem 0.6rem;
-    margin-bottom: 0.6rem;
   }
   h4 {
     margin: 0 0 0.3rem;
@@ -274,16 +230,5 @@
   .gone {
     color: gray;
     border-style: dashed;
-  }
-  .pass {
-    color: green;
-  }
-  h4 > .pass {
-    font-size: 1.6em;
-    line-height: 1;
-    vertical-align: middle;
-  }
-  .fail {
-    color: red;
   }
 </style>

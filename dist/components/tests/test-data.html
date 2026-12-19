@@ -1,6 +1,6 @@
 <!--
   Each kind of component data: parameters, local, synchronized, persistent and calculated.  The checks
-  run once when the route is shown, on their own counters.  To try it by hand, use the two counters:
+  have their own counters.  To try it by hand, use the two counters:
   only the synchronized and the persistent number change in both, and the persistent one is still there
   after a reload.
 -->
@@ -97,19 +97,6 @@
   </style>
 </template>
 
-<meta
-  $open.save=false
-  $summary="'running…'"
-  $state="'running'"
-  $checks="[]"
->
-
-<button class="toggle" @click="open = !open">
-  <meta %%="open ? '▾' : '▸'">
-  Component data
-  <span ?class="state" %%summary></span>
-</button>
-
 <!-- For the checks.  Removed when they are done. -->
 <meta $testing=true $given=5>
 <div *if="testing" hidden>
@@ -117,36 +104,24 @@
   <test-data-counter class="plain" name="plain" count="3"></test-data-counter>
 </div>
 
-<div class="body" ?hidden="!open">
-  <section class="case" *each="[label, passed] in checks">
-    <h4>
-      <span ?class="passed ? 'pass' : 'fail'" %%="passed ? '✓' : '✗'"></span>
-      <meta %%label>
-    </h4>
-  </section>
+<h4>Try it</h4>
+<meta $outer=5>
+<button @click="outer++">Increase the parameter of the first counter</button>
+Outside it is <b %%outer></b>
 
-  <section class="case">
-    <h4>Try it</h4>
-    <meta $outer=5>
-    <button @click="outer++">Increase the parameter of the first counter</button>
-    Outside it is <b %%outer></b>
-
-    <div class="counters">
-      <test-data-counter name="First" ?count="outer" @count="outer = $event.count"></test-data-counter>
-      <test-data-counter name="Second"></test-data-counter>
-    </div>
-  </section>
+<div class="counters">
+  <test-data-counter name="First" ?count="outer" @count="outer = $event.count"></test-data-counter>
+  <test-data-counter name="Second"></test-data-counter>
 </div>
 
 <script>
   const DELAY = 200
 
-  const wait = (ms = DELAY) => new Promise(resolve => setTimeout(resolve, ms))
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
 
-  export async function connectedCallback() {
+  export async function run() {
     const {$data} = this
-    // The page is still busy with starting the other tests.
-    await wait(1000)
+    await wait()
     const bound = this.$querySelector('.bound')
     const plain = this.$querySelector('.plain')
 
@@ -198,7 +173,7 @@
 
     $data.testing = false
 
-    const checks = [
+    return [
       ['Attributes set the parameters, and .int makes a number', params],
       ['A parameter without an attribute has its default value', defaults],
       ['A parameter follows the value which is passed with ?', given],
@@ -209,31 +184,12 @@
       ['.save data is too, and is written to the local storage', persistent],
       ['.calc data follows the data it uses', calculated],
     ]
-    const count = checks.filter(([, passed]) => passed).length
-    const passed = count === checks.length
-    $data.checks = checks
-    $data.summary = `${count} / ${checks.length} passed ${passed ? '✓' : '✗'}`
-    $data.state = passed ? 'pass' : 'fail'
   }
 </script>
 
 <style>
   :host {
     display: block;
-  }
-  .toggle {
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  .body {
-    margin-top: 0.6rem;
-  }
-  .case {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 0.4rem 0.6rem;
-    margin-bottom: 0.6rem;
   }
   .counters {
     display: flex;
@@ -243,16 +199,5 @@
   }
   h4 {
     margin: 0 0 0.3rem;
-  }
-  .pass {
-    color: green;
-  }
-  h4 > .pass {
-    font-size: 1.6em;
-    line-height: 1;
-    vertical-align: middle;
-  }
-  .fail {
-    color: red;
   }
 </style>

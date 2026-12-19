@@ -1,6 +1,6 @@
 <!--
   Content must be shown in the slot with its name, also when the content, the names or the slots
-  themselves change.  The checks run once when the route is shown.  To try it by hand, click the
+  themselves change.  To try it by hand, click the
   counter and use the buttons: the counter must keep its count and the empty cells show their name.
 -->
 <template *com="test-slot-grid">
@@ -43,10 +43,6 @@
 </template>
 
 <meta
-  $open.save=false
-  $summary="'running…'"
-  $state="'running'"
-  $checks="[]"
   $rows=2
   $cols=2
   $shift=0
@@ -55,42 +51,25 @@
   $clicks=0
 >
 
-<button class="toggle" @click="open = !open">
-  <meta %%="open ? '▾' : '▸'">
-  Slots
-  <span ?class="state" %%summary></span>
-</button>
-
-<div class="body" ?hidden="!open">
-  <section class="case" *each="[label, passed] in checks">
-    <h4>
-      <span ?class="passed ? 'pass' : 'fail'" %%="passed ? '✓' : '✗'"></span>
-      <meta %%label>
-    </h4>
-  </section>
-
-  <section class="case">
-    <h4>Try it</h4>
-    <div class="controls">
-      <button @click="moveCounter()">Move the counter</button>
-      <button @click="shift = (shift + 1) % cols">Rename the slots</button>
-      <button @click="rows = rows === 2 ? 3 : 2" %%="rows === 2 ? 'Add a row' : 'Remove the row'"></button>
-      <button @click="extra = !extra" %%="extra ? 'Remove the extra content' : 'Add extra content'"></button>
-    </div>
-
-    <test-slot-grid ?rows ?cols ?shift>
-      <button class="counter" ?slot="place" @click="clicks++">Clicked: <b %%clicks></b></button>
-      <b class="extra" *if="extra" slot="1:1">extra</b>
-      <!-- There is no slot for this until a row is added. -->
-      <b class="waiting" slot="2:0">third row</b>
-    </test-slot-grid>
-  </section>
+<h4>Try it</h4>
+<div class="controls">
+  <button @click="moveCounter()">Move the counter</button>
+  <button @click="shift = (shift + 1) % cols">Rename the slots</button>
+  <button @click="rows = rows === 2 ? 3 : 2" %%="rows === 2 ? 'Add a row' : 'Remove the row'"></button>
+  <button @click="extra = !extra" %%="extra ? 'Remove the extra content' : 'Add extra content'"></button>
 </div>
+
+<test-slot-grid ?rows ?cols ?shift>
+  <button class="counter" ?slot="place" @click="clicks++">Clicked: <b %%clicks></b></button>
+  <b class="extra" *if="extra" slot="1:1">extra</b>
+  <!-- There is no slot for this until a row is added. -->
+  <b class="waiting" slot="2:0">third row</b>
+</test-slot-grid>
 
 <script>
   const DELAY = 200
 
-  const wait = (ms = DELAY) => new Promise(resolve => setTimeout(resolve, ms))
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
 
   // Moves the counter to the next cell.
   export function moveCounter() {
@@ -100,10 +79,9 @@
     $data.place = `${Math.floor(next / $data.cols)}:${next % $data.cols}`
   }
 
-  export async function connectedCallback() {
+  export async function run() {
     const {$data} = this
-    // The page is still busy with starting the other tests.
-    await wait(1000)
+    await wait()
     const grid = this.$querySelector('test-slot-grid')
     const counter = this.$querySelector('.counter')
     const waiting = this.$querySelector('.waiting')
@@ -162,7 +140,7 @@
     $data.place = '0:0'
     $data.clicks = 0
 
-    const checks = [
+    return [
       ['Content is shown in the slot with its name', named],
       ['A slot without content shows its fallback', fallback],
       ['Content moves when its slot changes, and still works', moved],
@@ -170,11 +148,6 @@
       ['Content is shown when its slot is added, also a second time', addedAgain],
       ['Content can be added and removed with *if', conditional],
     ]
-    const count = checks.filter(([, passed]) => passed).length
-    const passed = count === checks.length
-    $data.checks = checks
-    $data.summary = `${count} / ${checks.length} passed ${passed ? '✓' : '✗'}`
-    $data.state = passed ? 'pass' : 'fail'
   }
 </script>
 
@@ -182,35 +155,10 @@
   :host {
     display: block;
   }
-  .toggle {
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  .body {
-    margin-top: 0.6rem;
-  }
-  .case {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 0.4rem 0.6rem;
-    margin-bottom: 0.6rem;
-  }
   .controls {
     margin-bottom: 0.6rem;
   }
   h4 {
     margin: 0 0 0.3rem;
-  }
-  .pass {
-    color: green;
-  }
-  h4 > .pass {
-    font-size: 1.6em;
-    line-height: 1;
-    vertical-align: middle;
-  }
-  .fail {
-    color: red;
   }
 </style>

@@ -1,7 +1,7 @@
 <!--
-  Reordering a keyed `*each` must move its rows, not rebuild them.  The checks run once when the
-  route is shown.  To try it by hand, type in some inputs, click some counters and reorder: the text
-  and the counters must follow their row and keep working, and no context may be created or destroyed.
+  Reordering a keyed `*each` must move its rows, not rebuild them.  To try it by hand, type in some
+  inputs, click some counters and reorder: the text and the counters must follow their row and keep
+  working, and no context may be created or destroyed.
 -->
 <template *com="test-each-counter">
   <meta $count=0>
@@ -9,48 +9,27 @@
 </template>
 
 <meta
-  $open.save=false
-  $summary="'running…'"
-  $state="'running'"
-  $checks="[]"
   $items="['Apple', 'Banana', 'Cherry', 'Date']"
   $created=0
   $destroyed=0
   $probes="[1, 2]"
 >
 
-<!-- For the focus check, because an input in the closed section cannot have focus.  Empty afterwards. -->
+<!-- For the focus check.  Empty afterwards. -->
 <div class="probes">
   <input *each="probe in probes" :key="probe" tabindex="-1">
 </div>
 
-<button class="toggle" @click="open = !open">
-  <meta %%="open ? '▾' : '▸'">
-  Reorder *each rows
-  <span ?class="state" %%summary></span>
-</button>
+<h4>Try it</h4>
+<button @click="reverse()">Reverse</button>
+Contexts created: <b %%created></b>, destroyed: <b %%destroyed></b>
 
-<div class="body" ?hidden="!open">
-  <section class="case" *each="[label, passed] in checks">
-    <h4>
-      <span ?class="passed ? 'pass' : 'fail'" %%="passed ? '✓' : '✗'"></span>
-      <meta %%label>
-    </h4>
-  </section>
-
-  <section class="case">
-    <h4>Try it</h4>
-    <button @click="reverse()">Reverse</button>
-    Contexts created: <b %%created></b>, destroyed: <b %%destroyed></b>
-
-    <div class="row" *each="item, i in items" :key="item" ().once="track">
-      <button @click="moveUp(i)" ?disabled="i === 0">↑</button>
-      <button @click="moveUp(i + 1)" ?disabled="i === items.length - 1">↓</button>
-      <input placeholder="type here">
-      <test-each-counter></test-each-counter>
-      <meta %%item>
-    </div>
-  </section>
+<div class="row" *each="item, i in items" :key="item" ().once="track">
+  <button @click="moveUp(i)" ?disabled="i === 0">↑</button>
+  <button @click="moveUp(i + 1)" ?disabled="i === items.length - 1">↓</button>
+  <input placeholder="type here">
+  <test-each-counter></test-each-counter>
+  <meta %%item>
 </div>
 
 <script>
@@ -76,7 +55,7 @@
     return () => setTimeout(() => this.$data.destroyed++)
   }
 
-  export async function connectedCallback() {
+  export async function run() {
     const {$data} = this
     const getRows = () => [...this.$querySelectorAll('.row')]
     await wait()
@@ -136,11 +115,7 @@
     if ('moveBefore' in Element.prototype) {
       checks.push(['An input in a moved row keeps its focus', focused])
     }
-    const count = checks.filter(([, passed]) => passed).length
-    const passed = count === checks.length
-    $data.checks = checks
-    $data.summary = `${count} / ${checks.length} passed ${passed ? '✓' : '✗'}`
-    $data.state = passed ? 'pass' : 'fail'
+    return checks
   }
 </script>
 
@@ -148,37 +123,12 @@
   :host {
     display: block;
   }
-  .toggle {
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  .body {
-    margin-top: 0.6rem;
-  }
   .probes {
     position: absolute;
     opacity: 0;
     pointer-events: none;
   }
-  .case {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 0.4rem 0.6rem;
-    margin-bottom: 0.6rem;
-  }
   h4 {
     margin: 0 0 0.3rem;
-  }
-  .pass {
-    color: green;
-  }
-  h4 > .pass {
-    font-size: 1.6em;
-    line-height: 1;
-    vertical-align: middle;
-  }
-  .fail {
-    color: red;
   }
 </style>

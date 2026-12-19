@@ -1,20 +1,8 @@
 <!--
-  An `*await` must follow its value when it is given another promise.  The checks run once when the
-  route is shown, on their own blocks.  To try it by hand, start a slow promise and click another
-  button before it is done: its late result must not show up.
+  An `*await` must follow its value when it is given another promise.  The checks have their own
+  blocks.  To try it by hand, start a slow promise and click another button before it is done: its late
+  result must not show up.
 -->
-<meta
-  $open.save=false
-  $summary="'running…'"
-  $state="'running'"
-  $checks="[]"
->
-
-<button class="toggle" @click="open = !open">
-  <meta %%="open ? '▾' : '▸'">
-  Changing promises
-  <span ?class="state" %%summary></span>
-</button>
 
 <!-- For the checks.  Removed when they are done. -->
 <meta
@@ -36,43 +24,32 @@
   </div>
 </div>
 
-<div class="body" ?hidden="!open">
-  <section class="case" *each="[label, passed] in checks">
-    <h4>
-      <span ?class="passed ? 'pass' : 'fail'" %%="passed ? '✓' : '✗'"></span>
-      <meta %%label>
-    </h4>
-  </section>
+<h4>Try it</h4>
+<meta $p>
+<button @click="p = undefined">Undefined</button>
+<button @click="p = new Promise(() => {})">Pending</button>
+<button @click="p = Promise.resolve('is ok')">Resolved</button>
+<button @click="p = Promise.reject('not ok')">Rejected</button>
+<button @click="p = later('is ok')">Resolve in 2s</button>
+<button @click="p = later('not ok', true)">Reject in 2s</button>
 
-  <section class="case">
-    <h4>Try it</h4>
-    <meta $p>
-    <button @click="p = undefined">Undefined</button>
-    <button @click="p = new Promise(() => {})">Pending</button>
-    <button @click="p = Promise.resolve('is ok')">Resolved</button>
-    <button @click="p = Promise.reject('not ok')">Rejected</button>
-    <button @click="p = later('is ok')">Resolve in 2s</button>
-    <button @click="p = later('not ok', true)">Reject in 2s</button>
-
-    <div class="result">
-      <div *await="p">pending…</div>
-      <div *then="value">resolved: <meta %%="`${value}`"></div>
-      <div *catch="err">rejected: <meta %%err></div>
-    </div>
-  </section>
+<div class="result">
+  <div *await="p">pending…</div>
+  <div *then="value">resolved: <meta %%="`${value}`"></div>
+  <div *catch="err">rejected: <meta %%err></div>
 </div>
 
 <script>
   const DELAY = 200
 
-  const wait = (ms = DELAY) => new Promise(resolve => setTimeout(resolve, ms))
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
 
   export const load = async id => `item ${id}`
 
   export const later = (value, fail) => new Promise((resolve, reject) =>
     setTimeout(() => fail ? reject(value) : resolve(value), 2000))
 
-  export async function connectedCallback() {
+  export async function run() {
     const {$data} = this
     const has = (name, text) =>
       this.$querySelector(name).textContent.replace(/\s+/g, ' ').trim() === text
@@ -83,8 +60,7 @@
       await wait()
       return {resolve, reject}
     }
-    // The page is still busy with starting the other tests.
-    await wait(1000)
+    await wait()
 
     const isUndefined = has('.blocks', 'then:')
     $data.promise = 'plain'
@@ -135,7 +111,7 @@
 
     $data.testing = false
 
-    const checks = [
+    return [
       ['A value which is not a promise counts as resolved, also undefined', plain],
       ['A promise which is already resolved does not show the pending block', noPending],
       ['A new promise shows pending, then its result', resolved],
@@ -144,11 +120,6 @@
       ['*await and *then on one element show the result of each promise', singleAgain],
       ['A call which makes a promise runs again when its argument changes', calledAgain],
     ]
-    const count = checks.filter(([, passed]) => passed).length
-    const passed = count === checks.length
-    $data.checks = checks
-    $data.summary = `${count} / ${checks.length} passed ${passed ? '✓' : '✗'}`
-    $data.state = passed ? 'pass' : 'fail'
   }
 </script>
 
@@ -156,35 +127,10 @@
   :host {
     display: block;
   }
-  .toggle {
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  .body {
-    margin-top: 0.6rem;
-  }
-  .case {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 0.4rem 0.6rem;
-    margin-bottom: 0.6rem;
-  }
   .result {
     margin-top: 0.6rem;
   }
   h4 {
     margin: 0 0 0.3rem;
-  }
-  .pass {
-    color: green;
-  }
-  h4 > .pass {
-    font-size: 1.6em;
-    line-height: 1;
-    vertical-align: middle;
-  }
-  .fail {
-    color: red;
   }
 </style>

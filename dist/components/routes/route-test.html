@@ -1,24 +1,13 @@
-<base href="@com/tests/">
-<source src="test-promise">
-<source src="test-promise-change">
-<source src="test-mutation">
-<source src="test-each">
-<source src="test-move">
-<source src="test-slot">
-<source src="test-pipe">
-<source src="test-data">
+<source src="@com/test-runner">
 
-<test-promise></test-promise>
-<test-promise-change></test-promise-change>
-<test-mutation></test-mutation>
-<test-each></test-each>
-<test-move></test-move>
-<test-slot></test-slot>
-<test-pipe></test-pipe>
-<test-data></test-data>
-
-<style>
-  test-promise, test-promise-change, test-mutation, test-each, test-move, test-slot, test-pipe, test-data {
-    margin-bottom: 0.6rem;
-  }
-</style>
+<test-runner>
+  <base href="@com/tests/" lazy>
+  <source src="test-promise"        title="Promise blocks">
+  <source src="test-promise-change" title="Changing promises">
+  <source src="test-mutation"       title="Template mutations">
+  <source src="test-each"           title="Reorder *each rows">
+  <source src="test-move"           title="Moving components">
+  <source src="test-slot"           title="Slots">
+  <source src="test-pipe"           title="Pipes and receivers">
+  <source src="test-data"           title="Component data">
+</test-runner>
