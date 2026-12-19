@@ -25,7 +25,6 @@ import {
   isSymbol,
   isFunction,
   isTemplateElement,
-  ArrayFrom,
   ObjectKeys,
   ObjectDefineProperty,
   safeNodeName,
@@ -66,7 +65,8 @@ const makeContext = (
 
   dataRaw: DataRecord = {},
   dataParent: DataRecord = {},
-  teardownCallback: () => void = () => {},
+  // The parent's `children`, which this context is in until it is torn down.
+  siblings?: Set<Context>,
 
 ): Context => {
   // Mark the two ends of the mounted content.  Comments are used because `normalize` removes empty text.
@@ -95,7 +95,7 @@ const makeContext = (
     },
 
     scope(ptr: Element, dataNew: DataRecord = {}) {
-      const scoped = makeContext(
+      return makeContext(
         man,
         host,
         registry,
@@ -103,11 +103,8 @@ const makeContext = (
 
         dataNew,
         proxy,
-        () => children.delete(scoped),
+        children,
       )
-      children.add(scoped)
-
-      return scoped
     },
 
     mount(anchor: ChildNode) {
@@ -144,9 +141,9 @@ const makeContext = (
       if (!dead) {
         dead = true
 
-        ArrayFrom(children).forEach(child => child.teardown())
+        children.forEach(child => child.teardown())
         teardowns.forEach(fn => fn())
-        teardownCallback()
+        siblings?.delete(ctx)
 
         // Nothing happens here if the content was never mounted, as the marks have no siblings or parent.
         removeBetween(start, end)
@@ -251,6 +248,8 @@ const makeContext = (
     [key, createSignal(val), true]
 
   Reflect.ownKeys(dataRaw).forEach((key => addItem(createSimpleItem([key, dataRaw[key]]))))
+
+  siblings?.add(ctx)
 
   return ctx
 }
