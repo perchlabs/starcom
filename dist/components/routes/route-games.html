@@ -4,14 +4,28 @@
 <source src="pipe-game.html">
 
 <meta
+  $games="[
+    ['counter', '🔢', 'Counter Game'],
+    ['slot', '🔲', 'Slot Game'],
+    ['pipe', '🚰', 'Pipe Game'],
+  ]"
+  $selected.save="'counter'"
   $count=5
   $rows.save=4
   $cols.save=4
 >
 
-<section>
-  <h2>Counter Game</h2>
+<menu>
+  <button *each="[name, icon, label] in games"
+    ?aria-pressed="`${selected === name}`"
+    @click="selected = name"
+  >
+    <span %%icon></span>
+    <meta %%label>
+  </button>
+</menu>
 
+<section *if="selected === 'counter'">
   <div>
     <button @click="count++">Click: <meta %%count></button>
   </div>
@@ -24,9 +38,7 @@
   <counter-game></counter-game>
 </section>
 
-<section>
-  <h2>Slot Game</h2>
-
+<section *else-if="selected === 'slot'">
   <header>
     Game Size:
     <input ?value="rows" @input="rows = parseInt($event.target.value)">
@@ -41,9 +53,7 @@
   </slot-game>
 </section>
 
-<section>
-  <h2>Pipe Game</h2>
-
+<section *else-if="selected === 'pipe'">
   <pipe-game></pipe-game>
 </section>
 
@@ -53,12 +63,37 @@
     font-family: monospace;
   }
 
-  section {
-    margin-bottom: 2rem;
-  }
+  menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    margin: 0 0 1.5rem;
+    padding: 0;
 
-  h2 {
-    margin: 0 0 0.6rem;
+    & > button {
+      width: 8rem;
+      padding: 0.6rem;
+      font: inherit;
+      cursor: pointer;
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+
+      &:hover {
+        background: azure;
+      }
+      &[aria-pressed="true"] {
+        font-weight: bold;
+        background: azure;
+        border-color: blue;
+        box-shadow: 0 0 0 1px blue;
+      }
+      & > span {
+        display: block;
+        margin-bottom: 0.3rem;
+        font-size: 1.8rem;
+      }
+    }
   }
 
   header {
