@@ -4,7 +4,7 @@ import type {
   DataRecord,
 } from '../reference.ts'
 import { isObject, isArray, logError, logWarn } from '../../common.ts'
-import { parentAndAnchor, contextableParent, nextWalkable } from '../utils.ts'
+import { swapForAnchor, nextWalkable } from '../utils.ts'
 
 const forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/
 const forIteratorRE = /,([^,\}\]]*)(?:,([^,\}\]]*))?$/
@@ -14,10 +14,8 @@ const destructureRE = /^[{[]\s*((?:[\w_$]+\s*,?\s*)+)[\]}]$/
 export const _each: BranchDirectiveHandler = (
   ctxRoot,
   el,
-  dir,
+  [exp],
 ) => {
-  const [exp] = dir
-
   const inMatch = exp.match(forAliasRE)
   if (!inMatch) {
     logWarn(`[*each] expression: ${exp}`)
@@ -47,9 +45,8 @@ export const _each: BranchDirectiveHandler = (
     isArrayDestructure = valueExp[0] === '['
   }
 
-  let [parent, anchor] = parentAndAnchor(el, dir)
   const next = nextWalkable(el)
-  el.remove()
+  const anchor = swapForAnchor(el)
 
   const createChildContexts = (
     source: unknown,
@@ -122,13 +119,12 @@ export const _each: BranchDirectiveHandler = (
   ctxRoot.effect(() => {
     try {
       cleanSaved()
-      parent = contextableParent(anchor)
       // Evaluate the array expression
       let source = ctxRoot.eval(sourceExp)
 
       ctxs = createChildContexts(source)
 
-      ctxs.forEach(ctx => ctx.mount(parent!, anchor))
+      ctxs.forEach(ctx => ctx.mount(anchor))
     } catch (e) {
       logError('[*each] ', e)
     }

@@ -10,7 +10,7 @@ import {
   logWarn,
 } from '../../common.ts'
 import { evaluate } from '../expression.ts'
-import { nextWalkable, contextableParent, parentAndAnchor } from '../utils.ts'
+import { nextWalkable, contextableParent, swapForAnchor } from '../utils.ts'
 
 const forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/
 const forIteratorRE = /,([^,\}\]]*)(?:,([^,\}\]]*))?$/
@@ -59,14 +59,8 @@ export const _each: BranchDirectiveHandler = (
     isArrayDestructure = valueExp[0] === '['
   }
 
-  let [parent, anchor] = parentAndAnchor(el, dir)
-  if (!parent) {
-    logWarn('[*each] no parent')
-    return
-  }
-
   const next = nextWalkable(el)
-  el.remove()
+  const anchor = swapForAnchor(el)
 
   const createChildContexts = (
     source: unknown,
@@ -174,11 +168,11 @@ export const _each: BranchDirectiveHandler = (
 
     if (!mounted) {
 
-      ctxs.forEach(ctx => ctx.mount(parent!, anchor))
+      ctxs.forEach(ctx => ctx.mount(anchor))
       mounted = true
     } else {
       // Update parent in case of document fragment.
-      parent = contextableParent(anchor)!
+      const parent = contextableParent(anchor)
   if (!parent) {
     console.log('warn *each no parent')
     return
@@ -206,7 +200,7 @@ console.log(`loop: ${sourceExp}`)
           // new
           console.log('ctx new index: ', {...childCtx.data})
 
-          childCtx.mount(parent, nextCtx?.start ?? anchor)
+          childCtx.mount(nextCtx?.start ?? anchor)
           // childCtx.mount(parent, anchor)
           ctx = childCtx
         } else {
@@ -229,7 +223,7 @@ console.log('update store: ')
               prevMovedCtx === nextCtx
             ) {
               prevMovedCtx = ctx
-              ctx.mount(parent, nextCtx?.start ?? anchor)
+              ctx.mount(nextCtx?.start ?? anchor)
               // ctx.mount(parent, anchor)
             }
           }

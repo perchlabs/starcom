@@ -8,7 +8,7 @@ import {
   STORE_DEFAULT_INDEX,
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
-import { nextWalkable, parentAndAnchor } from '../utils.ts'
+import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
   isSimplePath,
@@ -109,12 +109,8 @@ export const _promise: BranchDirectiveHandler = (
     scan(Block.Catch)
   }
 
-  const [parent, anchor] = parentAndAnchor(elRoot)
+  const anchor = swapForAnchor(elRoot)
   ObjectValues(blkSpecs).forEach(([el]) => el.remove())
-
-  if (!parent) {
-    return ptr
-  }
 
   if (method && !blkSpecs[Block.Then] && !blkSpecs[Block.Catch]) {
     blkSpecs[Block.Then] = [elRoot, '']
@@ -138,7 +134,7 @@ export const _promise: BranchDirectiveHandler = (
         data[exp || STORE_DEFAULT_INDEX] = value
       }
       try {
-        ctx = ctxRoot.scope(el, data).mount(parent, anchor)
+        ctx = ctxRoot.scope(el, data).mount(anchor)
       } catch (err) {
         logError(err)
       }

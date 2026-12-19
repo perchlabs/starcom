@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.
 - **Every bug was reproduced** in headless Firefox against the current build.
 - **"Tested fix"** means it was built, type-checked and tried in Firefox, but not applied.  **"Suggested fix"** is only an idea.
-- **Sizes** are differences from 21,919 bytes raw and 9,772 gzipped.  Measure again before relying on them.
+- **Sizes** are differences from 21,373 bytes raw and 9,568 gzipped.  Measure again before relying on them.
 
 ## Summary
 
@@ -15,20 +15,20 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 | [1I](#1i-as-does-not-stop-the-old-elements-directives) | `*as` does not stop the old element's directives | Small | |
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small | |
 | [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
-| [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small | |
-| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −7 |
-| [3H, 3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −14 / −15 |
-| [1C](#1c-branch-directives-directly-inside-a-template-fail) | Branch directives directly inside a template fail | Medium, tested | −120 / −39 |
+| [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −6 |
+| [3H, 3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −14 / −12 |
+| [3O, 3Q, 3R, 3T, 3U, 3W–3AH](#untested-proposals) | More bundle size proposals | Small each, not browser-tested | see the list |
 | [1F](#1f-setting-a-param-property-early-fails) | Setting a param property early fails | Medium, needs a decision | |
 | [2D](#2d-import-inside-style-com-is-ignored) | `@import` inside `<style *com>` is ignored | Medium, needs a decision | |
 | [2F](#2f-component-options-cannot-be-set) | Component options (`+mode`) cannot be set | Small, needs a decision | |
 | [4B](#4b-each-rebuilds-every-row-too-often) | `*each` rebuilds every row too often | Medium, needs a decision | |
 | [1B](#1b-moving-a-component-breaks-it) | Moving a component breaks it | Large, needs a decision | |
 
-The table is in suggested order.  Two groups of tasks affect each other:
+The table is in suggested order.  These tasks affect each other:
 
-- **1E and 2D** both change `loadSheets`.  Start with 1E.
+- **1E, 2D and 3Y** all change `loadSheets`.  Start with 1E.
 - **2F and 3K**: deleting the component options also removes part of 3K, so decide 2F first.
+- **3Q with 2G, and 3AB with 1I** change the same code.  Do the bug first, then measure the proposal again.
 
 ## Bugs
 
@@ -49,41 +49,6 @@ Moving a connected component, such as with `document.body.append(el)`, leaves it
 
 - **Keep state:** delay the teardown, and cancel it if the element reconnects straight away.  This is probably what users expect.  Elements which are put back much later still need an answer.
 - **Rebuild:** fill the shadow root from the template again on reconnect.  Simpler, but the component loses its state.
-
-### 1C. Branch directives directly inside a template fail
-
-```html
-<template *if="a">
-  <span *if="b">Never shown, and throws NotFoundError when b changes</span>
-</template>
-```
-
-| Placed directly in a template | Result |
-| --- | --- |
-| `*if` in `*if`, `*each` or `*then` | never shown, and throws `NotFoundError` |
-| `*await` and `*then` in `*if` or `*each` | never shown |
-| `*each` in `*if` | works |
-| Anything inside a normal element, such as `<div><span *if></div>` | works |
-
-**Cause:** [_if.ts](../src/PluginReactive/directives_branch/_if.ts) and [_promise.ts](../src/PluginReactive/directives_branch/_promise.ts) save their parent node at setup.  Inside a template that parent is a temporary fragment, so it is wrong once the content is mounted.  `*each` works because it looks up the parent on each run.
-
-**Tested fix:** `mount` takes only the anchor, and inserts relative to wherever the anchor is now.
-
-1. In [reference.ts](../src/PluginReactive/reference.ts), change the type to `mount(anchor: ChildNode): Context`.
-2. In `mount` in [context.ts](../src/PluginReactive/context.ts):
-   - When moving mounted nodes, use `anchor.before(node)`.
-   - For the first mount of a template, replace the three `insertBefore` calls with `anchor.before(start, walkable, end)`.
-   - For other elements, use `anchor.before(walkable)`.
-3. In `_if.ts`, call `mount(anchor)` and remove `anchor.remove()`, so that the anchor stays in the page.  `removeActiveContext` becomes:
-
-   ```ts
-   ctx?.teardown()
-   ctx = undefined
-   ```
-4. In `_promise.ts` and [_each.ts](../src/PluginReactive/directives_branch/_each.ts), call `mount(anchor)`.  `*each` no longer needs its own parent lookup.
-5. Update the `mount` calls in [_each_experimental.ts](../src/PluginReactive/directives_branch/_each_experimental.ts) to match.
-
-**Side effect:** an active `*if` leaves an empty comment node after its content, as `*each` and `*await` already do.
 
 ### 1E. A cross-origin theme stops every component
 
@@ -122,6 +87,8 @@ Each time `which` changes, the old element's effects keep running.  After three 
 **Cause:** the effect in [_as.ts](../src/PluginReactive/directives_branch/_as.ts) removes the old element and walks the new one with the same `ctx`.  Directives belong to that context, which is only torn down with the whole component.
 
 **Suggested fix:** give each element its own child context, and tear it down before making the next one, as `*if` does.
+
+**Also fix:** `*as` with `*await` on the same template stays on the pending content.  The new element is walked before it has a parent, so `*await` cannot place its anchor.  Mounting the child context at the template should fix both.
 
 ### 2D. `@import` inside `<style *com>` is ignored
 
@@ -172,24 +139,40 @@ new RegExp(`^(${opArr.map(RegExp.escape).join('|')})`)
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **21,905 raw (−14) and 9,757 gzipped (−15)**.  The combination passed the browser tests.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Each saving was measured on its own.  Together with 2G they give **21,359 raw (−14) and 9,556 gzipped (−12)**.  The combination passed the browser tests.
 
 | Label | Change | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- |
-| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −4 | 3 |
-| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −3 | 3 |
+| **3H** | Use `reComponentPath.test` directly in `_as.ts`, instead of `isValidComponentPath` | −8 | −2 | 3 |
+| **3K** | Loop over the `params` set directly, without `ArrayFrom`, in `component_manager.ts` and `PluginReactive.ts` | −6 | −4 | 3 |
 
 **For 3K:** `component_manager.ts` also uses `ArrayFrom` to find the `<param>` elements, so keep that import.
 
+### Untested proposals
+
+Each one was built, type-checked and measured on its own, but **not tried in Firefox**.
+
+| Label | Change | File | Raw | Gzip | Points |
+| --- | --- | --- | --- | --- | --- |
+| **3O** | Make the `data` getter a plain property | `context.ts` | −14 | −5 | 10 |
+| **3Q** | Inline the single-use helpers `makeDirectiveFilter` and `removePromiseInitiators` | `_promise.ts` | −28 | −21 | 10 |
+| **3R** | Use numbered groups instead of named groups in `reTarget` | `_pipe.ts` | −27 | −20 | 10 |
+| **3T** | Find the placement modifier with one helper, shared by `place` and `_text.ts` | `placement.ts`, `_text.ts` | −18 | −8 | 10 |
+| **3U** | Pass `val` directly as `get` and `set` in `addItem` | `context.ts` | −18 | −6 | 10 |
+| **3W** | Remove the `exprReal` check, which can never fail | `_cssprop.ts` | −17 | −3 | 10 |
+| **3X** | Inline the `*then` and `*catch` constants | `_promise.ts` | −12 | −7 | 10 |
+| **3Y** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −7 | 10 |
+| **3Z** | Pair each directive with its handler, then filter | `walk.ts` | −10 | −8 | 3 |
+| **3AA** | Destructure `[expRoot, , , op]` in the parameters | `_promise.ts` | −10 | −15 | 3 |
+| **3AB** | Remove the `as = undefined` reset before each run | `_as.ts` | −9 | −5 | 3 |
+| **3AC** | Remove the unused `data` parameter of `ctx.eval` | `context.ts`, `expression.ts`, `reference.ts` | −8 | −3 | 3 |
+| **3AD** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −10 | 3 |
+| **3AE** | Declare `start` and `end` separately | `_text.ts` | −4 | −2 | 1 |
+| **3AF** | Remove the default of `dataRaw` in `createContext`, as `makeContext` has the same one | `context.ts` | −3 | −3 | 1 |
+| **3AG** | Use `delete lazy[name]` without `?.` | `component_manager.ts` | −2 | −2 | 1 |
+| **3AH** | Remove the needless `?.` after `el` | `_cssprop.ts` | −1 | −1 | 1 |
+
 ## Performance
-
-### 4A. Elements with directives are cloned for nothing
-
-A component inside three nested elements with directives is constructed 4 times instead of once.
-
-**Cause:** `walk` calls `ctx.scope(el)` for each element with directives, and `makeContext` in [context.ts](../src/PluginReactive/context.ts) then runs `ptr.cloneNode(true)`.  Only contexts which are mounted need that clone, and these never are.  Cloning a custom element also runs its constructor.
-
-**Suggested fix:** only make the clone when the context is mounted.  `start` and `walkable` read it, so check those first.
 
 ### 4B. `*each` rebuilds every row too often
 

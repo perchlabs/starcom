@@ -89,16 +89,12 @@ export const createTemplate = (html: string) => {
   return tpl
 }
 
-export const deleteRange = (start: Node, end: Node, inclusive: boolean) => {
-  const range = new Range
-  if (inclusive) {
-    range.setStartBefore(start)
-    range.setEndAfter(end)
-  } else {
-    range.setStartAfter(start)
-    range.setEndBefore(end)
+// Remove the nodes between two siblings.  A `Range` for each row makes long lists several times slower.
+export const removeBetween = (start: Node, end: Node) => {
+  let node: ChildNode | null
+  while ((node = start.nextSibling) && node !== end) {
+    node.remove()
   }
-  range.deleteContents()
 }
 
 // Calls back with each element which is added anywhere inside the target.

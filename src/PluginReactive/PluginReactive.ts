@@ -131,7 +131,7 @@ export default {
         $effect(fn: EffectFunc) { ctx.effect(fn) }
       })
 
-      walkChildren(ctx)
+      walkChildren(ctx, root)
     }
   },
 

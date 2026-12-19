@@ -24,7 +24,6 @@ import {
 import {
   isSymbol,
   isFunction,
-  isShadowRoot,
   isTemplateElement,
   ArrayFrom,
   ObjectKeys,
@@ -32,18 +31,13 @@ import {
   safeNodeName,
   uniqueArr,
   cloneTemplateContent,
-  deleteRange,
+  removeBetween,
   logWarn,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
-import { walk, walkChildren } from './walk.ts'
+import { hasBranchDir, walkChildren } from './walk.ts'
 import type { Registry } from './registry.ts'
 import { createRegistry } from './registry.ts'
-
-interface Frag {
-  start: Text
-  end: Text
-}
 
 type StoreItem = [
   camel: string | symbol,
@@ -75,14 +69,9 @@ const makeContext = (
   teardownCallback: () => void = () => {},
 
 ): Context => {
-  const frag: Frag | null = isTemplateElement(ptr)
-    ? {start: new Text, end: new Text}
-    : null
-  const walkable: ContextableNode = frag
-    ? cloneTemplateContent(ptr as HTMLTemplateElement)
-    : isShadowRoot(ptr)
-      ? ptr
-      : ptr.cloneNode(true) as Element
+  // Mark the two ends of the mounted content.  Comments are used because `normalize` removes empty text.
+  const start = new Comment
+  const end = new Comment
 
   let mounted = false
   // Set once torn down, so that work which is still queued does not start.
@@ -99,13 +88,7 @@ const makeContext = (
     ptr,
     registry,
 
-    get start() {
-      return frag?.start ?? walkable
-    },
-
-    get walkable() {
-      return walkable
-    },
+    start,
 
     get data() {
       return proxy
@@ -127,35 +110,32 @@ const makeContext = (
       return scoped
     },
 
-    mount(parent: ContextableNode, anchor: Node) {
-      if (frag) {
-        const {start, end} = frag
-        if (mounted) {
-          let node: Node | null = start
-          let next: Node | null
-          while (node) {
-            next = node.nextSibling
-            parent.insertBefore(node, anchor)
-            if (node === end) {
-              break
-            }
-            node = next
+    mount(anchor: ChildNode) {
+      if (mounted) {
+        let node: Node | null = start
+        let next: Node | null
+        while (node) {
+          next = node.nextSibling
+          anchor.before(node)
+          if (node === end) {
+            break
           }
-        } else {
-          walkChildren(ctx)
-          parent.insertBefore(end, anchor)
-          parent.insertBefore(start, end)
-          parent.insertBefore(walkable, end)
+          node = next
         }
       } else {
-        if (!mounted) {
-          walk(ctx, walkable as Element)
+        // The content is walked inside a fragment, so that a branch directive on the element itself
+        // has a parent to put its anchor in.
+        let content = new DocumentFragment
+        // A template with another branch directive is kept whole, so that the directive runs.
+        if (isTemplateElement(ptr) && !hasBranchDir(ptr)) {
+          content = cloneTemplateContent(ptr)
+        } else {
+          content.append(ptr.cloneNode(true))
         }
-
-        parent.insertBefore(walkable, anchor)
+        walkChildren(ctx, content)
+        anchor.before(start, content, end)
+        mounted = true
       }
-
-      mounted = true
 
       return ctx
     },
@@ -168,25 +148,10 @@ const makeContext = (
         teardowns.forEach(fn => fn())
         teardownCallback()
 
-        if (!mounted) {
-          return
-        }
-
-        if (frag) {
-          // if (!contextableParent(frag.start)) {
-          //   console.warn('DEBUG frag.start does not have a parent')
-          //   return
-          // }
-
-          deleteRange(frag.start, frag.end, true)
-
-          // const range = new Range
-          // range.setStartBefore(frag.start)
-          // range.setEndAfter(frag.end)
-          // range.deleteContents()
-        } else {
-          ;(walkable as Element).remove?.()
-        }
+        // Nothing happens here if the content was never mounted, as the marks have no siblings or parent.
+        removeBetween(start, end)
+        start.remove()
+        end.remove()
       }
     },
 

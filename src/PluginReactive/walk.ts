@@ -91,7 +91,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   }
 }
 
-export const walkChildren = (ctx: Context, node: ContextableNode = ctx.walkable) => {
+export const walkChildren = (ctx: Context, node: ContextableNode) => {
   let child: WalkableReturn = node.firstElementChild
   while (child) {
     child = walk(ctx, child) ?? nextWalkable(child)
@@ -111,6 +111,8 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
 
   ...promiseOps.map((op): [string, BranchDirectiveHandler] => [op, _promise]),
 ]
+
+export const hasBranchDir = (el: Element) => branchDirs.some(([key]) => el.hasAttribute(key))
 
 const containerPreWalk = makeWalkDefinition({
   $: _data,
