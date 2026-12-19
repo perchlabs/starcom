@@ -1,42 +1,25 @@
 <base href="@com/games/">
-<source src="counter-game">
 <source src="pipe-game">
 
 <meta
   $games="[
-    ['counter', '🔢', 'Counter Game'],
     ['pipe', '🚰', 'Pipe Game'],
   ]"
-  $selected.save="'counter'"
-  $count=5
+  $game.save="'pipe'"
 >
 
 <menu>
   <button *each="[name, icon, label] in games"
-    ?aria-pressed="`${selected === name}`"
-    @click="selected = name"
+    ?aria-pressed="`${game === name}`"
+    @click="game = name"
   >
     <span %%icon></span>
     <meta %%label>
   </button>
 </menu>
 
-<section *if="selected === 'pipe'">
+<section *if="game === 'pipe'">
   <pipe-game></pipe-game>
-</section>
-
-<!-- Also shown when the remembered game does not exist anymore. -->
-<section *else>
-  <div>
-    <button @click="count++">Click: <meta %%count></button>
-  </div>
-
-  <counter-game
-    name="My Counter"
-    ?count
-    @count="count = $event.count">
-  </counter-game>
-  <counter-game></counter-game>
 </section>
 
 <style>

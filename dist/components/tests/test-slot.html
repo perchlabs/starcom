@@ -90,7 +90,7 @@
 <script>
   const DELAY = 200
 
-  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+  const wait = (ms = DELAY) => new Promise(resolve => setTimeout(resolve, ms))
 
   // Moves the counter to the next cell.
   export function moveCounter() {
@@ -102,7 +102,8 @@
 
   export async function connectedCallback() {
     const {$data} = this
-    await wait()
+    // The page is still busy with starting the other tests.
+    await wait(1000)
     const grid = this.$querySelector('test-slot-grid')
     const counter = this.$querySelector('.counter')
     const waiting = this.$querySelector('.waiting')

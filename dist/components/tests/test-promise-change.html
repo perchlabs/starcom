@@ -65,7 +65,7 @@
 <script>
   const DELAY = 200
 
-  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+  const wait = (ms = DELAY) => new Promise(resolve => setTimeout(resolve, ms))
 
   export const load = async id => `item ${id}`
 
@@ -83,7 +83,8 @@
       await wait()
       return {resolve, reject}
     }
-    await wait()
+    // The page is still busy with starting the other tests.
+    await wait(1000)
 
     const isUndefined = has('.blocks', 'then:')
     $data.promise = 'plain'
