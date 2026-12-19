@@ -89,6 +89,7 @@ const makeContext = (
     registry,
 
     start,
+    end,
 
     get data() {
       return proxy

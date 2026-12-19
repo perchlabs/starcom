@@ -17,11 +17,10 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 | [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
 | [2G](#2g-promise-directives-warn-about-unrelated-attributes) | Promise directives warn about unrelated attributes | Tiny, tested | 0 / −6 |
 | [3H, 3K](#bundle-size) | Bundle size, total including 2G | Small, tested | −14 / −12 |
-| [3O, 3Q, 3R, 3T, 3U, 3W–3AH](#untested-proposals) | More bundle size proposals | Small each, not browser-tested | see the list |
+| [3O, 3Q, 3R, 3T, 3U, 3W–3AB, 3AD–3AH](#untested-proposals) | More bundle size proposals | Small each, not browser-tested | see the list |
 | [1F](#1f-setting-a-param-property-early-fails) | Setting a param property early fails | Medium, needs a decision | |
 | [2D](#2d-import-inside-style-com-is-ignored) | `@import` inside `<style *com>` is ignored | Medium, needs a decision | |
 | [2F](#2f-component-options-cannot-be-set) | Component options (`+mode`) cannot be set | Small, needs a decision | |
-| [4B](#4b-each-rebuilds-every-row-too-often) | `*each` rebuilds every row too often | Medium, needs a decision | |
 | [1B](#1b-moving-a-component-breaks-it) | Moving a component breaks it | Large, needs a decision | |
 
 The table is in suggested order.  These tasks affect each other:
@@ -165,28 +164,11 @@ Each one was built, type-checked and measured on its own, but **not tried in Fir
 | **3Z** | Pair each directive with its handler, then filter | `walk.ts` | −10 | −8 | 3 |
 | **3AA** | Destructure `[expRoot, , , op]` in the parameters | `_promise.ts` | −10 | −15 | 3 |
 | **3AB** | Remove the `as = undefined` reset before each run | `_as.ts` | −9 | −5 | 3 |
-| **3AC** | Remove the unused `data` parameter of `ctx.eval` | `context.ts`, `expression.ts`, `reference.ts` | −8 | −3 | 3 |
 | **3AD** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −10 | 3 |
 | **3AE** | Declare `start` and `end` separately | `_text.ts` | −4 | −2 | 1 |
 | **3AF** | Remove the default of `dataRaw` in `createContext`, as `makeContext` has the same one | `context.ts` | −3 | −3 | 1 |
 | **3AG** | Use `delete lazy[name]` without `?.` | `component_manager.ts` | −2 | −2 | 1 |
 | **3AH** | Remove the needless `?.` after `el` | `_cssprop.ts` | −1 | −1 | 1 |
-
-## Performance
-
-### 4B. `*each` rebuilds every row too often
-
-```html
-<div *each="n in arr" $z="outer * n"><input></div>
-```
-
-Changing `outer` rebuilds every row, so inputs lose their text and focus.
-
-**Cause:** rows are mounted inside the `*each` effect in [_each.ts](../src/PluginReactive/directives_branch/_each.ts).  Reading `outer` for `$z` during the mount makes the whole loop depend on it.
-
-**Suggested fix:** mount the rows without tracking.
-
-**Decision needed:** `$z` would then keep its first value.  Is that right, with `$z.calc` for a value which stays up to date?
 
 ## Testing
 

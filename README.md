@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `20.9k` minified
-- `9.3k` gzipped
+- `21.1k` minified
+- `9.5k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -328,7 +328,23 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 
 <meta $arr="['a', 'b', 'c']">
 <div *each="c in arr" %%c></div>
+
+<!-- Name the index (default `index`).  For an object, the second name is the key and a third is the index. -->
+<div *each="c, i in arr" %%="`${i}: ${c}`"></div>
+<div *each="(value, key, i) in {x: 1, y: 2}" %%="`${i}. ${key} = ${value}`"></div>
 ```
+
+When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `:key` expression when one is given.  With a key, a reordered row moves with its item.
+
+```html
+<meta $todos="[{id: 1, text: 'one'}, {id: 2, text: 'two'}]">
+<button @click="todos = [...todos].reverse()">Reverse</button>
+<label *each="todo in todos" :key="todo.id">
+  <meta %%="todo.text"> <input>
+</label>
+```
+
+A variable made on the row element, such as `$up="c.toUpperCase()"`, keeps its first value when its row is kept.  Use `$up.calc="() => c.toUpperCase()"` for a value which stays up to date.
 
 ### Promises and Fetch
 

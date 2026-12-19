@@ -24,7 +24,6 @@ import {
 
 import { _if } from './directives_branch/_if.ts'
 import { _each } from './directives_branch/_each.ts'
-// import { _each } from './directives_branch/_each_experimental.ts'
 import {
   _promise,
   promiseOps,
