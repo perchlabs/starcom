@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,148 raw and 9,938 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,151 raw and 9,940 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -17,7 +17,7 @@ In suggested order within each group.
 | **Wrong result** | | |
 | B8 | `.save` of `undefined` breaks the variable for good | +4 / +3 |
 | B10 | `:key` reads an outer variable of the same name | +2 / +3 |
-| B11 | `*as` does not stop the old element's directives | 0 / −3 |
+| B11 | `*use` does not stop the old element's directives | 0 / −3 |
 | B13 | Setting a `.bool` property to `false` makes it `true` | +8 / +1 |
 | B14 | An undefined CSS property hides the fallback | +11 / +9 |
 | B15 | Component names with a digit in the first part fail | +16 / +7 |
@@ -58,11 +58,11 @@ With `x in groups` around `x in x.items`, the inner `:key="x.id"` reads the oute
 
 **Fix:** in `ctx.eval`, evaluate with `createFallbackProxy(data, proxy)` when there is row data.
 
-### B11. `*as` does not stop the old element's directives
+### B11. `*use` does not stop the old element's directives
 
-After three switches, one change runs the effect of `<template *as="which" ()="...">` four times.  `*await` on the same template also stays on its pending content.
+After three switches, one change runs the effect of `<template *use="which" ()="...">` four times.  `*await` on the same template also stays on its pending content.
 
-**Cause:** [_as.ts](../src/PluginReactive/directives_branch/_as.ts) walks each new element with the same context.
+**Cause:** [_use.ts](../src/PluginReactive/directives_branch/_use.ts) walks each new element with the same context.
 
 **Fix:** mount each element in its own context, `ctx.scope(makeElementAs(el, tagName)).mount(el)`, and tear that down on a change.  `mount` clones the element, so check that a component's constructor is not run twice.
 
@@ -213,7 +213,7 @@ Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
-| **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `_as.ts` | −8 | −4 | 3 |
+| **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `_use.ts` | −8 | −4 | 3 |
 | **S2** | Loop over `params` without `ArrayFrom` | `component_manager.ts`, `PluginReactive.ts` | −6 | −4 | 3 |
 | **S3** | Make the `data` getter a plain property | `context.ts` | −14 | −6 | 10 |
 | **S4** | Inline `makeDirectiveFilter` and `removePromiseInitiators` (includes B17) | `_promise.ts` | −24 | −21 | 10 |
@@ -222,7 +222,7 @@ Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its
 | **S7** | Remove the `exprReal` check, which can never fail, and `?.` after `el` | `_cssprop.ts` | −18 | −5 | 10 |
 | **S8** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −8 | 10 |
 | **S9** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −9 | 3 |
-| **S10** | Remove the `as = undefined` reset | `_as.ts` | −9 | −6 | 3 |
+| **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −6 | 3 |
 | **S11** | Use `delete lazy[name]` without `?.` | `component_manager.ts` | −2 | −1 | 1 |
 | **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −1 | 1 |
 

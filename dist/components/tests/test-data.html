@@ -113,7 +113,7 @@
 <div *if="testing" hidden>
   <test-data-counter class="bound" ?count="given" @count="given = $event.count"></test-data-counter>
   <test-data-counter class="plain" name="plain" count="3"></test-data-counter>
-  <template *as="reader" class="reader"></template>
+  <template *use="reader" class="reader"></template>
 </div>
 
 <h4>Try it</h4>

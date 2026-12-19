@@ -308,7 +308,7 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 - [*if](#conditionals) and (`*else`, `*else-if`)
 - [Promises and Fetch](#promises-and-fetch) (`*await`, `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete`) and (`*then` `*catch`)
 - [*each](#loop-iteration)
-- [*as](#dynamic-element-creation)
+- [*use](#dynamic-component-creation)
 
 ### Conditionals
 
@@ -386,9 +386,9 @@ A response with an error status (any status outside 200-299) goes to `*catch` wi
 <div *catch="err">Failed: <meta %%="err.status"> <meta !!err></div>
 ```
 
-#### Dynamic Element Creation
+#### Dynamic Component Creation
 
-`*as` allows for a dynamic tag to be defined based upon a store value.
+`*use` creates a component whose name or path comes from a store value.
 
 ```html
 <dyn-amic name="my-other-component"></dyn-amic>
@@ -396,7 +396,7 @@ A response with an error status (any status outside 200-299) goes to `*catch` wi
 <template *com="dyn-amic">
   <param $name>
 
-  <template *as="name"></template>
+  <template *use="name"></template>
 </template>
 ```
 

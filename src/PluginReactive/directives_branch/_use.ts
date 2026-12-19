@@ -14,18 +14,18 @@ import {
 } from '../utils.ts'
 import { walk } from '../walk.ts'
 
-export const _as: BranchDirectiveHandler = (
+export const _use: BranchDirectiveHandler = (
   ctx,
   el,
   [exp],
 ) => {
   const {man} = ctx
   if (!exp) {
-    logWarn(`[*as] empty expression`)
+    logWarn(`[*use] empty expression`)
     return
   }
   if (!isTemplateElement(el)) {
-    logWarn(`[*as] not a template`)
+    logWarn(`[*use] not a template`)
     return
   }
 

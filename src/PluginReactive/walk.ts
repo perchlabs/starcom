@@ -28,7 +28,7 @@ import {
   _promise,
   promiseOps,
 } from './directives_branch/_promise.ts'
-import { _as } from './directives_branch/_as.ts'
+import { _use } from './directives_branch/_use.ts'
 
 import { _text, _html, _clearOnReplace } from './directives/_text.ts'
 import { _event } from './directives/_event.ts'
@@ -111,7 +111,7 @@ const makeWalkDefinition = (map: HandlerMap): WalkDefinition => [
 const branchDirs: [string, BranchDirectiveHandler][] = [
   ['*if', _if],
   ['*each', _each],
-  ['*as', _as],
+  ['*use', _use],
 
   ...promiseOps.map((op): [string, BranchDirectiveHandler] => [op, _promise]),
 ]

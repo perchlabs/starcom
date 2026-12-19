@@ -33,7 +33,7 @@
     <a *each="[href, text] in tabs" ?href %%text></a>
   </nav>
 
-  <template *as="`@com/rou-ter`" @routes="routesInit">
+  <template *use="`@com/rou-ter`" @routes="routesInit">
     <base href="@com/routes/" lazy>
     <source src="route-unknown"  loc="#unknown"  unknown>
     <source src="route-home"     loc="#home"     tab="Home" default>
