@@ -1,7 +1,7 @@
 <source src="@com/example-run.html">
 
 <example-run
-  *each="i in 6"
+  *each="i in 7"
   ?name="'route-home-' + `${i+1}`.padStart(2, '0')"
 ></example-run>
 
@@ -134,6 +134,34 @@
     }
     section {
       color: var(--color)
+    }
+  </style>
+</template>
+
+
+
+<template *com="route-home-07">
+  <!-- Show a promise while it is pending, when it has resolved and when it has been rejected. -->
+  <meta $promise="load()">
+
+  <nav>
+    <button @click="promise = load()">Load</button>
+    <button @click="promise = load(true)">Load with an error</button>
+  </nav>
+
+  <div *await="promise">Loading…</div>
+  <div *then="message">Success: <meta %%message></div>
+  <div *catch="error">Error: <meta %%error></div>
+
+  <script>
+    export const load = fail => new Promise((resolve, reject) => {
+      setTimeout(() => fail ? reject('it did not work') : resolve('it has loaded'), 1000)
+    })
+  </script>
+
+  <style>
+    nav {
+      margin-bottom: 10px;
     }
   </style>
 </template>
