@@ -8,8 +8,6 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Every fix for a `B` was tested:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
 - **Sizes** are raw / gzip differences from 21,664 bytes raw and 9,720 gzipped, each measured on its own.  Measure again before relying on them.
 
-The bugs, I1 and the size changes together give **+119 raw and +58 gzipped**.
-
 ## Summary
 
 In suggested order within each group.
@@ -17,7 +15,6 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Stops a whole component** | | |
-| B2 | A theme which is slow or from another origin stops every component | +21 / +11 |
 | B3 | A getter in the component class stops it from being defined | +38 / +12 |
 | B4 | Templates added while the page starts are never defined | +8 / +6 |
 | B5 | Imports break inline components | +18 / +12 |
@@ -49,14 +46,6 @@ In suggested order within each group.
 Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
 ## Bugs
-
-### B2. A theme which is slow or from another origin stops every component
-
-With a `<link *com>` from another origin without CORS, or one added by a script which is still loading, every component throws and stays empty.
-
-**Cause:** in [PluginStyle.ts](../src/PluginStyle.ts), `sheets` is not set until every theme has loaded.  Reading `cssRules` of another origin throws, so then it is never set.
-
-**Fix:** start with `sheets = []`, and catch and log errors for each stylesheet.  Components which are made before a slow theme arrives will still miss that theme.
 
 ### B3. A getter in the component class stops it from being defined
 

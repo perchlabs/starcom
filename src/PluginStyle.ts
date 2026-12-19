@@ -7,12 +7,14 @@ import type {
 import {
   queryAll,
   ArrayFrom,
+  logError,
 } from './common.ts'
 import {
   SYS_CODE,
 } from './reference.ts'
 
-let sheets: CSSStyleSheet[]
+// Empty until every theme has loaded.  Components which are made before then miss the themes.
+let sheets: CSSStyleSheet[] = []
 
 export default {
   async start(_man: ComponentManager) {
@@ -42,7 +44,12 @@ const loadSheets = async (): Promise<CSSStyleSheet[]> => {
       const domSheet = v.value as CSSStyleSheet
       // Shadowdom can only use constructable style sheets.
       const sheet = new CSSStyleSheet()
-      sheet.replaceSync(ArrayFrom(domSheet.cssRules, v => v.cssText).join(' '))
+      // The rules of another origin cannot be read without CORS.  One such theme must not stop the others.
+      try {
+        sheet.replaceSync(ArrayFrom(domSheet.cssRules, v => v.cssText).join(' '))
+      } catch (e) {
+        logError(domSheet.href, e)
+      }
       return sheet
     })
 }
