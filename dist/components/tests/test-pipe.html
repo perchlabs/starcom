@@ -1,0 +1,288 @@
+<!--
+  A pipe (`|%%` text, `|!!` html) sends a value to a receiver (`#name` local, `##name` global).  The
+  checks run once when the route is shown, with their own senders and receivers.  Two receivers share
+  a name on purpose, so the console shows a warning about it.
+-->
+<template *com="test-pipe-target">
+  <h5>Inside another component</h5>
+  <div>Message: <span ##test-pipe-message></span></div>
+  <div>Fetched: <span ##test-pipe-fetched></span></div>
+  <!-- The outer component sends to this name too, which must not get here. -->
+  <div>Local: <span #inner>not reached from outside</span></div>
+
+  <style>
+    :host {
+      display: block;
+      padding: 0.5rem;
+      border: 1px dashed gray;
+    }
+    h5 {
+      margin: 0 0 0.3rem;
+    }
+    div {
+      display: flex;
+      gap: 0.5rem;
+    }
+  </style>
+</template>
+
+<meta
+  $open.save=false
+  $summary="'running…'"
+  $state="'running'"
+  $checks="[]"
+>
+
+<button class="toggle" @click="open = !open">
+  <meta %%="open ? '▾' : '▸'">
+  Pipes and receivers
+  <span ?class="state" %%summary></span>
+</button>
+
+<!-- For the checks.  Removed when they are done. -->
+<meta
+  $testing=true
+  $value="'a'"
+  $markup="'<i>x</i>'"
+  $slow="''"
+  $late=false
+  $second=false
+  $sending=false
+  $stopped=0
+>
+<div *if="testing" hidden>
+  <meta |%%value="#text">
+  <b #text>old</b>
+
+  <meta |%%markup="#plain">
+  <b #plain></b>
+
+  <meta |!!markup="#html">
+  <b #html></b>
+
+  <meta |%%value.append="#append">
+  <b #append>-</b>
+
+  <meta |%%value.prepend="#prepend">
+  <b #prepend>-</b>
+
+  <meta |%%value.once="#once">
+  <b #once></b>
+
+  <meta |%%slow="#slow">
+  <b #slow></b>
+
+  <meta |%%value="#late">
+  <b *if="late" #late></b>
+
+  <meta |%%value="#shared">
+  <b class="first" #shared></b>
+  <b class="second" *if="second" #shared></b>
+
+  <!-- Only the other component has this receiver. -->
+  <meta |%%value="#inner">
+
+  <div *if="sending"><meta |%%value="#replaced"></div>
+  <b #replaced><i ().once="track">before</i></b>
+</div>
+
+<div class="body" ?hidden="!open">
+  <section class="case" *each="[label, passed] in checks">
+    <h4>
+      <span ?class="passed ? 'pass' : 'fail'" %%="passed ? '✓' : '✗'"></span>
+      <meta %%label>
+    </h4>
+  </section>
+
+  <section class="case">
+    <h4>Try it</h4>
+    <meta
+      $draft="'Hello <b>pipe</b>'"
+      $sent="{n: 1, text: draft}"
+      $message.calc="() => sent.text"
+      $line.calc="() => `<li value=${sent.n}>${sent.text}</li>`"
+      $show=true
+    >
+    <form @submit="(e) => { e.preventDefault(); sent = {n: sent.n + 1, text: draft} }">
+      <input ?value="draft" @input="draft = $event.target.value" aria-label="Message">
+      <button>Send</button>
+    </form>
+
+    <!-- One message goes to every receiver.  The number makes a line differ from the one before it,
+         because a value which stays the same is not sent again. -->
+    <meta |%%message="#try-text">
+    <meta |!!message="#try-html">
+    <meta |!!line.append="#try-log">
+    <meta |%%message="#try-late">
+    <meta |!!message="##test-pipe-message">
+    <!-- A fetch result piped out of band.  Nothing is printed here. -->
+    <div class="fetch" *get="/content.html" |!!="##test-pipe-fetched"></div>
+
+    <div class="receivers">
+      <span>Text</span>
+      <div class="box" #try-text></div>
+
+      <span>HTML</span>
+      <div class="box" #try-html></div>
+
+      <span>Append</span>
+      <ol class="box" #try-log></ol>
+
+      <!-- Gets the latest message when it is back. -->
+      <button @click="show = !show" %%="show ? 'Remove' : 'Restore'"></button>
+      <div class="box" *if="show" #try-late></div>
+      <div class="box gone" *else>no receiver</div>
+
+      <span>Global</span>
+      <test-pipe-target></test-pipe-target>
+    </div>
+  </section>
+</div>
+
+<script>
+  const DELAY = 200
+
+  const wait = (ms = DELAY) => new Promise(resolve => setTimeout(resolve, ms))
+
+  // Its cleanup runs when the content it is in gets replaced.
+  export function track() {
+    return () => setTimeout(() => this.$data.stopped++)
+  }
+
+  export async function connectedCallback() {
+    const {$data} = this
+    const get = selector => this.$querySelector(selector)
+    const has = (selector, text) => get(selector)?.textContent === text
+    await wait()
+
+    const replacesText = has('#text', 'a')
+    const plain = has('#plain', '<i>x</i>') && !get('#plain').children.length
+    const html = has('#html > i', 'x')
+    const notStopped = has('#replaced', 'before') && $data.stopped === 0
+
+    $data.slow = wait(DELAY * 1.5).then(() => 'old')
+    $data.late = $data.second = $data.sending = true
+    await wait()
+    const lateFirst = has('#late', 'a')
+    const stopped = notStopped && has('#replaced', 'a') && $data.stopped === 1
+
+    $data.slow = 'new'
+    $data.value = 'b'
+    await wait()
+    const text = replacesText && has('#text', 'b')
+    const added = has('#append', '-ab') && has('#prepend', 'ba-')
+    const once = has('#once', 'a')
+    const newest = has('.second', 'b') && has('.first', 'a')
+    const ignoresOld = has('#slow', 'new')
+
+    $data.late = $data.second = $data.sending = false
+    await wait()
+    const firstAgain = newest && has('.first', 'b')
+    $data.value = 'c'
+    await wait()
+    const senderGone = has('#replaced', 'b') && has('#text', 'c')
+    $data.late = true
+    await wait()
+    const late = lateFirst && has('#late', 'c')
+
+    // The receivers of the other component.
+    const target = get('test-pipe-target')
+    const inTarget = selector => target.$querySelector(selector).textContent.trim()
+    const global = inTarget('#test-pipe-message') === 'Hello pipe'
+    const local = inTarget('#inner') === 'not reached from outside'
+    // A slow server gets a few seconds.
+    for (let i = 0; i < 20 && !inTarget('#test-pipe-fetched'); i++) {
+      await wait()
+    }
+    const fetched = inTarget('#test-pipe-fetched') === 'abcdef' && !get('.fetch')?.textContent.trim()
+
+    $data.testing = false
+
+    const checks = [
+      ['Text replaces the content of its receiver, again on each change', text],
+      ['|%% sends markup as text', plain],
+      ['|!! sends markup as HTML', html],
+      ['.append and .prepend add each value once', added],
+      ['.once only sends the first value', once],
+      ['Replaced content is stopped', stopped],
+      ['A late result of an older value is ignored', ignoresOld],
+      ['A receiver which is added later, or again, gets the latest value', late],
+      ['The newest of two receivers receives, then the first one again', firstAgain],
+      ['A removed sender stops sending', senderGone],
+      ['A local receiver is not reached from another component', local],
+      ['A global receiver is reached from another component', global],
+      ['An unnamed pipe sends a fetch result, and prints nothing itself', fetched],
+    ]
+    const count = checks.filter(([, passed]) => passed).length
+    const passed = count === checks.length
+    $data.checks = checks
+    $data.summary = `${count} / ${checks.length} passed ${passed ? '✓' : '✗'}`
+    $data.state = passed ? 'pass' : 'fail'
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .toggle {
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .body {
+    margin-top: 0.6rem;
+  }
+  .case {
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+    margin-bottom: 0.6rem;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+  form {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.8rem;
+    & > input {
+      width: 20rem;
+      font: inherit;
+    }
+  }
+  .receivers {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 30rem);
+    gap: 0.5rem 1rem;
+    align-items: center;
+  }
+  .box {
+    box-sizing: border-box;
+    min-height: 2rem;
+    margin: 0;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+  }
+  ol.box {
+    max-height: 6rem;
+    overflow: auto;
+    padding-left: 2.5rem;
+  }
+  .gone {
+    color: gray;
+    border-style: dashed;
+  }
+  .pass {
+    color: green;
+  }
+  h4 > .pass {
+    font-size: 1.6em;
+    line-height: 1;
+    vertical-align: middle;
+  }
+  .fail {
+    color: red;
+  }
+</style>
