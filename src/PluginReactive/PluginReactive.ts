@@ -31,6 +31,7 @@ import {
   isUserKey,
   uniqueArr,
   logWarn,
+  attempt,
 } from '../common.ts'
 import {
   computed as $computed,
@@ -101,7 +102,7 @@ export default {
     })
 
     ObjectAssign(proto, {
-      $computed,
+      $computed: <T>(fn: (prev?: T) => T) => $computed(prev => attempt(() => fn(prev as T), '$computed')),
       $signal,
       $trigger,
     })

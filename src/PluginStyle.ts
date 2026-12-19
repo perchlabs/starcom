@@ -7,7 +7,7 @@ import type {
 import {
   queryAll,
   ArrayFrom,
-  logError,
+  attempt,
 } from './common.ts'
 import {
   SYS_CODE,
@@ -45,11 +45,10 @@ const loadSheets = async (): Promise<CSSStyleSheet[]> => {
       // Shadowdom can only use constructable style sheets.
       const sheet = new CSSStyleSheet()
       // The rules of another origin cannot be read without CORS.  One such theme must not stop the others.
-      try {
-        sheet.replaceSync(ArrayFrom(domSheet.cssRules, v => v.cssText).join(' '))
-      } catch (e) {
-        logError(domSheet.href, e)
-      }
+      attempt(
+        () => sheet.replaceSync(ArrayFrom(domSheet.cssRules, v => v.cssText).join(' ')),
+        domSheet.href!,
+      )
       return sheet
     })
 }

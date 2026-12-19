@@ -34,6 +34,20 @@ export const {
 } = Object
 export const {warn: logWarn, error: logError} = console
 
+// Run `fn` and log its error, so that it cannot stop other effects or a teardown.  A returned promise is
+// ignored.  Anything which the signal library calls must use this, because an error drops its queue.
+export const attempt = (fn: () => unknown, label?: string) => {
+  try {
+    return fn()
+  } catch (e) {
+    if (label) {
+      logError(`[${label}]`, e)
+    } else {
+      logError(e)
+    }
+  }
+}
+
 export const createElement = document.createElement.bind(document)
 
 export const safeNodeName = (node: Node) => node.nodeName.toLowerCase()

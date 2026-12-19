@@ -32,7 +32,7 @@ import {
   cloneTemplateContent,
   removeBetween,
   logWarn,
-  logError,
+  attempt,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
@@ -144,7 +144,7 @@ const makeContext = (
         dead = true
 
         children.forEach(child => child.teardown())
-        teardowns.forEach(fn => fn())
+        teardowns.forEach(fn => attempt(fn))
         siblings?.delete(ctx)
 
         // Nothing happens here if the content was never mounted, as the marks have no siblings or parent.
@@ -167,7 +167,7 @@ const makeContext = (
         // Only a function is a cleanup.  Anything else, such as a promise, is ignored.
         ctx.onTeardown(createEffect(() => {
           const result = attempt(fn, label)
-          return isFunction(result) ? result : undefined
+          return isFunction(result) ? () => attempt(result, label) : undefined
         }))
       })
     },
@@ -192,8 +192,9 @@ const makeContext = (
       addItem(createSimpleItem(entry))
     },
 
-    [STORE_MOD_CALC](entry) {
-      addItem([entry[0], createComputed(entry[1]), true])
+    [STORE_MOD_CALC]([key, getter]) {
+      const {label} = ctx
+      addItem([key, createComputed(prev => attempt(() => getter(prev), label)), true])
     },
 
     [STORE_MOD_SYNC]([camel, value]) {
@@ -218,9 +219,10 @@ const makeContext = (
 
         const json = localStorage.getItem(keyId)
         const signal = createSignal(json ? JSON.parse(json) : value)
+        const {label} = ctx
         // This effect should not be cleaned up with the context.
         createEffect(() => {
-          localStorage.setItem(keyId, JSON.stringify(signal()))
+          attempt(() => localStorage.setItem(keyId, JSON.stringify(signal())), label)
         })
 
         return [camel, signal, true]
@@ -254,19 +256,6 @@ const makeContext = (
   siblings?.add(ctx)
 
   return ctx
-}
-
-// Run `fn` and log its error, so that it cannot stop other effects.  A returned promise is ignored.
-const attempt = (fn: () => unknown, label?: string) => {
-  try {
-    return fn()
-  } catch (e) {
-    if (label) {
-      logError(`[${label}]`, e)
-    } else {
-      logError(e)
-    }
-  }
 }
 
 const createFallbackProxy = (data: DataRecord, parent: DataRecord) =>

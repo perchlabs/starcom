@@ -14,6 +14,7 @@ import {
   isSimplePath,
   isPromisePending,
   ObjectValues,
+  attempt,
   logError,
 } from '../../common.ts'
 import {
@@ -133,11 +134,10 @@ export const _promise: BranchDirectiveHandler = (
       if (key !== Block.Promise) {
         data[exp || STORE_DEFAULT_INDEX] = value
       }
-      try {
-        ctx = ctxRoot.scope(el, data).mount(anchor)
-      } catch (err) {
-        logError(err)
-      }
+      attempt(
+        () => ctx = ctxRoot.scope(el, data).mount(anchor),
+        op,
+      )
     }
   }
 
