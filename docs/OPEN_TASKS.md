@@ -13,7 +13,6 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 | Label | Task | Effort | Raw / gzip |
 | --- | --- | --- | --- |
 | [1I](#1i-as-does-not-stop-the-old-elements-directives) | `*as` does not stop the old element's directives | Small | |
-| [1D](#1d-one-broken-component-stops-later-ones) | One broken component stops later ones | Small | |
 | [1E](#1e-a-cross-origin-theme-stops-every-component) | A cross-origin theme stops every component | Small | |
 | [2E](#2e-absolute-and-relative-imports-break-inline-components) | Absolute and relative imports break inline components | Small | |
 | [4A](#4a-elements-with-directives-are-cloned-for-nothing) | Elements with directives are cloned for nothing | Small | |
@@ -85,14 +84,6 @@ Moving a connected component, such as with `document.body.append(el)`, leaves it
 5. Update the `mount` calls in [_each_experimental.ts](../src/PluginReactive/directives_branch/_each_experimental.ts) to match.
 
 **Side effect:** an active `*if` leaves an empty comment node after its content, as `*each` and `*await` already do.
-
-### 1D. One broken component stops later ones
-
-If any component on the page fails to define, such as from a script syntax error, templates added to the page later never register.
-
-**Cause:** `start` in [PluginDOM.ts](../src/PluginDOM.ts) waits for every template before it calls `observeMutations`.  `man.define` rejects for the broken component, so the observer is never set up.
-
-**Suggested fix:** catch and log errors for each template in `processTemplates`, so that one failure does not reject the whole group.
 
 ### 1E. A cross-origin theme stops every component
 

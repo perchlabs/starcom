@@ -13,6 +13,7 @@ import {
   queryAll,
   isTemplateElement,
   observeMutations,
+  logError,
 } from './common.ts'
 
 export default {
@@ -40,17 +41,22 @@ const processTemplates = async (
   man: ComponentManager,
   tplArr: HTMLTemplateElement[],
 ) => Promise.all(tplArr.map(async tpl => {
-  const ref = tpl.getAttribute(SYS_CODE)
+  // One broken component must not stop the others, or the ones which are added later.
+  try {
+    const ref = tpl.getAttribute(SYS_CODE)
 
-  if (ref) {
-    tpl.remove()
-    const method = isValidComponentName(ref) ? man.define : man.get
-    await method(ref, tpl)
-  } else {
-    // Annonymous bootstrap app
-    const ident = await man.define(null, tpl)
-    if (ident) {
-      tpl.replaceWith(createElement(ident.name))
+    if (ref) {
+      tpl.remove()
+      const method = isValidComponentName(ref) ? man.define : man.get
+      await method(ref, tpl)
+    } else {
+      // Annonymous bootstrap app
+      const ident = await man.define(null, tpl)
+      if (ident) {
+        tpl.replaceWith(createElement(ident.name))
+      }
     }
+  } catch (e) {
+    logError(e)
   }
 }))
