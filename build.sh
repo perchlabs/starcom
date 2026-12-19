@@ -21,16 +21,17 @@ if [[ -n "$DEV_MODE" ]]; then
   # Stop the server on exit.  Reset SIGTERM to prevent an infinite loop, then kill the entire process group.
   trap "trap - SIGTERM && kill -- -$$" SIGINT SIGTERM EXIT
 
-  declare -A list=(
-    [busybox]="busybox httpd -f -p ${PORT}"
-    [caddy]="caddy file-server --listen :${PORT} --browse"
-    [python3]="python3 -m http.server ${PORT}"
-    [php]="php -S 0.0.0.0:${PORT}"
-    [ruby]="ruby -run -ehttpd . -p${PORT}"
+  # Tried in order.  The first word of each is the command to look for.
+  list=(
+    "caddy file-server --listen :${PORT} --browse"
+    "python3 -m http.server ${PORT}"
+    "php -S 0.0.0.0:${PORT}"
+    "ruby -run -ehttpd . -p${PORT}"
+    "busybox httpd -f -p ${PORT}"
   )
-  for cmd in "${!list[@]}"; do
-    if command -v "$cmd" > /dev/null 2>&1; then
-      HTTPD="${list[$cmd]}"
+  for item in "${list[@]}"; do
+    if command -v "${item%% *}" > /dev/null 2>&1; then
+      HTTPD="$item"
       break
     fi
   done
@@ -41,10 +42,6 @@ if [[ -n "$DEV_MODE" ]]; then
 
   echo "Hosting content on port $PORT"
   bash -c "$HTTPD > /dev/null 2>&1" &
-
-  # eval "$HTTPD > /dev/null 2>&1" &
-  # HTTPD_PID=$!
-  # trap "kill "$HTTPD_PID; exit 1" 2>/dev/null" EXIT
 fi
 
 case "$TOOL" in
