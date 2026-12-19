@@ -177,5 +177,5 @@ There is no automated test suite.  Use small HTML pages in headless Firefox agai
 - Use a new Firefox profile for each page, and delete it afterwards.  Profiles are large, and `/tmp` may be held in memory.
 - Shadow roots are closed (see 2F).  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
 - Wrap `console.warn` and `console.error` before Starcom loads too, because it keeps the versions which exist at that moment.
-- `./build.sh --dev` replaces `dist/starcom.js` with an unminified build.  Run `./build.sh` before measuring, testing or committing the bundle.
+- `./build.sh --dev` replaces `dist/starcom.js` with an unminified build, unless esbuild is both the `TOOL` and the `SERVER` (the default).  Run `./build.sh` before measuring, testing or committing the bundle.
 - `gzip` stores the file name, so compare gzip sizes of files with the same name.

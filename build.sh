@@ -8,8 +8,9 @@ DST_DIR="$ROOT_DIR/dist"
 TOOL="${TOOL:-esbuild}"
 PORT="${PORT:-8000}"
 
-SRC_FILE="$SRC_DIR/starcom.ts"
-DST_FILE="$DST_DIR/starcom.js"
+ENTRY_NAME=starcom
+SRC_FILE="$SRC_DIR/$ENTRY_NAME.ts"
+DST_FILE="$DST_DIR/$ENTRY_NAME.js"
 cd "$DST_DIR"
 
 if [ ! -f "$SRC_FILE" ]; then
@@ -41,13 +42,15 @@ if [[ -z "$DEV_MODE" ]]; then
   exit
 fi
 
-# Find a web server.  They are tried in order, and busybox is last because it cannot turn off caching.
-for cmd in caddy python3 php ruby busybox; do
-  if command -v "$cmd" > /dev/null 2>&1; then
-    SERVER="$cmd"
-    break
-  fi
-done
+# Find a web server, unless SERVER names one.
+if [[ -z "$SERVER" ]]; then
+  for cmd in esbuild caddy python3 php ruby busybox; do
+    if command -v "$cmd" > /dev/null 2>&1; then
+      SERVER="$cmd"
+      break
+    fi
+  done
+fi
 
 # Stop the server and the builder on exit.  They run in the background so that their PIDs are known.
 PIDS=()
@@ -57,6 +60,16 @@ trap 'exit 143' SIGTERM
 
 # Except where noted, each server tells the browser not to cache, so that edited HTML is never stale.
 case "$SERVER" in
+esbuild)
+  # Sends no Last-Modified header, so browsers do not cache.
+  SERVE=(--servedir="$DST_DIR" --serve="0.0.0.0:${PORT}")
+  if [[ "$TOOL" == esbuild ]]; then
+    # One process does both.  The bundle is served from memory, so DST_FILE is not written.
+    BUILDER+=("${SERVE[@]}")
+  else
+    esbuild "${SERVE[@]}" > /dev/null 2>&1 <&0 &
+  fi
+;;
 caddy)
   caddy run --adapter caddyfile --config - > /dev/null 2>&1 <<EOF &
 {
@@ -99,26 +112,31 @@ WEBrick::HTTPServer.new(
 EOF
 ;;
 busybox)
+  # busybox is a last-ditch attempt.
   echo "busybox cannot turn off caching.  Use 'Disable Cache' in the browser's dev tools." >&2
   busybox httpd -f -p "$PORT" > /dev/null 2>&1 &
 ;;
 *)
-  echo "Unable to find utility to host content." >&2
+  echo "Unable to find web server${SERVER:+ '$SERVER'} to host content." >&2
   exit 1
 ;;
 esac
 SERVER_PID=$!
-PIDS+=("$SERVER_PID")
 
-# A server which cannot start, such as when the port is in use, exits right away.
-sleep 0.5
-if ! kill -0 "$SERVER_PID" 2> /dev/null; then
-  echo "$SERVER could not start on port $PORT.  Is the port already in use?" >&2
-  exit 1
+# Empty when the builder is also the server.
+if [[ -n "$SERVER_PID" ]]; then
+  PIDS+=("$SERVER_PID")
+
+  # A server which cannot start, such as when the port is in use, exits right away.
+  sleep 0.5
+  if ! kill -0 "$SERVER_PID" 2> /dev/null; then
+    echo "$SERVER could not start on port $PORT.  Is the port already in use?" >&2
+    exit 1
+  fi
+  echo "Hosting content on port $PORT with $SERVER"
 fi
-echo "Hosting content on port $PORT with $SERVER"
 
-# The builder keeps the terminal as its input, because esbuild stops watching when its input closes.
+# esbuild keeps the terminal as its input, because it stops when its input closes.
 "${BUILDER[@]}" --watch <&0 &
 BUILDER_PID=$!
 PIDS+=("$BUILDER_PID")
