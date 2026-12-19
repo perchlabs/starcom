@@ -6,9 +6,9 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from 21,625 bytes raw and 9,695 gzipped, each measured on its own.  Measure again before relying on them.
+- **Sizes** are raw / gzip differences from 21,653 bytes raw and 9,697 gzipped, each measured on its own.  Measure again before relying on them.
 
-B1–B17, I1 and the size changes together give **21,790 raw (+165) and 9,756 gzipped (+61)**.
+B2–B17, I1 and the size changes together give **21,790 raw (+137) and 9,756 gzipped (+59)**.
 
 ## Summary
 
@@ -17,7 +17,6 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Stops a whole component** | | |
-| B1 | `?class` on an SVG element stops the component | +28 / +2 |
 | B2 | A theme which is slow or from another origin stops every component | +21 / +11 |
 | B3 | A getter in the component class stops it from being defined | +38 / +12 |
 | B4 | Templates added while the page starts are never defined | +8 / +6 |
@@ -51,14 +50,6 @@ In suggested order within each group.
 Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
 ## Bugs
-
-### B1. `?class` on an SVG element stops the component
-
-`<circle ?class="'a'">` throws `split is not a function`, and nothing after it in the component works.
-
-**Cause:** `bindClass` in [_attribute.ts](../src/PluginReactive/directives/_attribute.ts) uses `el.className`, which is an object on SVG elements.
-
-**Fix:** use `getAttribute('class') ?? ''` and `setAttribute('class', ...)`.
 
 ### B2. A theme which is slow or from another origin stops every component
 
@@ -258,7 +249,7 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **21,477 raw (−148) and 9,604 gzipped (−91)**, and that build passed the project's Test route.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−148 raw and −91 gzipped**, and that build passed the project's Test route.
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |

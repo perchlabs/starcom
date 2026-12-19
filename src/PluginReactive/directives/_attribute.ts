@@ -27,12 +27,12 @@ export const _attribute: DirectiveHandler = (
 
   // Special handling for 'class' attribute
   if (attrName === 'class') {
-    return bindClass(ctx, el as HTMLElement, exp)
+    return bindClass(ctx, el, exp)
   }
 
   // Special handling for 'style' attribute
   if (attrName === 'style') {
-    return bindStyle(ctx, el as HTMLElement, exp)
+    return bindStyle(ctx, el as Element & ElementCSSInlineStyle, exp)
   }
 
   // General attribute binding
@@ -48,18 +48,14 @@ export const _attribute: DirectiveHandler = (
         el.setAttribute(attrName, value === true ? '' : `${value}`)
       }
     } catch (e) {
-      logError(`[:${attrName}] `, e)
+      logError(`[?${attrName}] `, e)
     }
   })
 }
 
-export const bindClass = (ctx: Context, el: HTMLElement, exp: string): undefined => {
-  // if (!exp) {
-  //   return
-  // }
-
-  // Store original classes from HTML
-  const originalClasses = split(el.className)
+export const bindClass = (ctx: Context, el: Element, exp: string): undefined => {
+  // Store original classes from HTML.  The attribute is used because `className` is not a string on SVG.
+  const originalClasses = split(el.getAttribute('class') ?? '')
 
   ctx.effect(() => {
     try {
@@ -80,18 +76,14 @@ export const bindClass = (ctx: Context, el: HTMLElement, exp: string): undefined
       }
 
       // Apply the final class list
-      el.className = ArrayFrom(classes).join(' ')
+      el.setAttribute('class', ArrayFrom(classes).join(' '))
     } catch (e) {
-      logError('[:class] ', e)
+      logError('[?class] ', e)
     }
   })
 }
 
-const bindStyle = (ctx: Context, el: HTMLElement, exp: string): undefined => {
-  // if (!exp) {
-  //   return
-  // }
-
+const bindStyle = (ctx: Context, el: Element & ElementCSSInlineStyle, exp: string): undefined => {
   // Store original inline styles
   const originalStyle = el.getAttribute('style') || ''
 
@@ -115,7 +107,7 @@ const bindStyle = (ctx: Context, el: HTMLElement, exp: string): undefined => {
         })
       }
     } catch (e) {
-      logError('[:style] ', e)
+      logError('[?style] ', e)
     }
   })
 }
