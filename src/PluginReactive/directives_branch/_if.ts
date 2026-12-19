@@ -3,7 +3,7 @@ import type {
   BranchDirectiveHandler,
   WalkableReturn,
 } from '../reference.ts'
-import { nextWalkable, parentAndAnchor } from '../utils.ts'
+import { nextWalkable, swapForAnchor } from '../utils.ts'
 import { pullAttr } from '../../common.ts'
 
 type Branch = [
@@ -34,22 +34,15 @@ export const _if: BranchDirectiveHandler = (
     }
   }
 
-  let [parent, anchor] = parentAndAnchor(el)
-  if (!parent) {
-    return
-  }
   const next = nextWalkable(el)
-  el.remove()
+  const anchor = swapForAnchor(el)
 
   let ctx: Context | undefined
   let activeBranchIndex: number = -1
 
   const removeActiveContext = () => {
-    if (ctx) {
-      parent.insertBefore(anchor, ctx.start)
-      ctx.teardown()
-      ctx = undefined
-    }
+    ctx?.teardown()
+    ctx = undefined
   }
 
   ctxRoot.effect(() => {
@@ -58,9 +51,7 @@ export const _if: BranchDirectiveHandler = (
       if (!exp || ctxRoot.eval(exp)) {
         if (i !== activeBranchIndex) {
           removeActiveContext()
-          ctx = ctxRoot.scope(el).mount(parent, anchor)
-
-          anchor.remove()
+          ctx = ctxRoot.scope(el).mount(anchor)
           activeBranchIndex = i
         }
         return

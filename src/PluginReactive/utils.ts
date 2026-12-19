@@ -1,8 +1,4 @@
 import type {
-  DirectiveDef,
-} from '../reference.ts'
-import { DIR_OP } from '../reference.ts'
-import type {
   ContextableNode,
   WalkableReturn,
 } from './reference.ts'
@@ -16,31 +12,11 @@ export const contextableParent = (el: Node) => el?.parentNode as ContextableNode
 
 export const nextWalkable = (el: Element): WalkableReturn => el.nextElementSibling
 
-// export function createAnchor({op}: DirectiveDef, parent: ContextableNode, el: HTMLElement): Comment {
-//   const anchor = new Comment(op)
-//   parent.insertBefore(anchor, el)
-//   return anchor
-// }
-
-export function createAnchor(dir: DirectiveDef, parent: ContextableNode, el: HTMLElement): Comment {
-  const anchor = new Comment(dir[DIR_OP])
-  parent.insertBefore(anchor, el)
+// Replace an element with a comment which marks its place.
+export const swapForAnchor = (el: Element) => {
+  const anchor = new Comment
+  el.replaceWith(anchor)
   return anchor
-}
-
-
-export const parentAndAnchor = (
-  el: Element,
-  dir?: DirectiveDef,
-): [ContextableNode | null, Comment] => {
-  const parent = contextableParent(el)
-  const anchor = new Comment(dir?.[DIR_OP] ?? '')
-
-  if (parent) {
-    parent.insertBefore(anchor, el)
-  }
-
-  return [parent, anchor]
 }
 
 export const makeElementAs = (el: Element, tagName: string) => {

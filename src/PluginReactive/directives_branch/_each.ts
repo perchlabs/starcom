@@ -3,8 +3,8 @@ import type {
   BranchDirectiveHandler,
   DataRecord,
 } from '../reference.ts'
-import { isObject, isArray, logError, logWarn } from '../../common.ts'
-import { parentAndAnchor, contextableParent, nextWalkable } from '../utils.ts'
+import { isObject, isArray, pullAttr, logError, logWarn } from '../../common.ts'
+import { swapForAnchor, nextWalkable } from '../utils.ts'
 
 const forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/
 const forIteratorRE = /,([^,\}\]]*)(?:,([^,\}\]]*))?$/
@@ -14,10 +14,8 @@ const destructureRE = /^[{[]\s*((?:[\w_$]+\s*,?\s*)+)[\]}]$/
 export const _each: BranchDirectiveHandler = (
   ctxRoot,
   el,
-  dir,
+  [exp],
 ) => {
-  const [exp] = dir
-
   const inMatch = exp.match(forAliasRE)
   if (!inMatch) {
     logWarn(`[*each] expression: ${exp}`)
@@ -29,17 +27,16 @@ export const _each: BranchDirectiveHandler = (
   let destructureBindings: string[] | undefined
   let isArrayDestructure = false
   let indexExp = 'index'
-  // let objIndexExp: string | undefined
+  let objIndexExp: string | undefined
 
-  // let keyExp = pullAttr(el, ':key')
+  // Rows are matched to the previous render by this key, or by their position when there is none.
+  const keyExp = pullAttr(el, ':key')
 
   let match
   if ((match = valueExp.match(forIteratorRE))) {
     valueExp = valueExp.replace(forIteratorRE, '').trim()
     indexExp = match[1].trim()
-    // if (match[2]) {
-    //   objIndexExp = match[2].trim()
-    // }
+    objIndexExp = match[2]?.trim()
   }
 
   if ((match = valueExp.match(destructureRE))) {
@@ -47,43 +44,8 @@ export const _each: BranchDirectiveHandler = (
     isArrayDestructure = valueExp[0] === '['
   }
 
-  let [parent, anchor] = parentAndAnchor(el, dir)
   const next = nextWalkable(el)
-  el.remove()
-
-  const createChildContexts = (
-    source: unknown,
-  ): Context[] => {
-    const dataArr: DataRecord[] = []
-
-    let i = 0
-    if (isArray(source)) {
-      for (;i < source.length; i++) {
-        dataArr.push(createChildData(source[i], i))
-      }
-    } else if (typeof source === 'number') {
-      for (;i < source; i++) {
-        dataArr.push(createChildData(i, i))
-      }
-    } else if (isObject(source)) {
-      // let i = 0
-      for (const k in source) {
-        dataArr.push(createChildData(source[k], i++, k))
-      }
-    }
-
-    const ctxs: Context[] = dataArr.map(data => {
-      // const key = keyExp ? evaluate(keyExp, data) : index
-
-      const ctx: Context = ctxRoot.scope(el, data)
-
-      return ctx
-    })
-
-    return ctxs
-  }
-
-
+  const anchor = swapForAnchor(el)
 
   const createChildData = (
     value: any,
@@ -99,36 +61,76 @@ export const _each: BranchDirectiveHandler = (
       data[valueExp] = value
     }
 
-    if (indexExp) {
-      data[indexExp] = objKey ?? index
+    data[indexExp] = objKey ?? index
+    if (objIndexExp) {
+      data[objIndexExp] = index
     }
-    // if (objIndexExp) {
-    //   data[objIndexExp] = index
-    // }
 
     return data
   }
 
+  const createDataArr = (source: unknown): DataRecord[] => {
+    const dataArr: DataRecord[] = []
 
-  // Keep track of rendered contexts for cleanup
-  let ctxs: Context[]
-  const cleanSaved = () => {
-    // Clean up previous render
-    ctxs?.forEach(ctx => ctx.teardown())
-    ctxs = []
+    let i = 0
+    if (isArray(source)) {
+      for (;i < source.length; i++) {
+        dataArr.push(createChildData(source[i], i))
+      }
+    } else if (typeof source === 'number') {
+      for (;i < source; i++) {
+        dataArr.push(createChildData(i, i))
+      }
+    } else if (isObject(source)) {
+      for (const k in source) {
+        dataArr.push(createChildData(source[k], i++, k))
+      }
+    }
+
+    return dataArr
   }
 
-  // Create effect that re-renders whenever array changes
+  // The rows of the previous render, in order and by key.
+  let ctxs: Context[] = []
+  let keyMap = new Map<unknown, Context>()
+
   ctxRoot.effect(() => {
     try {
-      cleanSaved()
-      parent = contextableParent(anchor)
-      // Evaluate the array expression
-      let source = ctxRoot.eval(sourceExp)
+      const prevKeyMap = keyMap
+      const nextKeyMap = new Map<unknown, Context>()
 
-      ctxs = createChildContexts(source)
+      const nextCtxs = createDataArr(ctxRoot.eval(sourceExp)).map((data, index) => {
+        const key = keyExp ? ctxRoot.eval(keyExp, data) : index
+        let ctx = prevKeyMap.get(key)
+        if (ctx) {
+          // Taken out, so that a repeated key gets a row of its own.
+          prevKeyMap.delete(key)
+          for (const k in data) {
+            ctx.data[k] = data[k]
+          }
+        } else {
+          ctx = ctxRoot.scope(el, data)
+        }
+        nextKeyMap.set(key, ctx)
+        return ctx
+      })
 
-      ctxs.forEach(ctx => ctx.mount(parent!, anchor))
+      const kept = new Set(nextCtxs)
+      ctxs.forEach(ctx => kept.has(ctx) || ctx.teardown())
+
+      // Place the rows from the last one backwards.  A row which is already right before the
+      // following one stays, a moved row is moved and a new row is mounted.
+      let ref: ChildNode = anchor
+      for (let i = nextCtxs.length; i--;) {
+        const ctx = nextCtxs[i]
+        if (ctx.end.nextSibling !== ref) {
+          ctx.mount(ref)
+        }
+        ref = ctx.start
+      }
+
+      ctxs = nextCtxs
+      keyMap = nextKeyMap
     } catch (e) {
       logError('[*each] ', e)
     }
@@ -136,4 +138,3 @@ export const _each: BranchDirectiveHandler = (
 
   return next
 }
-

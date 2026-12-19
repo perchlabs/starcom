@@ -1,0 +1,137 @@
+<!--
+  Reordering a keyed `*each` must move its rows, not rebuild them.  The checks run once when the
+  route is shown.  To try it by hand, type in some inputs and reorder: the text must follow its row,
+  and the counts must not change.
+-->
+<meta
+  $open.save=false
+  $summary="'running…'"
+  $state="'running'"
+  $checks="[]"
+  $items="['Apple', 'Banana', 'Cherry', 'Date']"
+  $created=0
+  $destroyed=0
+>
+
+<button class="toggle" @click="open = !open">
+  <meta %%="open ? '▾' : '▸'">
+  Reorder *each rows
+  <span ?class="state" %%summary></span>
+</button>
+
+<div class="body" ?hidden="!open">
+  <section class="case" *each="[label, passed] in checks">
+    <h4>
+      <span ?class="passed ? 'pass' : 'fail'" %%="passed ? '✓' : '✗'"></span>
+      <meta %%label>
+    </h4>
+  </section>
+
+  <section class="case">
+    <h4>Try it</h4>
+    <button @click="reverse()">Reverse</button>
+    Contexts created: <b %%created></b>, destroyed: <b %%destroyed></b>
+
+    <div class="row" *each="item, i in items" :key="item" ().once="track">
+      <button @click="moveUp(i)" ?disabled="i === 0">↑</button>
+      <button @click="moveUp(i + 1)" ?disabled="i === items.length - 1">↓</button>
+      <input placeholder="type here">
+      <meta %%item>
+    </div>
+  </section>
+</div>
+
+<script>
+  const DELAY = 200
+
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+
+  export function reverse() {
+    this.$data.items = [...this.$data.items].reverse()
+  }
+
+  // Swaps the row with the one above it.
+  export function moveUp(i) {
+    const items = [...this.$data.items]
+    ;[items[i - 1], items[i]] = [items[i], items[i - 1]]
+    this.$data.items = items
+  }
+
+  // Runs once for each row context.  The returned cleanup runs when that context is torn down.
+  export function track() {
+    this.$data.created++
+    // Deferred, so that the `*each` effect doing the teardown does not come to depend on the count.
+    return () => setTimeout(() => this.$data.destroyed++)
+  }
+
+  export async function connectedCallback() {
+    const {$data} = this
+    const getRows = () => [...this.$querySelectorAll('.row')]
+    await wait()
+    const [a, b, c, d] = getRows()
+
+    // The very same elements must be there, in the new order.
+    const inOrder = (...want) => {
+      const rows = getRows()
+      return rows.length === want.length && want.every((row, i) => row && row === rows[i])
+    }
+
+    reverse.call(this)
+    await wait()
+    const reversed = inOrder(d, c, b, a)
+
+    moveUp.call(this, 1)
+    await wait()
+    const swapped = inOrder(c, d, b, a)
+
+    // Put the rows back as they were.
+    moveUp.call(this, 1)
+    reverse.call(this)
+    await wait()
+
+    const checks = [
+      ['Reversing moves the same row elements', reversed],
+      ['Swapping two rows moves the same row elements', swapped],
+      ['No row context is created again or destroyed', $data.created === 4 && $data.destroyed === 0],
+    ]
+    const count = checks.filter(([, passed]) => passed).length
+    const passed = count === checks.length
+    $data.checks = checks
+    $data.summary = `${count} / ${checks.length} passed ${passed ? '✓' : '✗'}`
+    $data.state = passed ? 'pass' : 'fail'
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .toggle {
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .body {
+    margin-top: 0.6rem;
+  }
+  .case {
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+    margin-bottom: 0.6rem;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+  .pass {
+    color: green;
+  }
+  h4 > .pass {
+    font-size: 1.6em;
+    line-height: 1;
+    vertical-align: middle;
+  }
+  .fail {
+    color: red;
+  }
+</style>

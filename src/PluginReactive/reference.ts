@@ -17,14 +17,15 @@ export type EffectFunc =
 export interface Context {
   man: ComponentManager
   ptr: ContextableNode
-  walkable: ContextableNode
-  start: Text | ContextableNode
+  // Mark the start and end of the mounted content.
+  start: Comment
+  end: Comment
   // Local receiver registry, shared by every context of one component.
   readonly registry: Registry
   // Only set for a receiver: the context of its content, which a pipe tears down when it replaces it.
   content?: Context
 
-  mount(root: ContextableNode, anchor: Node): Context
+  mount(anchor: ChildNode): Context
   scope(el: Element, data?: DataRecord): Context
   teardown(): void
 

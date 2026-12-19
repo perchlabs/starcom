@@ -1,0 +1,98 @@
+<!--
+  A `<template *com>` added to the document later must still define its component.  On each
+  run a new element is placed before its template exists.  The template is appended to `<body>`
+  after a delay, and the element must then be upgraded.
+-->
+<meta
+  $open.save=false
+  $summary="'running…'"
+  $state="'running'"
+  $result="''"
+>
+
+<button class="toggle" @click="open = !open">
+  <meta %%="open ? '▾' : '▸'">
+  Template mutations
+  <span ?class="state" %%summary></span>
+</button>
+
+<div class="body" ?hidden="!open">
+  <section class="case">
+    <h4>
+      <span ?class="state" %%result></span>
+      Component defined by a template added later
+    </h4>
+    <div class="out"></div>
+  </section>
+</div>
+
+<script>
+  const DELAY = 400
+
+  // A custom element cannot be undefined again, so each run uses a new name.
+  let runs = 0
+
+  export function connectedCallback() {
+    const name = `mut-test-${++runs}`
+    const el = document.createElement(name)
+    this.$querySelector('.out').append(el)
+    const early = el.matches(':defined')
+
+    setTimeout(() => {
+      const tpl = document.createElement('template')
+      tpl.setAttribute('*com', name)
+      tpl.innerHTML = `
+        Mutation test was successful!
+        <style>
+          :host {
+            color: green;
+          }
+        </style>
+      `
+      document.body.append(tpl)
+    }, DELAY)
+
+    setTimeout(() => {
+      const passed = !early && el.matches(':defined')
+      this.$data.result = passed ? '✓' :
+        early ? `✗ <${name}> was defined before its template was added` :
+        `✗ <${name}> was never defined`
+      this.$data.summary = passed ? '1 / 1 passed ✓' : '0 / 1 passed ✗'
+      this.$data.state = passed ? 'pass' : 'fail'
+    }, DELAY * 3)
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .toggle {
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .body {
+    margin-top: 0.6rem;
+  }
+  .case {
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+    margin-bottom: 0.6rem;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+  .pass {
+    color: green;
+  }
+  h4 > .pass {
+    font-size: 1.6em;
+    line-height: 1;
+    vertical-align: middle;
+  }
+  .fail {
+    color: red;
+  }
+</style>

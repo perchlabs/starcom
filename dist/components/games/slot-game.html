@@ -7,7 +7,7 @@
 
 <div>
   <!-- SLOT GAME <meta %%rows> x <meta %%cols> -->
-  SLOT GAME <meta %%="`${rows} x ${cols}`">
+  <meta %%="`${rows} x ${cols}`">
 </div>
 
 <main>
@@ -17,17 +17,6 @@
       <slot ?name><div %%name></div></slot>
     </section>
   </template>
-
-<!-- 
-  <template *each="i in rows">
-    <template *each="j in cols">
-      <meta $name="`${i}:${j}`">
-      <section>
-        <slot ?name><div %%name></div></slot>
-      </section>
-    </template>
-  </template>
- -->
 </main>
 
 <style>
