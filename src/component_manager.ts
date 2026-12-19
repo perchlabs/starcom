@@ -146,14 +146,14 @@ const throwFetchError = (path: string, reason: string): never => {
 }
 
 const defineComponent = async (man: ComponentManager, plugins: PluginManager, def: ComponentDef) => {
-  const {name, tpl} = def
+  const {name, path, tpl} = def
 
   // Copy the fragment so that the original version will be available for printing.
   const frag = cloneTemplateContent(tpl)
 
   await plugins.parse({man, def, frag})
 
-  const [Raw, exports, params] = await processFragment(frag)
+  const [Raw, exports, params] = await processFragment(path, frag)
 
   const modes: Record<string, string | null> = {}
   for (const dir of ArrayFrom(params)) {
@@ -189,12 +189,16 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   return def
 }
 
-const processFragment = async (frag: DocumentFragment): Promise<ParsedFragment> => {
+const processFragment = async (path: string, frag: DocumentFragment): Promise<ParsedFragment> => {
   const script = frag.querySelector('script')
   script?.remove()
 
   const blobURL = URL.createObjectURL(
-    new Blob([script?.text ?? ''], {type: 'text/javascript'})
+    // Overwrite the path that paths are resolved against within this module.
+    new Blob([
+      `import.meta.url=${JSON.stringify(path)};\n`,
+      script?.text ?? '',
+    ], {type: 'text/javascript'})
   )
   const module = await import(
     /* @vite-ignore */
