@@ -13,7 +13,7 @@ export const contextableParent = (el: Node) => el?.parentNode as ContextableNode
 export const nextWalkable = (el: Element): WalkableReturn => el.nextElementSibling
 
 // Replace an element with a comment which marks its place.
-export const  swapForAnchor = (el: Element) => {
+export const swapForAnchor = (el: Element) => {
   const anchor = new Comment
   el.replaceWith(anchor)
   return anchor
