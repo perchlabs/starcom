@@ -1,0 +1,555 @@
+<!--
+  Klondike solitaire.  Every card is one element which stays in the same place in the document.  It
+  only moves on the screen, so each change of the game is animated.
+-->
+<meta
+  $game.save="null"
+  $draw.save=1
+  $wins.save=0
+  $fewest.save=0
+  $can-undo=false
+  $finishing=false
+  $dealing=false
+  $held="[]"
+  $drag="{x: 0, y: 0}"
+  $cards.calc="() => layout(game, held, draw)"
+  $won.calc="() => isWon(game)"
+>
+
+<header>
+  <button @click="newGame()">New game</button>
+  <button @click="undo()" ?disabled="!canUndo || finishing">Undo</button>
+  <button @click="draw = draw === 1 ? 3 : 1" %%="`Draw ${draw}`" title="Cards to turn over at a time"></button>
+  <button *if="canFinish(game) && !finishing" @click="finish()">Finish</button>
+  <span class="numbers">
+    Moves <b class="moves" %%="game?.moves ?? 0"></b>
+    Wins <b %%wins></b>
+    Fewest moves <b %%="fewest || '–'"></b>
+  </span>
+</header>
+
+<main ?class="{won, dealing}"
+  @pointermove="dragTo($event)"
+  @pointerup="drop()"
+  @pointercancel="letGo()"
+>
+  <button class="place stock" @click="turnOver()" aria-label="Turn the waste over">↻</button>
+  <div class="place" *each="i in 4" ?style="`translate: ${(i + 3) * 94}px 0`">A</div>
+  <div class="place" *each="i in 7" ?style="`translate: ${i * 94}px 136px`"></div>
+
+  <button *each="card in cards" :key="card.id"
+    ?class="`card ${card.isOpen ? 'open' : ''} ${card.isRed ? 'red' : ''} ${card.isHeld ? 'held' : ''}`"
+    ?style="`translate: ${card.x + (card.isHeld ? drag.x : 0)}px ${card.y + (card.isHeld ? drag.y : 0)}px;
+      z-index: ${card.z}; --order: ${card.order}`"
+    ?tabindex="card.isOpen ? 0 : -1"
+    ?aria-label="card.isOpen ? card.name : 'Face-down card'"
+    @pointerdown="grab(card.id, $event)"
+    @click="tap(card.id, $event)"
+  >
+    <span class="sides">
+      <span class="front">
+        <span class="corner"><meta %%="card.rank"><br><meta %%="card.suit"></span>
+        <span class="picture" %%="card.picture"></span>
+        <span class="corner bottom"><meta %%="card.rank"><br><meta %%="card.suit"></span>
+      </span>
+      <span class="back"></span>
+    </span>
+  </button>
+
+  <div *if="won" class="notice">
+    <h3>You won!</h3>
+    <p %%="`${game.moves} moves${game.moves === fewest ? ', your best so far' : ''}`"></p>
+    <button @click="newGame()">New game</button>
+  </div>
+</main>
+
+<p><small>Drag a card, or click it to send it to a place where it fits.  Click the stack to turn over cards.</small></p>
+
+<script>
+  const WIDTH = 80
+  const HEIGHT = 112
+  const COLUMN = WIDTH + 14
+  const TABLEAU_TOP = HEIGHT + 24
+  const BOARD_HEIGHT = 560
+
+  // A game is `{piles, open, moves}`.  `open` has the cards which are face up.  A game is never
+  // changed, only replaced, so that undo can go back to the one before.
+  const STOCK = 0
+  const WASTE = 1
+  const FOUNDATIONS = [2, 3, 4, 5]
+  const TABLEAU = [6, 7, 8, 9, 10, 11, 12]
+
+  // A card is a number from 0 to 51.
+  const SUITS = ['♠', '♥', '♣', '♦']
+  const SUIT_NAMES = ['spades', 'hearts', 'clubs', 'diamonds']
+  const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+  const PICTURES = {J: '♞', Q: '♛', K: '♚'}
+  const KING = 12
+  const CARDS = Array.from({length: 52}, (_, id) => id)
+
+  const rankOf = id => id % 13
+  const suitOf = id => Math.floor(id / 13)
+  const isRed = id => suitOf(id) % 2 === 1
+  // Without this some browsers show a suit as an emoji.
+  const asText = symbol => `${symbol}\uFE0E`
+
+  const shuffle = cards => {
+    const result = [...cards]
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[result[i], result[j]] = [result[j], result[i]]
+    }
+    return result
+  }
+
+  const fits = ({piles}, ids, to) => {
+    const [id] = ids
+    const pile = piles[to]
+    const top = pile.at(-1)
+    if (FOUNDATIONS.includes(to)) {
+      return ids.length === 1 && rankOf(id) === pile.length && (top === undefined || suitOf(id) === suitOf(top))
+    }
+    return TABLEAU.includes(to) && (top === undefined
+      ? rankOf(id) === KING
+      : isRed(id) !== isRed(top) && rankOf(id) + 1 === rankOf(top))
+  }
+
+  // The card and the ones on top of it, or nothing when it cannot be moved.
+  const liftable = ({piles, open}, id) => {
+    const from = piles.findIndex(pile => pile.includes(id))
+    const ids = piles[from].slice(piles[from].indexOf(id))
+    const isFree = from !== STOCK && open.includes(id) && (TABLEAU.includes(from) || ids.length === 1)
+    return {from, ids: isFree ? ids : []}
+  }
+
+  // The positions of the cards in one pile.
+  const placePile = (pile, index, open, draw) => {
+    if (TABLEAU.includes(index)) {
+      const steps = pile.map(id => open.includes(id) ? 27 : 10)
+      const height = steps.slice(0, -1).reduce((sum, step) => sum + step, 0)
+      // A long pile is squeezed to fit on the board.
+      const scale = Math.min(1, (BOARD_HEIGHT - TABLEAU_TOP - HEIGHT) / height)
+      let y = TABLEAU_TOP
+      return steps.map(step => {
+        const place = {x: (index - TABLEAU[0]) * COLUMN, y}
+        y += step * scale
+        return place
+      })
+    }
+    const x = (index < 2 ? index : index + 1) * COLUMN
+    return pile.map((_, i) => ({
+      // The last three cards of the waste are spread out when three are drawn.
+      x: x + (index === WASTE && draw === 3 ? Math.max(0, i - Math.max(0, pile.length - 3)) * 20 : 0),
+      y: 0,
+    }))
+  }
+
+  export default class extends HTMLElement {
+    #timer
+    #history = []
+    #grabbed
+    // A click follows when a dragged card is let go, which must be ignored.
+    #hasDragged = false
+
+    connectedCallback() {
+      // Not at once, because an `*if` around the game would follow the data which is read here.
+      this.#timer = setTimeout(() => {
+        if (!this.$data.game) {
+          this.#deal()
+        }
+      })
+    }
+
+    disconnectedCallback() {
+      clearTimeout(this.#timer)
+    }
+
+    // Template helpers
+
+    layout(game, held, draw) {
+      const piles = game?.piles ?? [CARDS]
+      const open = game?.open ?? []
+      const cards = []
+      piles.forEach((pile, index) => {
+        const places = placePile(pile, index, open, draw)
+        pile.forEach((id, i) => {
+          const rank = RANKS[rankOf(id)]
+          const isHeld = held.includes(id)
+          cards[id] = {
+            id,
+            ...places[i],
+            z: i + 1 + (isHeld ? 200 : game?.moved?.includes(id) ? 100 : 0),
+            // Of dealing, one row after the other.
+            order: i * 7 + index - TABLEAU[0],
+            isOpen: open.includes(id),
+            isRed: isRed(id),
+            isHeld,
+            rank,
+            suit: asText(SUITS[suitOf(id)]),
+            picture: asText(PICTURES[rank] ?? SUITS[suitOf(id)]),
+            name: `${rank} of ${SUIT_NAMES[suitOf(id)]}`,
+          }
+        })
+      })
+      return cards
+    }
+
+    isWon(game) {
+      return !!game && FOUNDATIONS.every(i => game.piles[i].length === 13)
+    }
+
+    // When nothing is hidden anymore, the rest is only work.
+    canFinish(game) {
+      return !!game && !this.isWon(game) && !game.piles[STOCK].length && !game.piles[WASTE].length
+        && TABLEAU.every(i => game.piles[i].every(id => game.open.includes(id)))
+    }
+
+    // Player actions
+
+    newGame() {
+      const {$data} = this
+      // All cards go back to the stock first.
+      $data.game = null
+      $data.finishing = false
+      clearTimeout(this.#timer)
+      this.#timer = setTimeout(() => this.#deal(), 350)
+    }
+
+    undo() {
+      const game = this.#history.pop()
+      if (game) {
+        this.$data.game = game
+        this.$data.canUndo = this.#history.length > 0
+      }
+    }
+
+    // Draws from the stock, or puts the waste back when it is empty.
+    turnOver() {
+      const {game, draw, finishing} = this.$data
+      if (game && !finishing) {
+        const piles = [...game.piles]
+        const stock = piles[STOCK]
+        if (stock.length) {
+          const drawn = stock.slice(-draw).reverse()
+          piles[STOCK] = stock.slice(0, -draw)
+          piles[WASTE] = [...piles[WASTE], ...drawn]
+          this.#commit(piles, [...game.open, ...drawn], drawn)
+        } else if (piles[WASTE].length) {
+          const waste = piles[WASTE]
+          piles[STOCK] = [...waste].reverse()
+          piles[WASTE] = []
+          this.#commit(piles, game.open.filter(id => !waste.includes(id)), [])
+        }
+      }
+    }
+
+    // Sends a card to the best place where it fits.
+    tap(id, event) {
+      const {game, finishing} = this.$data
+      if (this.#hasDragged) {
+        this.#hasDragged = false
+      } else if (game && !finishing) {
+        const {from, ids} = liftable(game, id)
+        if (from === STOCK) {
+          this.turnOver()
+        } else if (ids.length && !FOUNDATIONS.includes(from)) {
+          const isWholePile = TABLEAU.includes(from) && ids.length === game.piles[from].length
+          const to = [
+            ...FOUNDATIONS,
+            ...TABLEAU.filter(i => game.piles[i].length),
+            // A king which is already at the bottom gains nothing from another empty place.
+            ...TABLEAU.filter(i => !game.piles[i].length && !isWholePile),
+          ].find(i => i !== from && fits(game, ids, i))
+          if (to === undefined) {
+            event.currentTarget.animate({transform: ['translateX(-4px)', 'translateX(4px)', 'none']},
+              {duration: 80, iterations: 3})
+          } else {
+            this.#move(ids, from, to)
+          }
+        }
+      }
+    }
+
+    grab(id, event) {
+      const {game, finishing} = this.$data
+      this.#hasDragged = false
+      if (game && !finishing && event.button === 0) {
+        const {from, ids} = liftable(game, id)
+        if (ids.length) {
+          this.#grabbed = {ids, from, x: event.clientX, y: event.clientY}
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }
+      }
+    }
+
+    dragTo({clientX, clientY}) {
+      if (this.#grabbed) {
+        const x = clientX - this.#grabbed.x
+        const y = clientY - this.#grabbed.y
+        // A click may shake a little.
+        if (this.#hasDragged || Math.hypot(x, y) > 5) {
+          this.$data.drag = {x, y}
+          if (!this.#hasDragged) {
+            this.#hasDragged = true
+            this.$data.held = this.#grabbed.ids
+          }
+        }
+      }
+    }
+
+    // Takes the pile which is covered the most by the dragged card.
+    drop() {
+      const {game, cards, drag} = this.$data
+      if (this.#grabbed && this.#hasDragged) {
+        const {ids, from} = this.#grabbed
+        const x = cards[ids[0]].x + drag.x
+        const y = cards[ids[0]].y + drag.y
+        const [best] = [...FOUNDATIONS, ...TABLEAU]
+          .filter(i => i !== from && fits(game, ids, i))
+          .map(i => {
+            const isTableau = TABLEAU.includes(i)
+            const left = (isTableau ? i - TABLEAU[0] : i + 1) * COLUMN
+            const top = isTableau ? TABLEAU_TOP : 0
+            const last = game.piles[i].at(-1)
+            const bottom = (last === undefined ? top : cards[last].y) + HEIGHT
+            const width = WIDTH - Math.abs(x - left)
+            const height = Math.min(bottom, y + HEIGHT) - Math.max(top, y)
+            return {i, area: width > 0 && height > 0 ? width * height : 0}
+          })
+          .filter(({area}) => area > 0)
+          .sort((a, b) => b.area - a.area)
+        if (best) {
+          this.#move(ids, from, best.i)
+        }
+      }
+      this.letGo()
+    }
+
+    letGo() {
+      this.#grabbed = undefined
+      this.$data.held = []
+    }
+
+    // Plays the rest by itself.
+    finish() {
+      const {$data} = this
+      $data.finishing = this.canFinish($data.game)
+      if ($data.finishing) {
+        for (const from of TABLEAU) {
+          const ids = $data.game.piles[from].slice(-1)
+          const to = ids.length ? FOUNDATIONS.find(i => fits($data.game, ids, i)) : undefined
+          if (to !== undefined) {
+            this.#move(ids, from, to)
+            break
+          }
+        }
+        this.#timer = setTimeout(() => this.finish(), 90)
+      }
+    }
+
+    // Game
+
+    #deal() {
+      const {$data} = this
+      const stock = shuffle(CARDS)
+      const piles = [stock, [], [], [], [], [], ...TABLEAU.map((_, i) => stock.splice(0, i + 1))]
+      this.#history = []
+      Object.assign($data, {
+        canUndo: false,
+        dealing: true,
+        game: {piles, open: TABLEAU.map(i => piles[i].at(-1)), moves: 0},
+      })
+      this.#timer = setTimeout(() => $data.dealing = false, 1200)
+    }
+
+    #move(ids, from, to) {
+      const {game} = this.$data
+      const piles = [...game.piles]
+      piles[from] = piles[from].slice(0, -ids.length)
+      piles[to] = [...piles[to], ...ids]
+      // Turns over the card which is now on top.
+      const top = TABLEAU.includes(from) ? piles[from].at(-1) : undefined
+      this.#commit(piles, top === undefined || game.open.includes(top) ? game.open : [...game.open, top], ids)
+    }
+
+    #commit(piles, open, moved) {
+      const {$data} = this
+      this.#history.push($data.game)
+      $data.canUndo = true
+      $data.dealing = false
+      $data.game = {piles, open, moved, moves: $data.game.moves + 1}
+      if ($data.won) {
+        const {moves} = $data.game
+        $data.wins++
+        $data.fewest = Math.min($data.fewest || moves, moves)
+        this.#history = []
+        $data.canUndo = false
+      }
+    }
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+    /* Seven columns and the border of the board. */
+    width: 672px;
+    font-family: monospace;
+    user-select: none;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.8rem;
+  }
+  .numbers {
+    margin-left: auto;
+  }
+  header button, .notice button {
+    padding: 0.4rem 0.8rem;
+    font: inherit;
+    cursor: pointer;
+    &:disabled {
+      cursor: default;
+    }
+  }
+
+  main {
+    position: relative;
+    height: 560px;
+    padding: 0;
+    border: 14px solid #2e7d32;
+    border-radius: 10px;
+    background: #2e7d32;
+  }
+  .place, .card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 80px;
+    height: 112px;
+    padding: 0;
+    border-radius: 7px;
+    font: inherit;
+  }
+  .place {
+    display: grid;
+    place-items: center;
+    color: #ffffff60;
+    font-size: 2rem;
+    background: #00000018;
+    border: 2px solid #ffffff40;
+  }
+  .stock {
+    cursor: pointer;
+  }
+
+  .card {
+    color: #222;
+    background: none;
+    border: none;
+    cursor: pointer;
+    touch-action: none;
+    transition: translate 0.25s;
+    &.red {
+      color: #c62828;
+    }
+    &.held {
+      transition: none;
+      cursor: grabbing;
+    }
+    &:focus-visible {
+      outline: 3px solid gold;
+    }
+  }
+  .dealing .card {
+    transition-delay: calc(max(0, var(--order)) * 15ms);
+    & .sides {
+      transition-delay: calc(max(0, var(--order)) * 15ms);
+    }
+  }
+  .sides {
+    display: block;
+    position: relative;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform: rotateY(180deg);
+    transition: transform 0.25s;
+  }
+  .open .sides {
+    transform: none;
+  }
+  .front, .back {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    border: 1px solid #777;
+    border-radius: 7px;
+    backface-visibility: hidden;
+  }
+  .front {
+    background: white;
+  }
+  .held .front {
+    box-shadow: 0 6px 12px #0006;
+  }
+  .back {
+    transform: rotateY(180deg);
+    background: repeating-linear-gradient(45deg, #3949ab 0 5px, #5c6bc0 5px 10px);
+    box-shadow: inset 0 0 0 4px white;
+  }
+  .corner {
+    position: absolute;
+    top: 4px;
+    left: 5px;
+    font-size: 1rem;
+    font-weight: bold;
+    line-height: 1;
+    text-align: center;
+    &.bottom {
+      inset: auto 5px 4px auto;
+      rotate: 180deg;
+    }
+  }
+  .picture {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 2.4rem;
+  }
+
+  .notice {
+    position: absolute;
+    inset: 0;
+    z-index: 500;
+    width: 16rem;
+    height: fit-content;
+    margin: auto;
+    padding: 1rem;
+    text-align: center;
+    background: #fffffff0;
+    border-radius: 8px;
+    & > h3 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+  }
+  .won .card {
+    animation: jump 0.6s 3;
+  }
+  .won .card:nth-of-type(3n) {
+    animation-delay: 0.15s;
+  }
+  .won .card:nth-of-type(3n + 1) {
+    animation-delay: 0.3s;
+  }
+  @keyframes jump {
+    50% { transform: translateY(-30px) rotate(4deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card, .sides { transition: none; animation: none !important; }
+  }
+</style>

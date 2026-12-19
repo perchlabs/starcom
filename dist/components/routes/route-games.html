@@ -1,11 +1,13 @@
 <base href="@com/games/">
 <source src="pipe-game">
 <source src="snake-game">
+<source src="solitaire-game">
 
 <meta
   $games="[
     ['pipe', '🚰', 'Pipe Game'],
     ['snake', '🐍', 'Snake Game'],
+    ['solitaire', '🃏', 'Solitaire'],
   ]"
   $game.save="'pipe'"
 >
@@ -26,6 +28,10 @@
 
 <section *else-if="game === 'snake'">
   <snake-game></snake-game>
+</section>
+
+<section *else-if="game === 'solitaire'">
+  <solitaire-game></solitaire-game>
 </section>
 
 <style>
