@@ -59,7 +59,5 @@ export const _as: BranchDirectiveHandler = (
     as = makeElementAs(el, tagName)
     walk(ctx, as)
     el.before(as)
-  }, () => {
-    as = undefined
   })
 }

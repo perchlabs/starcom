@@ -31,7 +31,7 @@ export interface Context {
   onTeardown: (fn: () => void) => void
   // Run `fn` after setup, unless the context has been torn down by then.
   schedule: (fn: () => void) => void
-  effect: (fn: EffectFunc, cleanup?: () => void) => void
+  effect: (fn: EffectFunc) => void
   eval: (exp: string | symbol, data?: DataRecord | null) => unknown
   data: DataRecord
   var: StoreAdder

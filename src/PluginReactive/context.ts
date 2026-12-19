@@ -198,16 +198,13 @@ const makeContext = (
       })
     },
 
-    effect(fn, cleanup?) {
+    effect(fn) {
       ctx.schedule(() => {
         // Only a function is a cleanup.  Anything else, such as a promise, is ignored.
         ctx.onTeardown(createEffect(() => {
           const result: unknown = fn()
           return isFunction(result) ? result : undefined
         }))
-        if (cleanup) {
-          ctx.onTeardown(cleanup)
-        }
       })
     },
 

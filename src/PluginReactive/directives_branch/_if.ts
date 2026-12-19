@@ -69,8 +69,6 @@ export const _if: BranchDirectiveHandler = (
     // no matched branch.
     activeBranchIndex = -1
     removeActiveContext()
-  }, () => {
-    // parent = null
   })
 
   return next
