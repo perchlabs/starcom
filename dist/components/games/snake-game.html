@@ -1,0 +1,339 @@
+<!--
+  Eat apples to grow, without hitting a wall or yourself.  The snake gets faster as it grows.  After
+  every fifth apple a golden one appears for a while, and it is worth less the longer it takes.
+-->
+<meta
+  $phase="'idle'"
+  $snake="[]"
+  $direction=1
+  $apple="null"
+  $golden="null"
+  $score=0
+  $best.save=0
+  $head.calc="() => snake[0] ?? [0, 0]"
+>
+
+<header>
+  <span>Score <b class="score" %%score></b></span>
+  <span>Best <b %%best></b></span>
+  <span>Length <b %%="snake.length"></b></span>
+</header>
+
+<main ?class="phase" tabindex="0" aria-label="Snake board"
+  @keydown="press($event)"
+  @blur="pause()"
+  @pointerdown="swipeFrom($event)"
+  @pointermove="swipeTo($event)"
+>
+  <svg viewBox="0 0 20 14" aria-hidden="true">
+    <g *if="apple" ?style="`transform: translate(${apple[0]}px, ${apple[1]}px)`">
+      <circle class="apple" cx="0.5" cy="0.55" r="0.36" />
+      <path class="leaf" d="M0.5 0.25Q0.55 0 0.8 0.05Q0.75 0.25 0.5 0.25" />
+    </g>
+    <g *if="golden" ?style="`transform: translate(${golden.x}px, ${golden.y}px)`">
+      <circle class="golden" cx="0.5" cy="0.5" r="0.4" />
+      <!-- Shrinks while its time runs out. -->
+      <circle class="time" cx="0.5" cy="0.5" r="0.2" pathLength="1"
+        ?stroke-dasharray="`${golden.left / golden.time} 1`" />
+    </g>
+
+    <polyline class="body" ?points="snake.map(([x, y]) => `${x + 0.5},${y + 0.5}`).join(' ')" />
+    <g ?style="`transform: translate(${head[0]}px, ${head[1]}px) rotate(${direction * 90}deg)`" class="head">
+      <circle cx="0.5" cy="0.5" r="0.46" />
+      <circle class="eye" cx="0.3" cy="0.35" r="0.12" />
+      <circle class="eye" cx="0.7" cy="0.35" r="0.12" />
+    </g>
+  </svg>
+
+  <div *if="phase === 'idle'" class="notice">
+    <h3>Snake Game</h3>
+    <p>Eat the apples.  Do not hit the walls or yourself.</p>
+    <p>Golden apples are worth more, but hurry.</p>
+    <p><small>Arrow keys or WASD, or swipe.  Space pauses.</small></p>
+    <button @click="newGame()">Start</button>
+  </div>
+  <div *else-if="phase === 'paused'" class="notice">
+    <h3>Paused</h3>
+    <p><small>Press space to go on.</small></p>
+    <button @click="resume()">Continue</button>
+  </div>
+  <div *else-if="phase === 'over' || phase === 'won'" class="notice late">
+    <h3 %%="phase === 'won' ? 'The board is full!' : 'Game over'"></h3>
+    <p %%="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
+    <button @click="newGame()">Play again</button>
+  </div>
+</main>
+
+<script>
+  const COLS = 20
+  const ROWS = 14
+  const SWIPE = 24
+
+  // Directions are numbered clockwise: up, right, down, left.
+  const STEPS = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+  const KEYS = {
+    ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3,
+    KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3,
+  }
+
+  export default class extends HTMLElement {
+    #timer
+    #eaten = 0
+    // Turns which are still to be made, so that two quick ones are both seen.
+    #turns = []
+    #swipe
+
+    connectedCallback() {
+      // Not at once, because an `*if` around the game would follow the data which is read here, and
+      // `.save` stops saving when that changes.
+      this.#timer = setTimeout(() => this.#reset())
+    }
+
+    disconnectedCallback() {
+      clearTimeout(this.#timer)
+    }
+
+    // Player actions
+
+    newGame() {
+      this.#reset()
+      this.$data.score = 0
+      this.resume()
+    }
+
+    resume() {
+      this.$querySelector('main').focus({preventScroll: true})
+      this.$data.phase = 'playing'
+      this.#wait()
+    }
+
+    // Also when the board loses the focus, because the keys do not get here then.
+    pause() {
+      if (this.$data.phase === 'playing') {
+        clearTimeout(this.#timer)
+        this.$data.phase = 'paused'
+      }
+    }
+
+    press(event) {
+      const {phase} = this.$data
+      const direction = KEYS[event.code]
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return
+      }
+      if (phase === 'playing' && direction !== undefined) {
+        event.preventDefault()
+        this.#turn(direction)
+      } else if (event.code === 'Space' && event.target === event.currentTarget) {
+        event.preventDefault()
+        if (phase === 'playing') {
+          this.pause()
+        } else if (phase === 'paused') {
+          this.resume()
+        }
+      }
+    }
+
+    swipeFrom({clientX, clientY}) {
+      this.#swipe = [clientX, clientY]
+    }
+
+    // Turns while the finger is still moving, and can turn again in the same swipe.
+    swipeTo(event) {
+      if (this.#swipe && event.buttons && this.$data.phase === 'playing') {
+        const x = event.clientX - this.#swipe[0]
+        const y = event.clientY - this.#swipe[1]
+        if (Math.max(Math.abs(x), Math.abs(y)) > SWIPE) {
+          this.#turn(Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0))
+          this.swipeFrom(event)
+        }
+      }
+    }
+
+    // Game
+
+    #reset() {
+      const row = ROWS / 2
+      this.#eaten = 0
+      this.#turns = []
+      Object.assign(this.$data, {
+        snake: [[5, row], [4, row], [3, row]],
+        direction: 1,
+        golden: null,
+      })
+      this.$data.apple = this.#freeCell()
+    }
+
+    #turn(direction) {
+      const last = this.#turns.at(-1) ?? this.$data.direction
+      // Not the same way again, and not straight back.
+      if ((direction - last) % 2 && this.#turns.length < 2) {
+        this.#turns.push(direction)
+      }
+    }
+
+    #wait() {
+      clearTimeout(this.#timer)
+      this.#timer = setTimeout(() => this.#step(), Math.max(170 - this.#eaten * 3, 70))
+    }
+
+    #step() {
+      const {$data} = this
+      const {snake, apple, golden} = $data
+      const direction = this.#turns.shift() ?? $data.direction
+      const x = snake[0][0] + STEPS[direction][0]
+      const y = snake[0][1] + STEPS[direction][1]
+      const isApple = !!apple && x === apple[0] && y === apple[1]
+      // The tail moves out of the way, except when the snake grows.
+      const rest = isApple ? snake : snake.slice(0, -1)
+      $data.direction = direction
+
+      if (x < 0 || x >= COLS || y < 0 || y >= ROWS || rest.some(cell => cell[0] === x && cell[1] === y)) {
+        this.#finish('over')
+      } else {
+        $data.snake = [[x, y], ...rest]
+        if (golden) {
+          if (x === golden.x && y === golden.y) {
+            $data.score += golden.left
+            $data.golden = null
+          } else {
+            $data.golden = golden.left > 1 ? {...golden, left: golden.left - 1} : null
+          }
+        }
+        if (isApple) {
+          $data.score += 10
+          $data.apple = this.#freeCell()
+          if (++this.#eaten % 5 === 0) {
+            const cell = this.#freeCell()
+            $data.golden = cell && {x: cell[0], y: cell[1], left: 50, time: 50}
+          }
+        }
+        if ($data.apple) {
+          this.#wait()
+        } else {
+          this.#finish('won')
+        }
+      }
+    }
+
+    #finish(phase) {
+      const {$data} = this
+      $data.best = Math.max($data.best, $data.score)
+      $data.phase = phase
+    }
+
+    // A random cell without anything in it, or null when the board is full.
+    #freeCell() {
+      const {snake, apple, golden} = this.$data
+      const taken = new Set([...snake, apple ?? [], golden ? [golden.x, golden.y] : []].map(String))
+      const free = []
+      for (let x = 0; x < COLS; x++) {
+        for (let y = 0; y < ROWS; y++) {
+          if (!taken.has(`${x},${y}`)) {
+            free.push([x, y])
+          }
+        }
+      }
+      return free[Math.floor(Math.random() * free.length)] ?? null
+    }
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+    width: 640px;
+    max-width: 100%;
+    font-family: monospace;
+    user-select: none;
+  }
+  header {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 0.6rem;
+  }
+  button {
+    padding: 0.4rem 1.2rem;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  main {
+    position: relative;
+    border: 4px solid #33691e;
+    border-radius: 8px;
+    /* Two squares of a checkerboard in each direction. */
+    background: repeating-conic-gradient(#aed581 0 25%, #9ccc65 0 50%) 0 0 / 10% calc(100% / 7);
+    outline: none;
+    touch-action: none;
+    &:focus-visible {
+      border-color: #1b5e20;
+    }
+    &.over {
+      border-color: crimson;
+    }
+  }
+  svg {
+    display: block;
+  }
+  .body {
+    fill: none;
+    stroke: #3949ab;
+    stroke-width: 0.72;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .head {
+    fill: #283593;
+    transform-origin: 0.5px 0.5px;
+  }
+  .eye {
+    fill: white;
+  }
+  .over .body {
+    stroke: #78909c;
+  }
+  .over .head {
+    fill: #546e7a;
+  }
+  .apple {
+    fill: #e53935;
+  }
+  .leaf {
+    fill: #2e7d32;
+  }
+  .golden {
+    fill: gold;
+    stroke: #b8860b;
+    stroke-width: 0.08;
+  }
+  .time {
+    fill: none;
+    stroke: #b8860b;
+    stroke-width: 0.12;
+  }
+
+  .notice {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 60%;
+    height: fit-content;
+    box-sizing: border-box;
+    padding: 1rem;
+    text-align: center;
+    background: #fffffff0;
+    border-radius: 8px;
+    & > h3 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+    /* Leave time to see what happened. */
+    &.late {
+      animation: appear 0.3s 0.6s both;
+    }
+  }
+  @keyframes appear {
+    from { opacity: 0; visibility: hidden; }
+  }
+</style>
