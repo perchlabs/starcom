@@ -150,6 +150,7 @@ export const DIR_FULL = 5
 export interface RawComponent extends HTMLElement {
   attributeChangedCallback?(...args: Parameters<AttributeChangedCallback>): CustomElementCallbackReturn
   connectedCallback?(): CustomElementCallbackReturn
+  connectedMoveCallback?(): CustomElementCallbackReturn
   disconnectedCallback?(): CustomElementCallbackReturn
   formAssociatedCallback?(...args: Parameters<FormAssociatedCallback>): CustomElementCallbackReturn
   formDisabledCallback?(...args: Parameters<FormDisabledCallback>): CustomElementCallbackReturn
@@ -185,6 +186,7 @@ export const DIR_POSTFIX = '.starcom'
 export const CONSTRUCTOR = 'constructor'
 export const ATTRIBUTE_CHANGED = 'attributeChangedCallback'
 export const CONNECTED = 'connectedCallback'
+export const CONNECTED_MOVE = 'connectedMoveCallback'
 export const DISCONNECTED = 'disconnectedCallback'
 export const FORM_ASSOCIATED = 'formAssociatedCallback'
 export const FORM_DISABLED = 'formDisabledCallback'

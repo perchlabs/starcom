@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 21,943 raw and 9,841 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,096 raw and 9,921 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -14,11 +14,8 @@ In suggested order within each group.
 
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
-| **Stops a whole component** | | |
-| B6 | A JSON script is run as the component's module | +18 / +11 |
 | **Wrong result** | | |
 | B8 | `.save` of `undefined` breaks the variable for good | +4 / +3 |
-| B9 | Reordering `*each` rows breaks components inside them, and loses focus | +71 / +35 |
 | B10 | `:key` reads an outer variable of the same name | +2 / +3 |
 | B11 | `*as` does not stop the old element's directives | 0 / −3 |
 | B12 | Branch directives rerun for variables they do not use | +43 / +28 |
@@ -31,7 +28,7 @@ In suggested order within each group.
 | B19 | Text in a style or script which looks like an import is changed | |
 | B20 | `?style` changes the name of a CSS variable with capitals | |
 | **Needs a decision** | | |
-| D1 | Moving a component breaks it | |
+| D1 | Putting a removed component back breaks it | about +312 / +160 to keep its state |
 | D2 | Setting a param property early fails | |
 | D3 | `?name` cannot pass objects, and does not update an edited input | |
 | D4 | Instances share one default array or object | |
@@ -47,27 +44,11 @@ Do **B11 and B12 together**, because B11 alone still rebuilds the element.  B11 
 
 ## Bugs
 
-### B6. A JSON script is run as the component's module
-
-If `<script type="application/json">` comes first, the component is never defined.
-
-**Cause:** `processFragment` in [component_manager.ts](../src/component_manager.ts) takes the first script of any type.
-
-**Fix:** select `script:not([type*=json])`.
-
 ### B8. `.save` of `undefined` breaks the variable for good
 
 Setting a `.save` variable to `undefined` stores the text `undefined`.  After a reload it is not valid JSON, so the variable does not exist.  This lasts until the storage is cleared.
 
 **Fix:** `JSON.stringify(signal()) ?? ''` in [context.ts](../src/PluginReactive/context.ts), so that the default is used after a reload.  Pages which already stored `undefined` still need their storage cleared.
-
-### B9. Reordering `*each` rows breaks components inside them, and loses focus
-
-After reordering keyed rows, components in the moved rows stop working (see D1).  An input in a moved row also loses focus, although the README says that it is kept.
-
-**Cause:** `mount` in [context.ts](../src/PluginReactive/context.ts) moves nodes with `before`, which disconnects and reconnects them.
-
-**Fix:** use `moveBefore` where the browser has it, and add an empty `connectedMoveCallback` to the component class so that it is not disconnected.  Browsers without `moveBefore` keep the bug until D1 is done.
 
 ### B10. `:key` reads an outer variable of the same name
 
@@ -151,12 +132,14 @@ In the component file `/sub/my-comp.html`, both `@import url("./x.css")` and `@i
 
 ## Decisions needed
 
-### D1. Moving a component breaks it
+### D1. Putting a removed component back breaks it
 
-After `document.body.append(el)` on a connected component, its variables are undefined and its effects stop.  Moving runs `disconnectedCallback`, which tears down the context, and then walks a shadow root whose `<meta>` elements are already gone.
+After `el.remove()` and a later `document.body.append(el)`, its variables are undefined and its effects stop.  Moving it in one step works.
 
-- **Keep state:** delay the teardown, and cancel it if the element reconnects straight away.  Elements put back much later still need an answer.
-- **Rebuild:** fill the shadow root from the template again.  Simpler, but the state is lost.
+**Cause:** `disconnectedCallback` tears down the context.  Connecting again then walks a shadow root whose `<meta>` elements are already gone.
+
+- **Pause and resume:** stop the effects on a disconnect and start them again on a connect, and keep everything else.  Tested, about +312 / +160.
+- **Rebuild:** fill the shadow root from the template again.  Tested, about +9 / +1, but the state is lost.
 
 ### D2. Setting a param property early fails
 
@@ -210,7 +193,7 @@ Only the first `<script>` of an inline component becomes its module.  The others
 | --- | --- | --- |
 | **I1** | Schedule effects with `queueMicrotask` instead of `setTimeout` in `ctx.schedule` | Tested.  Creating 2,000 rows took 143 ms instead of 167 ms (median of 5).  +4 / +5 bytes.  Effects then run before timers and the next paint. |
 | **I2** | Move fewer rows in `*each` | Bringing the last of 1,000 rows to the front moves 999 rows instead of 1.  With 2,000 rows it took 44 ms. |
-| **I3** | Resolve `import('./x.js')` in components | Only static imports are rewritten, so this fails. |
+| **I3** | Resolve `import('./x.js')` in components | Only static imports are rewritten, so this fails.  `import(new URL('./x.js', import.meta.url))` works. |
 | **I4** | Accept full URLs in `*get` and the other fetch directives | `*get="https://..."` is run as JavaScript.  `*get="'https://...'"` works. |
 | **I5** | Skip a null item in `*each="{n} in list"` | One null item stops the whole list from updating. |
 | **I6** | Support `Set`, `Map` and other iterables in `*each` | They show nothing, without a warning. |

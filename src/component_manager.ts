@@ -23,6 +23,7 @@ import {
 
   ATTRIBUTE_CHANGED,
   CONNECTED,
+  CONNECTED_MOVE,
   DISCONNECTED,
   // FORM_ASSOCIATED,
   // FORM_DISABLED,
@@ -235,6 +236,7 @@ const createComponentConstructor = (
 
     static def = def
 
+    #live = false
     _root = this.attachShadow(shadowRootOpts)
     _internals = webComponentOpts.internals ? this.attachInternals() : undefined
 
@@ -251,13 +253,23 @@ const createComponentConstructor = (
     }
 
     async [CONNECTED]() {
-      plugins[CONNECTED](this.#params)
-      await super[CONNECTED]?.()
+      if (!this.#live) {
+        this.#live = true
+        plugins[CONNECTED](this.#params)
+        await super[CONNECTED]?.()
+      } else {
+        // A browser with `moveBefore` calls this itself when the component has one.
+        await super[CONNECTED_MOVE]?.()
+      }
     }
 
+    // An element which is moved is already connected again at this point, so nothing has to stop.
     async [DISCONNECTED]() {
-      plugins[DISCONNECTED](this.#params)
-      await super[DISCONNECTED]?.()
+      if (!this.isConnected) {
+        this.#live = false
+        plugins[DISCONNECTED](this.#params)
+        await super[DISCONNECTED]?.()
+      }
     }
 
     // async [FORM_ASSOCIATED](...params: Parameters<FormAssociatedCallback>) {

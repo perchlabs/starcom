@@ -111,11 +111,14 @@ const makeContext = (
 
     mount(anchor: ChildNode) {
       if (mounted) {
+        const parent = anchor.parentNode!
+        // `moveBefore` keeps the focus of an input.  Safari does not have it yet.
+        const move = parent.moveBefore ?? parent.insertBefore
         let node: Node | null = start
         let next: Node | null
         while (node) {
           next = node.nextSibling
-          anchor.before(node)
+          move.call(parent, node, anchor)
           if (node === end) {
             break
           }

@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.4k` minified
-- `9.6k` gzipped
+- `21.6k` minified
+- `9.7k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -45,6 +45,8 @@ For the event lifecycle use the element callbacks `attributeChangedCallback`, `c
   </script>
 </template>
 ```
+
+Moving a component in one step, such as with `append`, keeps its state and does not run `connectedCallback` or `disconnectedCallback`.  Use `connectedMoveCallback` to react to a move.
 
 ### App
 
@@ -334,7 +336,7 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 <div *each="(value, key, i) in {x: 1, y: 2}" %%="`${i}. ${key} = ${value}`"></div>
 ```
 
-When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `:key` expression when one is given.  With a key, a reordered row moves with its item.
+When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `:key` expression when one is given.  With a key, a reordered row moves with its item.  Focus is only kept in browsers which support [moveBefore](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore).
 
 ```html
 <meta $todos="[{id: 1, text: 'one'}, {id: 2, text: 'two'}]">
