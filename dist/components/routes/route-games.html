@@ -1,5 +1,5 @@
-<base href="@com/">
-<source src="fancy-counter.html">
+<base href="@com/games/">
+<source src="counter-game.html">
 <source src="slot-game.html">
 
 <meta
@@ -15,12 +15,12 @@
     <button @click="count++">Click: <meta %%count></button>
   </div>
 
-  <fancy-counter
+  <counter-game
     name="My Counter"
     ?count
     @count="count = $event.count">
-  </fancy-counter>
-  <fancy-counter></fancy-counter>
+  </counter-game>
+  <counter-game></counter-game>
 </section>
 
 <section>
