@@ -219,11 +219,11 @@ export const trigger = (fn: () => unknown) => {
 //
 // Branch directives add and remove their content inside an effect.  Without this, an `*if` would also
 // rerun when data changes which only its content has read, such as in a `connectedCallback`.
-export const untracked = (fn: () => void) => {
+export const untracked = <T>(fn: () => T) => {
   const sub = activeSub
   activeSub = undefined
   try {
-    fn()
+    return fn()
   } finally {
     activeSub = sub
   }

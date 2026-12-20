@@ -4,6 +4,7 @@ import type {
 import { MOD_ONCE } from '../reference.ts'
 import { DIR_EXP, DIR_MODS } from '../../reference.ts'
 import { isFunction, logWarn } from '../../common.ts'
+import { untracked } from '../store.ts'
 import { reArrowFunction, simplePathRE } from '../expression.ts'
 
 export const _effect: DirectiveHandler = (
@@ -24,15 +25,6 @@ export const _effect: DirectiveHandler = (
     return
   }
 
-  if (mods.has(MOD_ONCE)) {
-    // Outside an effect nothing is tracked, so this never reruns.
-    ctx.schedule(() => {
-      const cleanup = func()
-      if (isFunction(cleanup)) {
-        ctx.onTeardown(cleanup)
-      }
-    })
-  } else {
-    ctx.effect(func)
-  }
+  // Nothing is tracked with `.once`, so it never reruns.
+  ctx.effect(mods.has(MOD_ONCE) ? () => untracked(func) : func)
 }
