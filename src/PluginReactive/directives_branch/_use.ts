@@ -10,8 +10,8 @@ import {
 } from '../../common.ts'
 import {
   makeElementAs,
-  untracked,
 } from '../utils.ts'
+import { untracked } from '../store.ts'
 import { walk } from '../walk.ts'
 
 export const _use: BranchDirectiveHandler = (

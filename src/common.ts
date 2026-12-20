@@ -34,7 +34,8 @@ export const {
 export const {warn: logWarn, error: logError} = console
 
 // Run `fn` and log its error, so that it cannot stop other effects or a teardown.  A returned promise is
-// ignored.  Anything which the signal library calls must use this, because an error drops its queue.
+// ignored.  The store calls every computed value, effect and cleanup with this, and relies on it not
+// to throw.
 export const attempt = (fn: () => unknown, label?: string) => {
   try {
     return fn()

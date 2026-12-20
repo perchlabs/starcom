@@ -1,7 +1,7 @@
 import type {
   Context,
 } from './reference.ts'
-import { signal } from './alien-signals/index.ts'
+import { createSignal } from './store.ts'
 import { logWarn } from '../common.ts'
 
 // A registry of named receiver elements which pipe directives (`|%%`, `|!!`) send content to.
@@ -21,12 +21,12 @@ export interface Registry {
 }
 
 export const createRegistry = (label: string): Registry => {
-  const slots = new Map<string, ReturnType<typeof signal<Receiver[]>>>()
+  const slots = new Map<string, ReturnType<typeof createSignal<Receiver[]>>>()
 
   const slot = (name: string) => {
     let $stack = slots.get(name)
     if (!$stack) {
-      slots.set(name, $stack = signal<Receiver[]>([]))
+      slots.set(name, $stack = createSignal<Receiver[]>([]))
     }
     return $stack
   }

@@ -30,13 +30,12 @@ import {
   isUserKey,
   uniqueArr,
   logWarn,
-  attempt,
 } from '../common.ts'
 import {
-  computed as $computed,
-  signal as $signal,
+  createComputed,
+  createSignal as $signal,
   trigger as $trigger,
-} from './alien-signals'
+} from './store.ts'
 import {
   ObjectDefineProperty,
 } from '../common.ts'
@@ -99,7 +98,7 @@ export default {
     })
 
     ObjectAssign(proto, {
-      $computed: <T>(fn: (prev?: T) => T) => $computed(prev => attempt(() => fn(prev as T), '$computed')),
+      $computed: <T>(fn: (prev?: T) => T) => createComputed(fn, '$computed'),
       $signal,
       $trigger,
     })

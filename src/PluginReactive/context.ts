@@ -17,10 +17,11 @@ import {
   STORE_MOD_SAVE,
 } from './reference.ts'
 import {
-  computed as createComputed,
-  effect as createEffect,
-  signal as createSignal,
-} from './alien-signals'
+  createComputed,
+  createEffect,
+  createSignal,
+  untracked,
+} from './store.ts'
 import {
   isSymbol,
   isFunction,
@@ -36,7 +37,6 @@ import {
 } from '../common.ts'
 import { evaluate } from './expression.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
-import { untracked } from './utils.ts'
 import type { Registry } from './registry.ts'
 import { createRegistry } from './registry.ts'
 
@@ -172,11 +172,7 @@ const makeContext = (
 
     effect(fn, label = ctx.label) {
       ctx.schedule(() => {
-        // Only a function is a cleanup.  Anything else, such as a promise, is ignored.
-        ctx.onTeardown(createEffect(() => {
-          const result = attempt(fn, label)
-          return isFunction(result) ? () => attempt(result, label) : undefined
-        }))
+        ctx.onTeardown(createEffect(fn, label))
       })
     },
 
@@ -201,8 +197,7 @@ const makeContext = (
     },
 
     [STORE_MOD_CALC]([key, getter]) {
-      const {label} = ctx
-      addItem([key, createComputed(prev => attempt(() => getter(prev), label)), true])
+      addItem([key, createComputed(getter, ctx.label), true])
     },
 
     [STORE_MOD_SYNC]([camel, value]) {
@@ -227,11 +222,8 @@ const makeContext = (
 
         const json = localStorage.getItem(keyId)
         const signal = createSignal(json ? JSON.parse(json) : value)
-        const {label} = ctx
         // This effect should not be cleaned up with the context.
-        createEffect(() => {
-          attempt(() => localStorage.setItem(keyId, JSON.stringify(signal())), label)
-        })
+        createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal())), ctx.label)
 
         return [camel, signal, true]
       }
