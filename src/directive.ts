@@ -24,7 +24,7 @@ export const pullDir = (el: Element, key: string) => {
 // Regex source for a kebab-case name.  Shared with other parsers which accept the same names.
 export const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
-const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\$|\$--|--|%%|!!|@|\?|\||\|%%|\|!!|##|#|\(\))(${KEBAB})?((\.[a-z0-9\(\)]+)*))$`)
+const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\+|\$|\$--|--|%%|!!|@|\?|\||\|%%|\|!!|##|#|\(\))(${KEBAB})?((\.[a-z0-9\(\)]+)*))$`)
 
 const reMod = /\.([a-z]+)(?:\(([a-z0-9]+)\))?/g
 
