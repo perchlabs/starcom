@@ -13,7 +13,6 @@ import {
   isString,
   isSimplePath,
   isPromisePending,
-  ObjectValues,
   attempt,
   logError,
 } from '../../common.ts'
@@ -39,17 +38,11 @@ type BlockSpec = [
   el: Element,
   exp: string,
 ]
-interface BlockSpecs {
-  [Block.Promise]: BlockSpec
-  [Block.Then]?: BlockSpec
-  [Block.Catch]?: BlockSpec
-}
+// Indexed by `Block`.
+type BlockSpecs = [promise: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 
-// The directive which marks each result block.
-const blockOps = {
-  [Block.Then]: OP_THEN,
-  [Block.Catch]: OP_CATCH,
-}
+// The directive which marks each result block, indexed by `Block`.  The pending block has none.
+const blockOps = ['', OP_THEN, OP_CATCH]
 
 const rePromise = new RegExp(`^(${promiseOps.map(RegExp.escape).join('|')})`)
 
@@ -74,9 +67,7 @@ export const _promise: BranchDirectiveHandler = (
 
   // Remove promise initiators.
   getDirectives(elRoot, rePromise).forEach(def => elRoot.removeAttribute(def[DIR_FULL]))
-  const blkSpecs: BlockSpecs = {
-    [Block.Promise]: [elRoot, expRoot]
-  }
+  const blkSpecs: BlockSpecs = [[elRoot, expRoot]]
 
   // Scanning stops for good at an element which starts its own promise directive.
   let done = false
@@ -108,7 +99,7 @@ export const _promise: BranchDirectiveHandler = (
   }
 
   const anchor = swapForAnchor(elRoot)
-  ObjectValues(blkSpecs).forEach(([el]) => el.remove())
+  blkSpecs.forEach(spec => spec?.[0].remove())
 
   if (method && !blkSpecs[Block.Then] && !blkSpecs[Block.Catch]) {
     blkSpecs[Block.Then] = [elRoot, '']
