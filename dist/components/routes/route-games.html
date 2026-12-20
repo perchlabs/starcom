@@ -2,12 +2,14 @@
 <source src="pipe-game">
 <source src="snake-game">
 <source src="solitaire-game">
+<source src="farm-game">
 
 <meta
   $games="[
     ['pipe', '🚰', 'Pipe Game'],
     ['snake', '🐍', 'Snake Game'],
     ['solitaire', '🃏', 'Solitaire'],
+    ['farm', '🐔', 'Farm Game'],
   ]"
   $game.save="'pipe'"
 >
@@ -32,6 +34,10 @@
 
 <section *else-if="game === 'solitaire'">
   <solitaire-game></solitaire-game>
+</section>
+
+<section *else-if="game === 'farm'">
+  <farm-game></farm-game>
 </section>
 
 <style>
