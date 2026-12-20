@@ -14,12 +14,7 @@ type PluginParse = (params: PluginParseParams) => Promise<void>
 type PluginDefine = (params: PluginDefineParams) => Promise<void>
 type PluginConstruct = (params: PluginConstructParams) => void
 
-export type PluginCallbackBuilder<T extends PluginCallbackType> =
-  (params: PluginCallbackBuilderParams) =>
-  (...params: Parameters<T>) => void | Promise<void>
-
-
-export type PluginCallbackBuilderParams = {
+export type PluginCallbackParams = {
   Com: WebComponentConstructor,
   Raw: RawComponentConstructor,
   el: WebComponent,
@@ -38,61 +33,34 @@ export type FormDisabledCallback = (isDisabled: boolean) => CustomElementCallbac
 export type FormResetCallback = () => CustomElementCallbackReturn
 export type FormStateRestoreCallback = (state: string | File | FormData, reason: 'autocomplete' | 'restore') => CustomElementCallbackReturn
 
-export type PluginCallbackKey =
-  'attributeChangedCallback'
-  | 'connectedCallback'
-  | 'disconnectedCallback'
-  // | 'formAssociatedCallback'
-  // | 'formDisabledCallback'
-  // | 'formResetCallback'
-  // | 'formStateRestoreCallback'
+// What each lifecycle callback receives from the browser.
+export type PluginCallbackArgs = {
+  attributeChangedCallback: Parameters<AttributeChangedCallback>
+  connectedCallback: Parameters<ConnectedCallback>
+  disconnectedCallback: Parameters<DisconnectedCallback>
+  // formAssociatedCallback: Parameters<FormAssociatedCallback>
+  // formDisabledCallback: Parameters<FormDisabledCallback>
+  // formResetCallback: Parameters<FormResetCallback>
+  // formStateRestoreCallback: Parameters<FormStateRestoreCallback>
+}
+export type PluginCallbackKey = keyof PluginCallbackArgs
 
-export type PluginCallbackType =
-  AttributeChangedCallback
-  | ConnectedCallback
-  | DisconnectedCallback
-  // | FormAssociatedCallback
-  // | FormDisabledCallback
-  // | FormResetCallback
-  // | FormStateRestoreCallback
-
-export type CallbackRelated = {
-  [k in PluginCallbackKey]: (...args: any[]) => any
+export type PluginCallbacks = {
+  [K in PluginCallbackKey]: (params: PluginCallbackParams, ...args: PluginCallbackArgs[K]) => CustomElementCallbackReturn
 }
 
-export interface PluginCallbacks extends Partial<CallbackRelated> {
-  attributeChangedCallback?: PluginCallbackBuilder<AttributeChangedCallback>
-  connectedCallback?: PluginCallbackBuilder<ConnectedCallback>
-  disconnectedCallback?: PluginCallbackBuilder<DisconnectedCallback>
-  // formAssociatedCallback?: PluginCallbackBuilder<FormAssociatedCallback>
-  // formDisabledCallback?: PluginCallbackBuilder<FormDisabledCallback>
-  // formResetCallback?: PluginCallbackBuilder<FormResetCallback>
-  // formStateRestoreCallback?: PluginCallbackBuilder<FormStateRestoreCallback>
-}
-
-export interface Plugin extends PluginCallbacks {
+export interface Plugin extends Partial<PluginCallbacks> {
   start?: PluginStart
   parse?: PluginParse
   define?: PluginDefine
   construct?: PluginConstruct
 }
 
-export type PluginManagerCallback = (builder: PluginCallbackBuilderParams) => void
-export type PluginManagerCallbackWithParams<T extends PluginCallbackType> = (builder: PluginCallbackBuilderParams, params: Parameters<T>) => void
-
-export interface PluginManager extends CallbackRelated {
+export interface PluginManager extends PluginCallbacks {
   start: PluginStart
   parse: PluginParse
   define: PluginDefine
   construct: PluginConstruct
-
-  attributeChangedCallback: PluginManagerCallbackWithParams<AttributeChangedCallback>
-  connectedCallback: PluginManagerCallback
-  disconnectedCallback: PluginManagerCallback
-  // formAssociatedCallback: PluginManagerCallbackWithParams<FormAssociatedCallback>
-  // formDisabledCallback: PluginManagerCallbackWithParams<FormDisabledCallback>
-  // formResetCallback: PluginManagerCallback
-  // formStateRestoreCallback: PluginManagerCallbackWithParams<FormStateRestoreCallback>
 }
 
 export interface ComponentManager {

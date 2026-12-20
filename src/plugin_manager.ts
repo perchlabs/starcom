@@ -5,20 +5,10 @@ import type {
   PluginParseParams,
   PluginDefineParams,
   PluginConstructParams,
-  PluginCallbackBuilderParams,
-
-  PluginCallbackBuilder,
   PluginCallbackKey,
-  PluginCallbackType,
+  PluginCallbackArgs,
+  PluginCallbackParams,
   PluginCallbacks,
-
-  AttributeChangedCallback,
-  ConnectedCallback,
-  DisconnectedCallback,
-  // FormAssociatedCallback,
-  // FormDisabledCallback,
-  // FormResetCallback,
-  // FormStateRestoreCallback,
 } from './reference.ts'
 import {
   ATTRIBUTE_CHANGED,
@@ -31,11 +21,11 @@ import {
 } from './reference.ts'
 
 export default (plugins: Plugin[]): PluginManager  => {
-  const provide = <T extends PluginCallbackType>(
-    key: PluginCallbackKey,
-    builderParams: PluginCallbackBuilderParams,
-  ) => plugins.flatMap((p: PluginCallbacks) =>
-    (p[key] as PluginCallbackBuilder<T>)?.(builderParams) ?? [])
+  // Make the function which runs a lifecycle callback of every plugin.  It is async for each plugin, so that
+  // an error in one does not stop the others.
+  const run = <K extends PluginCallbackKey>(key: K) =>
+    (params: PluginCallbackParams, ...args: PluginCallbackArgs[K]) =>
+      plugins.forEach(async (p: Partial<PluginCallbacks>) => p[key]?.(params, ...args))
 
   return {
     async start(man: ComponentManager) {
@@ -51,26 +41,12 @@ export default (plugins: Plugin[]): PluginManager  => {
       plugins.forEach(p => p.construct?.(params))
     },
 
-    [ATTRIBUTE_CHANGED](builder: PluginCallbackBuilderParams, params: Parameters<AttributeChangedCallback>) {
-      provide<AttributeChangedCallback>(ATTRIBUTE_CHANGED, builder).map(async f => f(...params))
-    },
-    [CONNECTED](builder: PluginCallbackBuilderParams) {
-      provide<ConnectedCallback>(CONNECTED, builder).map(async f => f())
-    },
-    [DISCONNECTED](builder: PluginCallbackBuilderParams) {
-      provide<DisconnectedCallback>(DISCONNECTED, builder).map(async f => f())
-    },
-    // [FORM_ASSOCIATED](builder: PluginCallbackBuilderParams, params: Parameters<FormAssociatedCallback>) {
-    //   provide<FormAssociatedCallback>(FORM_ASSOCIATED, builder).map(async f => await f(...params))
-    // },
-    // [FORM_DISABLED](builder: PluginCallbackBuilderParams, params: Parameters<FormDisabledCallback>) {
-    //   provide<FormDisabledCallback>(FORM_DISABLED, builder).map(async f => await f(...params))
-    // },
-    // [FORM_RESET](builder: PluginCallbackBuilderParams) {
-    //   provide<FormResetCallback>(FORM_RESET, builder).map(async f => await f())
-    // },
-    // [FORM_STATE_RESTORE](builder: PluginCallbackBuilderParams, params: Parameters<FormStateRestoreCallback>) {
-    //   provide<FormStateRestoreCallback>(FORM_STATE_RESTORE, builder).map(async f => await f(...params))
-    // },
+    [ATTRIBUTE_CHANGED]: run(ATTRIBUTE_CHANGED),
+    [CONNECTED]: run(CONNECTED),
+    [DISCONNECTED]: run(DISCONNECTED),
+    // [FORM_ASSOCIATED]: run(FORM_ASSOCIATED),
+    // [FORM_DISABLED]: run(FORM_DISABLED),
+    // [FORM_RESET]: run(FORM_RESET),
+    // [FORM_STATE_RESTORE]: run(FORM_STATE_RESTORE),
   }
 }

@@ -11,7 +11,7 @@ import type {
   ComponentManager,
   ComponentDef,
 
-  PluginCallbackBuilderParams,
+  PluginCallbackParams,
   AttributeChangedCallback,
   // FormAssociatedCallback,
   // FormDisabledCallback,
@@ -248,7 +248,7 @@ const createComponentConstructor = (
     }
 
     async [ATTRIBUTE_CHANGED](...params: Parameters<AttributeChangedCallback>) {
-      plugins[ATTRIBUTE_CHANGED](this.#params, params)
+      plugins[ATTRIBUTE_CHANGED](this.#params, ...params)
       await super[ATTRIBUTE_CHANGED]?.(...params)
     }
 
@@ -278,12 +278,12 @@ const createComponentConstructor = (
     }
 
     // async [FORM_ASSOCIATED](...params: Parameters<FormAssociatedCallback>) {
-    //   plugins[FORM_ASSOCIATED](this.#params, params)
+    //   plugins[FORM_ASSOCIATED](this.#params, ...params)
     //   await super[FORM_ASSOCIATED]?.(...params)
     // }
 
     // async [FORM_DISABLED](...params: Parameters<FormDisabledCallback>) {
-    //   plugins[FORM_DISABLED](this.#params, params)
+    //   plugins[FORM_DISABLED](this.#params, ...params)
     //   await super[FORM_DISABLED]?.(...params)
     // }
 
@@ -293,11 +293,11 @@ const createComponentConstructor = (
     // }
 
     // async [FORM_STATE_RESTORE](...params: Parameters<FormStateRestoreCallback>) {
-    //   plugins[FORM_STATE_RESTORE](this.#params, params)
+    //   plugins[FORM_STATE_RESTORE](this.#params, ...params)
     //   await super[FORM_STATE_RESTORE]?.(...params)
     // }
 
-    get #params(): PluginCallbackBuilderParams {
+    get #params(): PluginCallbackParams {
       return {
         Com,
         Raw,

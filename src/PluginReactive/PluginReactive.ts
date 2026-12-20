@@ -5,7 +5,6 @@ import type {
   WebComponentConstructor,
   Plugin,
   PluginDefineParams,
-  PluginCallbackBuilderParams,
   ComponentParams,
   // AttributeChangedCallback,
   // ConnectedCallback,
@@ -106,38 +105,37 @@ export default {
     })
   },
 
-  [ATTRIBUTE_CHANGED]({Com, el}: UpgradedPluginCallbackBuilderParams) {
-    const {[PropsIndex]: propDefs} = Com
+  [ATTRIBUTE_CHANGED](
+    {Com, el}: UpgradedPluginCallbackParams,
+    kebab: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ) {
+    const data = el[DataIndex]
+    // The component class may also observe attributes which are not a `<param>`.
+    const def = Com[PropsIndex][kebab]
 
-    return (kebab: string, _oldValue: string | null, newValue: string | null) => {
-      const data = (el as UpgradeComponent)[DataIndex]
-      // The component class may also observe attributes which are not a `<param>`.
-      const def = propDefs[kebab]
-
-      if (data && def) {
-        const [camel, pipe] = def
-        data[camel] = pipe(newValue)
-      }
+    if (data && def) {
+      const [camel, pipe] = def
+      data[camel] = pipe(newValue)
     }
   },
 
-  [CONNECTED]({Com, man, el, root, content}: UpgradedPluginCallbackBuilderParams) {
-    return () => {
-      const ctx = createContext(man, el, root, makeContextData(Com, el))
-      ObjectAssign(el, {
-        [ContextIndex]: ctx,
-        get [DataIndex]() { return ctx.data },
-        $effect(fn: EffectFunc) { ctx.effect(fn, '$effect') }
-      })
+  [CONNECTED]({Com, man, el, root, content}: UpgradedPluginCallbackParams) {
+    const ctx = createContext(man, el, root, makeContextData(Com, el))
+    ObjectAssign(el, {
+      [ContextIndex]: ctx,
+      get [DataIndex]() { return ctx.data },
+      $effect(fn: EffectFunc) { ctx.effect(fn, '$effect') }
+    })
 
-      // The content moves to the root after the first connect, so look there if the element was removed and
-      // put back.
-      walkChildren(ctx, root.hasChildNodes() ? root : content)
-    }
+    // The content moves to the root after the first connect, so look there if the element was removed and
+    // put back.
+    walkChildren(ctx, root.hasChildNodes() ? root : content)
   },
 
-  [DISCONNECTED]({el}: PluginCallbackBuilderParams) {
-    return () => (el as UpgradeComponent)[ContextIndex]?.teardown()
+  [DISCONNECTED]({el}: UpgradedPluginCallbackParams) {
+    el[ContextIndex]?.teardown()
   },
 } as Plugin
 
@@ -208,7 +206,7 @@ interface UpgradeComponentConstructor extends WebComponentConstructor {
   [PropsIndex]: PropDefs
 }
 
-type UpgradedPluginCallbackBuilderParams = {
+type UpgradedPluginCallbackParams = {
   Com: UpgradeComponentConstructor
   Raw: RawComponentConstructor
   el: UpgradeComponent
