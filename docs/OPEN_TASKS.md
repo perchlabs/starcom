@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,660 raw and 9,341 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,641 raw and 9,335 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -31,7 +31,6 @@ In suggested order within each group.
 | D8 | Event modifiers except `.once` are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
-| S12 | [Bundle size](#bundle-size) | −3 / −2 |
 
 ## Bugs
 
@@ -155,9 +154,7 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.
 
-| Label | Change | File | Raw | Gzip | Points |
-| --- | --- | --- | --- | --- | --- |
-| **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −2 | 1 |
+Nothing is open.
 
 ## Testing
 
@@ -205,6 +202,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **S8** | Inline `queryForStyles` | `a2437f6` |
 | **S9** | Pass `RegExp.escape` directly to `map` | `c836b2d` |
 | **S11** | Use `delete lazy[name]` without `?.` | `c836b2d` |
+| **S12** | Remove `?.` after `modes`, and two `?? undefined` | `030171e` |
 | **S14** | Share the code of `.sync` and `.save` | `ece795a` |
 | **S15** | Run `().once` as an untracked effect | `47734e0` |
 | **S23** | Shorten log messages.  Done for receivers, `.bool`, `()`, `<meta>` and the fetch URL, not for the others. | `7708f37` |
