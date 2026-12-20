@@ -26,9 +26,6 @@ export const _cssprop: DirectiveHandler = (
   }
 
   const exprReal = exp || camel
-  if (!exprReal) {
-    return
-  }
   const propName = `--${kebab}`
 
   let style: HTMLStyleElement
@@ -48,7 +45,7 @@ export const _cssprop: DirectiveHandler = (
     if (style) {
       style.textContent = `${metaScope} { ${propName}: ${value}; }`
     } else {
-      (el as HTMLElement)?.style.setProperty(propName, value)
+      (el as HTMLElement).style.setProperty(propName, value)
     }
   })
 }
