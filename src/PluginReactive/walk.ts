@@ -44,13 +44,11 @@ import { _pipe, OP_PIPE_TEXT, OP_PIPE_HTML } from './directives/_pipe.ts'
 
 type HandlerMap = Record<string, DirectiveHandler>
 type WalkDefinition = [RegExp, HandlerMap]
-
-type RunDefinition = [DirectiveDef, DirectiveHandler]
+// What runs before and after the children are walked.
+type WalkDefinitions = [pre: WalkDefinition, post: WalkDefinition]
 
 export const walk = (ctx: Context, el: Element): WalkableReturn => {
   let def: DirectiveDef | undefined
-
-  let walkDefList: [WalkDefinition, WalkDefinition]
 
   const isContainer = !isMetaElement(el)
   if (isContainer) {
@@ -60,33 +58,28 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
         return handler(ctx, el, def)
       }
     }
-    walkDefList = [containerPreWalk, containerPostWalk]
-  } else {
-    walkDefList = [voidPreWalk, voidPostWalk]
   }
 
-  const [runPre, runPost] = walkDefList.map(
-    ([reFilter, map]: WalkDefinition) =>
-    getDirectives(el, reFilter).
-    map(def => map[def[DIR_OP]] ? [def, map[def[DIR_OP]]] as RunDefinition : null).
-    filter(v => !!v)
-  )
+  const walkDefList = isContainer ? containerWalk : voidWalk
+  const defLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
 
-  if (isContainer && (runPre.length || runPost.length)) {
+  if (isContainer && defLists.flat().length) {
     ctx = ctx.scope(el)
   }
 
   // At this point nothing has been changed yet.
-  const run = (runDefs: RunDefinition[]) => runDefs.forEach(([def, handler]) => {
+  const run = (step: number) => defLists[step].forEach(def => {
     // Labels the current lifecycle for effect logging.
     ctx.label = def[DIR_FULL]
-    handler(ctx, el, def)
+    // Branch directives are literal names, but the filter only checks how a name starts.  So on a `<meta>`
+    // it also finds names such as `*iffy`, which is no directive and has no handler.
+    walkDefList[step][1][def[DIR_OP]]?.(ctx, el, def)
   })
-  run(runPre)
+  run(0)
   if (isContainer) {
     walkChildren(ctx.content ?? ctx, el)
   }
-  run(runPost)
+  run(1)
 
   if (!isContainer) {
     const next = nextWalkable(el)
@@ -118,17 +111,6 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
 
 export const hasBranchDir = (el: Element) => branchDirs.some(([key]) => el.hasAttribute(key))
 
-const containerPreWalk = makeWalkDefinition({
-  $: _data,
-  '$--': _data_cssprop,
-
-  '#': _receiver,
-  '##': _receiver,
-
-  '%%': _clearOnReplace,
-  '!!': _clearOnReplace,
-})
-
 // Directives which work the same on a `<meta>` as on any other element.
 const sharedPostWalk: HandlerMap = {
   '()': _effect,
@@ -139,23 +121,36 @@ const sharedPostWalk: HandlerMap = {
   [OP_PIPE_HTML]: _pipe,
 }
 
-const containerPostWalk = makeWalkDefinition({
-  ...sharedPostWalk,
-  '?': _attribute,
-  '@': _event,
-})
+const containerWalk: WalkDefinitions = [
+  makeWalkDefinition({
+    $: _data,
+    '$--': _data_cssprop,
 
-const voidPreWalk = makeWalkDefinition({
-  $: _data,
-  '$--': _data_cssprop,
-})
+    '#': _receiver,
+    '##': _receiver,
 
-const voidPostWalk = makeWalkDefinition({
-  ...sharedPostWalk,
+    '%%': _clearOnReplace,
+    '!!': _clearOnReplace,
+  }),
+  makeWalkDefinition({
+    ...sharedPostWalk,
+    '?': _attribute,
+    '@': _event,
+  }),
+]
 
-  '#': _ignored,
-  '##': _ignored,
-  '?': _ignored,
-  '@': _ignored,
-  ...ObjectFromEntries(branchDirs.map(([op]) => [op, _ignored])),
-})
+// A `<meta>` has no children, but its data is still set up first.
+const voidWalk: WalkDefinitions = [
+  makeWalkDefinition({
+    $: _data,
+    '$--': _data_cssprop,
+  }),
+  makeWalkDefinition({
+    ...sharedPostWalk,
+    '#': _ignored,
+    '##': _ignored,
+    '?': _ignored,
+    '@': _ignored,
+    ...ObjectFromEntries(branchDirs.map(([op]) => [op, _ignored])),
+  }),
+]
