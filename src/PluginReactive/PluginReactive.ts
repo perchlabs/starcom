@@ -143,7 +143,7 @@ const parseParams = (params: ComponentParams): PropDefs => {
   for (const dir of params) {
     const [exp, camel, mods, op, kebab, full] = dir
 
-    if (op === '$' && kebab && camel) {
+    if (op === '$' && kebab) {
       params.delete(dir)
 
       // A default is a simple value, so it cannot use the data or the functions of the component.
@@ -151,7 +151,7 @@ const parseParams = (params: ComponentParams): PropDefs => {
 
       if ('bool' in mods) {
         if (exp) {
-          logWarn(`<param> [${full}] default not allowed.`)
+          logWarn(`<param> [${full}] bool default not allowed.`)
         }
         // Like a boolean attribute: any value is true, even '' or 'false'.
         // Only a missing attribute (null), or a property set to false, null or undefined, is false.
@@ -163,7 +163,7 @@ const parseParams = (params: ComponentParams): PropDefs => {
           : v => v ?? `${eVal}`
       } 
 
-      propDefs[kebab] = [camel, pipe]
+      propDefs[kebab] = [camel!, pipe]
     }
   }
 

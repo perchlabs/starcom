@@ -1,5 +1,5 @@
 import type {
-  ContextableNode,
+  // ContextableNode,
   WalkableReturn,
 } from './reference.ts'
 import {
@@ -8,7 +8,7 @@ import {
   attributeEntries,
 } from '../common.ts'
 
-export const contextableParent = (el: Node) => el?.parentNode as ContextableNode | null
+// export const contextableParent = (el: Node) => el?.parentNode as ContextableNode | null
 
 export const nextWalkable = (el: Element): WalkableReturn => el.nextElementSibling
 

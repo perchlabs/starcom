@@ -1,0 +1,301 @@
+<!--
+  A `<meta --name>` sets a CSS variable for the element it is in, or for the whole component when it is
+  at the top of one.  It must reach exactly that, and win over a default in the styles of the component.
+
+  The browsers differ here, so run this in each of them.  Most checks read the variable.  The text of
+  each box shows it too, so the boxes below should have the color which they name.
+-->
+
+<!-- A component with a default, in a style before or after the `<meta>`. -->
+<template *com="test-theme-card">
+  <param $color="''">
+  <style>
+    :host {
+      --before: default;
+      --color: gray;
+    }
+  </style>
+  <template *if="color">
+    <meta --color>
+    <meta --before="color" --after="color">
+  </template>
+  <span class="box">card</span>
+  <slot></slot>
+  <style>
+    :host {
+      --after: default;
+      display: block;
+    }
+  </style>
+</template>
+
+<!-- The same without an `*if`, so that the `<meta>` is at the top of the template itself. -->
+<template *com="test-theme-top">
+  <param $color="'green'">
+  <meta --color --same="'top'">
+  <i></i>
+  <test-theme-plain></test-theme-plain>
+  <style>
+    :host {
+      --color: gray;
+    }
+    i {
+      color: var(--color);
+    }
+    i::before {
+      content: 'top';
+      color: var(--color);
+    }
+  </style>
+</template>
+
+<!-- Sets nothing, so it shows what it inherits. -->
+<template *com="test-theme-plain">
+  <i></i>
+</template>
+
+<meta
+  $color="'green'"
+  $other="'blue'"
+  $show=true
+  $rows="['red', 'green', 'blue']"
+  $text="`it's } { ; a &quot;test&quot;`"
+  $size=3
+>
+
+<h4>Try it</h4>
+<button @click="[color, other] = [other, color]">Swap the colors</button>
+<button @click="rows = [...rows].reverse()">Reverse the rows</button>
+<button @click="show = !show">Change the last box</button>
+
+<!-- One element and its content. -->
+<section class="container">
+  <b class="box"><meta --color> <span %%color></span><i class="deep"></i><test-theme-plain class="inner"></test-theme-plain></b>
+  <b class="box sibling">none</b>
+</section>
+
+<!-- The same text in two styles, and the variable of the inner element instead of the outer one. -->
+<section class="nested">
+  <b class="box first"><meta --color="'red'"> red</b>
+  <b class="box second"><meta --color="'red'"> red
+    <b class="box inside"><meta --color="'blue'"> blue</b>
+    <b class="box beside">red</b>
+  </b>
+  <b class="box third">none</b>
+</section>
+
+<!-- The default of the container is in the styles below, with a class and after it.  -->
+<section class="defaults">
+  <b class="box with-default">gray</b>
+  <b class="box with-default set">green <meta --color="'green'"></b>
+</section>
+
+<section class="rows">
+  <b class="box row" *each="row in rows" :key="row"><meta --color="row"> <span %%row></span></b>
+</section>
+
+<section class="switch">
+  <b class="box with-default changing">
+    <template *if="show"><meta --color="'green'"> green</template>
+    <template *else>gray</template>
+  </b>
+</section>
+
+<!-- Several variables, a number in a calculation, and text with characters which end a CSS rule. -->
+<section class="values">
+  <b class="box several"><meta --color="'red'" --other --size> red</b>
+  <b class="box text"><meta --text.escape> <i></i></b>
+</section>
+
+<section class="components">
+  <test-theme-card class="default"></test-theme-card>
+  <test-theme-card class="a" color="green"><i class="slotted"></i></test-theme-card>
+  <test-theme-card class="b" color="blue">
+    <test-theme-card class="c" color="red"></test-theme-card>
+    <test-theme-plain class="d"></test-theme-plain>
+  </test-theme-card>
+  <test-theme-card class="page" color="green"></test-theme-card>
+  <test-theme-top class="top"></test-theme-top>
+  <test-theme-top class="top2" ?color="other"></test-theme-top>
+</section>
+<section class="elsewhere"></section>
+
+<script>
+  const DELAY = 100
+
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+
+  const read = (el, name = '--color') => getComputedStyle(el).getPropertyValue(name).trim()
+
+  export async function run() {
+    const {$data} = this
+    const find = selector => this.$querySelector(selector)
+    const color = selector => read(find(selector))
+    // Inside a component of this test.
+    const inside = (selector, inner, name) => read(find(selector).$querySelector(inner), name)
+    const rowColors = () => this.$querySelectorAll('.row').map(row => `${row.querySelector('span').textContent}=${read(row)}`).join()
+    await wait()
+
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+
+    // Containers
+
+    check('A container and everything in it has the variable',
+      color('.container > .box') === 'green',
+      color('.container .deep') === 'green',
+      color('.container .inner') === 'green',
+      inside('.container .inner', 'i') === 'green')
+    check('It does not leave the container',
+      color('.container') === '',
+      color('.container .sibling') === '',
+      read(this) === '',
+      read(this.parentElement ?? document.body) === '')
+    check('Containers with the same value do not affect others',
+      color('.nested .first') === 'red',
+      color('.nested .second') === 'red',
+      color('.nested .third') === '')
+    check('The nearest container wins',
+      color('.nested .inside') === 'blue',
+      color('.nested .beside') === 'red')
+    check('A container wins over its default in a later style',
+      color('.defaults .with-default') === 'gray',
+      color('.defaults .set') === 'green')
+    check('Several variables can be set at once',
+      color('.several') === 'red',
+      read(find('.several'), '--other') === 'blue',
+      read(find('.several'), '--size') === '3')
+    // Not read from a length, because the browser rounds those when the page is zoomed.
+    check('A number can be used in a calculation', getComputedStyle(find('.several')).order === '6')
+    check('Escaped text stays text',
+      getComputedStyle(find('.text > i'), '::before').content.replace(/\\/g, '') === JSON.stringify($data.text).replace(/\\/g, ''))
+
+    // Components
+
+    check('A component has its default without a value',
+      color('.default') === 'gray',
+      read(find('.default'), '--before') === 'default',
+      read(find('.default'), '--after') === 'default')
+    check('A whole component has the variable, with its content',
+      color('.top') === 'green',
+      inside('.top', 'i') === 'green',
+      read(find('.top').$querySelector('test-theme-plain').$querySelector('i')) === 'green')
+    check('Its styles can use the variable',
+      getComputedStyle(find('.top').$querySelector('i')).color === 'rgb(0, 128, 0)',
+      getComputedStyle(find('.top').$querySelector('i'), '::before').color === 'rgb(0, 128, 0)')
+    check('A component wins over its default, in a style before and after',
+      color('.a') === 'green',
+      read(find('.a'), '--before') === 'green',
+      read(find('.a'), '--after') === 'green')
+    check('It reaches the elements in its slot',
+      color('.slotted') === 'green',
+      color('.d') === 'blue')
+    check('Components with the same name have their own values',
+      color('.a') === 'green',
+      color('.b') === 'blue',
+      color('.top2') === 'blue',
+      inside('.top2', 'i') === 'blue')
+    check('A component inside another one has its own value',
+      color('.c') === 'red',
+      inside('.c', '.box') === 'red',
+      inside('.b', '.box') === 'blue')
+    check('A component does not affect what is around it',
+      color('.components') === '',
+      read(find('.components'), '--same') === '')
+    check('A style outside wins over the component',
+      color('.page') === 'purple',
+      inside('.page', '.box') === 'purple')
+
+    // Changes
+
+    ;[$data.color, $data.other] = ['blue', 'green']
+    find('.a').color = 'red'
+    await wait()
+    check('A change updates the container and the component',
+      color('.container .deep') === 'blue',
+      color('.top2') === 'green',
+      inside('.top2', 'i') === 'green',
+      color('.a') === 'red',
+      color('.slotted') === 'red')
+
+    const before = rowColors()
+    $data.rows = ['blue', 'purple', 'red']
+    await wait()
+    check('Each row keeps its value when rows are moved, added and removed',
+      before === 'red=red,green=green,blue=blue',
+      rowColors() === 'blue=blue,purple=purple,red=red')
+
+    const shown = color('.changing')
+    $data.show = false
+    find('.a').color = ''
+    await wait()
+    const hidden = color('.changing')
+    const reset = color('.a') === 'gray' && read(find('.a'), '--after') === 'default'
+    $data.show = true
+    find('.a').color = 'blue'
+    await wait()
+    check('The default comes back when the variable is removed', shown === 'green', hidden === 'gray', reset)
+    check('And it can be set again', color('.changing') === 'green', color('.a') === 'blue')
+
+    const top = find('.top')
+    // Without a wait in between, so it stays connected.
+    find('.elsewhere').append(top)
+    await wait()
+    top.color = 'red'
+    await wait()
+    check('A component which is moved still has it, and updates it',
+      color('.top') === 'red',
+      inside('.top', 'i') === 'red',
+      color('.elsewhere') === '')
+
+    top.remove()
+    await wait()
+    find('.components').append(top)
+    await wait()
+    check('A component which is removed and put back still has it',
+      color('.top') === 'red',
+      inside('.top', 'i') === 'red')
+
+    // As a theme of the page does, see `<style *com>`.
+    const sheet = new CSSStyleSheet
+    sheet.replaceSync(':host { --color: pink; --theme: yes }')
+    top._root.adoptedStyleSheets.push(sheet)
+    await wait()
+    check('A component wins over a theme of the page',
+      read(top, '--theme') === 'yes',
+      color('.top') === 'red')
+
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+  section {
+    margin: 0.5rem 0;
+  }
+  .box {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid;
+    color: var(--color);
+  }
+  .several {
+    border-left-width: calc(var(--size) * 2px);
+    order: calc(var(--size) * 2);
+  }
+  .text > i::before {
+    content: var(--text);
+  }
+  .with-default {
+    --color: gray;
+  }
+  .page {
+    --color: purple;
+  }
+</style>
