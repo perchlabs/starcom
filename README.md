@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `19.2k` minified
-- `9.1k` gzipped
+- `19.3k` minified
+- `9.2k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -122,6 +122,15 @@ Use the `.once` modifier to only handle the first event.
 ```html
 <button @click.once="alert('only once')">Click me</button>
 ```
+
+Use `.debounce` to wait until the events stop, and then only handle the last one.  Use `.throttle` to handle the first event and ignore the ones which follow it for a while.  Both take the time to wait in milliseconds, which is 250 by default.
+
+```html
+<input @input.debounce(300)="search($event.target.value)">
+<button @click.throttle(1000)="save()">Save</button>
+```
+
+A debounced handler runs after the event has finished, so `$event.preventDefault()` has no effect in it.
 
 ### Reactive Data
 

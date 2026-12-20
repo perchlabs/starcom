@@ -1,5 +1,6 @@
 import type {
   DirectiveDef,
+  DirectiveMods,
 } from './reference.ts'
 import {
   attributeEntries,
@@ -26,6 +27,7 @@ export const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
 const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\+|\$|\$--|--|%%|!!|@|\?|\||\|%%|\|!!|##|#|\(\))(${KEBAB})?((\.[a-z0-9\(\)]+)*))$`)
 
+// A modifier can have a value, such as `.debounce(300)`.
 const reMod = /\.([a-z]+)(?:\(([a-z0-9]+)\))?/g
 
 export const createDirectiveDefinition = (full: string, exp: string): DirectiveDef | undefined => {
@@ -34,9 +36,9 @@ export const createDirectiveDefinition = (full: string, exp: string): DirectiveD
     // The fourth group is the last part of the name.
     const [, opBranch, op, kebab, , modsRaw = ''] = match
 
-    const mods = new Map<string, string | undefined>()
+    const mods: DirectiveMods = {}
     for (const [, mod, arg] of modsRaw.matchAll(reMod)) {
-      mods.set(mod, arg)
+      mods[mod] = arg
     }
 
     return [

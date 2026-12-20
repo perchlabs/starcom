@@ -33,7 +33,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
     elRoot.before(start, end)
   } else {
     // With `.replace` the existing content has already been removed by `_clearOnReplace`.
-    elRoot[mods.has(TEXT_MOD_PREPEND) ? 'prepend' : 'append'](start, end)
+    elRoot[TEXT_MOD_PREPEND in mods ? 'prepend' : 'append'](start, end)
   }
 
   printEffect(ctx.content ?? ctx, exprReal || STORE_DEFAULT_INDEX, mods, text => {
@@ -52,7 +52,7 @@ export const _html = textHandler(true)
 // Remove the content of an element which prints with `.replace`.  This must run before the children
 // are walked.  Otherwise their directives would be left running without their elements.
 export const _clearOnReplace: DirectiveHandler = (_ctx, el, [, , mods]) => {
-  if (mods.has(TEXT_MOD_REPLACE)) {
+  if (TEXT_MOD_REPLACE in mods) {
     el.replaceChildren()
   }
 }

@@ -20,8 +20,7 @@ export const _data: DirectiveHandler = (
     mods,
   ],
 ) => {
-  const [mod = STORE_MOD_VAR] = storeMods.intersection(mods)
-  const store = ctx[mod]
+  const store = ctx[storeMods.find(mod => mod in mods) ?? STORE_MOD_VAR]
 
   try {
     const v = ctx.eval(exp)

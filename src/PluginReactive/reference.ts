@@ -63,7 +63,8 @@ export const STORE_MOD_CALC = 'calc'
 export const STORE_MOD_SYNC = 'sync'
 export const STORE_MOD_SAVE = 'save'
 export type STORE_TYPE = typeof STORE_MOD_VAR | typeof STORE_MOD_CALC | typeof STORE_MOD_SYNC | typeof STORE_MOD_SAVE
-export const storeMods = new Set<STORE_TYPE>([STORE_MOD_VAR, STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE])
+// The first one which a directive has is used, and `var` when it has none.
+export const storeMods: STORE_TYPE[] = [STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE]
 
 
 // Where content is placed in its element.  Text directives append by default.  Pipes replace by
@@ -73,5 +74,8 @@ export const TEXT_MOD_APPEND = 'append'
 export const TEXT_MOD_PREPEND = 'prepend'
 
 export const MOD_ONCE = 'once'
+// Only for events.  Both take the time to wait in milliseconds, such as `.debounce(300)`.
+export const MOD_DEBOUNCE = 'debounce'
+export const MOD_THROTTLE = 'throttle'
 
 export const STORE_DEFAULT_INDEX = Symbol()

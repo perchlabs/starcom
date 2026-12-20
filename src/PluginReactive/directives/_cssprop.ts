@@ -38,7 +38,7 @@ export const _cssprop: DirectiveHandler = (
 
   ctx.effect(() => {
     let value = ctx.eval(exprReal) as string
-    if (mods.has('escape')) {
+    if ('escape' in mods) {
       value = `"${CSS.escape(value)}"`
     }
 

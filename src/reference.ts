@@ -99,11 +99,14 @@ export type PluginConstructParams = {
 export type ModuleExports = Record<string, any>
 export type ComponentParams = Set<DirectiveDef>
 
+// The modifiers of a directive and their values.  A modifier without a value is `undefined`, so test for one with `in`.
+export type DirectiveMods = {[mod: string]: string | undefined}
+
 // Ordered by how often each field is read, so that destructuring needs few holes.
 export type DirectiveDef = [
   exp: string,
   camel: string | undefined,
-  mods: Map<string, string | undefined>,
+  mods: DirectiveMods,
   op: string,
   kebab: string | undefined,
   full: string,

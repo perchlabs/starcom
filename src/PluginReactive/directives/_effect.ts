@@ -26,5 +26,5 @@ export const _effect: DirectiveHandler = (
   }
 
   // Nothing is tracked with `.once`, so it never reruns.
-  ctx.effect(mods.has(MOD_ONCE) ? () => untracked(func) : func)
+  ctx.effect(MOD_ONCE in mods ? () => untracked(func) : func)
 }

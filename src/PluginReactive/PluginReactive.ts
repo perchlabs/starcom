@@ -149,7 +149,7 @@ const parseParams = (params: ComponentParams): PropDefs => {
       // A default is a simple value, so it cannot use the data or the functions of the component.
       let pipe: (v: any) => any
 
-      if (mods.has('bool')) {
+      if ('bool' in mods) {
         if (exp) {
           logWarn(`<param> [${full}] default not allowed.`)
         }
@@ -158,7 +158,7 @@ const parseParams = (params: ComponentParams): PropDefs => {
         pipe = v => (v ?? false) !== false
       } else {
         const eVal = exp ? evaluate(exp, {}) : ''
-        pipe = mods.has('int')
+        pipe = 'int' in mods
           ? v => Math.round(Number(v ?? eVal) || 0)
           : v => v ?? `${eVal}`
       } 

@@ -1,3 +1,4 @@
+import type { DirectiveMods } from '../reference.ts'
 import type { Context } from './reference.ts'
 import { MOD_ONCE } from './reference.ts'
 
@@ -5,7 +6,7 @@ import { MOD_ONCE } from './reference.ts'
 export const printEffect = (
   ctx: Context,
   exp: string | symbol,
-  mods: Map<string, string | undefined>,
+  mods: DirectiveMods,
   write: (text: string) => void,
 ) => {
   // Each evaluation takes a ticket.  A result is only written if no newer evaluation has started
@@ -14,7 +15,7 @@ export const printEffect = (
   ctx.onTeardown(() => latestRun++)
 
   // Outside an effect nothing is tracked, so the value is only written once.
-  const schedule: (fn: () => Promise<void>) => void = mods.has(MOD_ONCE) ? ctx.schedule : ctx.effect
+  const schedule: (fn: () => Promise<void>) => void = MOD_ONCE in mods ? ctx.schedule : ctx.effect
   schedule(async () => {
     const run = ++latestRun
     const valResolved = await ctx.eval(exp)
