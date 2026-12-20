@@ -1,5 +1,4 @@
 import type {
-  QueryableRoot,
   ComponentManager,
   PluginConstructParams,
   Plugin,
@@ -30,7 +29,8 @@ export default {
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import/with#browser_compatibility
 // Note: Constructed stylesheet asynchronous replace method no longer handles CSS @import rules as of 2025.
 const loadSheets = async (): Promise<CSSStyleSheet[]> => {
-  const loading = queryForStyles(document.head)
+  // The themes of the document head: <style *com>` and `<link *com>`.
+  const loading = queryAll<HTMLStyleElement | HTMLLinkElement>(document.head, `:is(style,link)[${CSS.escape(SYS_CODE)}]`)
     .map(async el => el.sheet ??
       new Promise((resolve, reject) => {
         el.addEventListener('load', () => resolve(el.sheet))
@@ -52,6 +52,3 @@ const loadSheets = async (): Promise<CSSStyleSheet[]> => {
       return sheet
     })
 }
-
-const queryForStyles = (root: QueryableRoot) =>
-  queryAll<HTMLStyleElement | HTMLLinkElement>(root, `:is(style,link)[${CSS.escape(SYS_CODE)}]`)
