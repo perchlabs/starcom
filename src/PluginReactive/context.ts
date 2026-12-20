@@ -200,24 +200,15 @@ const makeContext = (
       addItem([key, createComputed(getter, ctx.label), true])
     },
 
-    [STORE_MOD_SYNC]([camel, value]) {
-      if (isSymbol(camel)) {
-        return
-      }
-
-      const keyId = `${storeName}-${camel}`
-      syncMap[keyId] ??= createSimpleItem([camel, value])
-      addItem(syncMap[keyId])
+    [STORE_MOD_SYNC](entry) {
+      addShared(entry, () => createSimpleItem(entry))
     },
 
-    [STORE_MOD_SAVE]([camel, value]) {
-      if (isSymbol(camel)) {
-        return
-      }
-
-      const persistItem = (): StoreItem => {
+    [STORE_MOD_SAVE](entry) {
+      addShared(entry, keyId => {
+        const [camel, value] = entry
         if (isFunction(value)) {
-          return [camel, value]
+          return entry
         }
 
         const json = localStorage.getItem(keyId)
@@ -226,12 +217,16 @@ const makeContext = (
         createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal())), ctx.label)
 
         return [camel, signal, true]
-      }
-
-      const keyId = `${storeName}-${camel}`
-      syncMap[keyId] ??= persistItem()
-      addItem(syncMap[keyId])
+      })
     },
+  }
+
+  // Add data which every component of the same name shares.
+  const addShared = ([camel]: StoreAdderEntry, create: (keyId: string) => StoreItem) => {
+    if (!isSymbol(camel)) {
+      const keyId = `${storeName}-${camel}`
+      addItem(syncMap[keyId] ??= create(keyId))
+    }
   }
 
   const addItem = ([camel, val, isReactive]: StoreItem) => {
