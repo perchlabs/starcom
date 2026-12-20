@@ -214,7 +214,10 @@ const makeContext = (
         const json = localStorage.getItem(keyId)
         const signal = createSignal(json ? JSON.parse(json) : value)
         // This effect should not be cleaned up with the context.
-        createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal())), ctx.label)
+        //
+        // JSON has no `undefined`, and it would be stored as the text "undefined", which cannot be read
+        // again.  An empty text is stored instead, so that the default is used after a reload.
+        createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)
 
         return [camel, signal, true]
       })

@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,426 raw and 9,494 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,430 raw and 9,495 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -15,7 +15,6 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Wrong result** | | |
-| B8 | `.save` of `undefined` breaks the variable for good | +4 / +3 |
 | B10 | `:key` reads an outer variable of the same name | +2 / +3 |
 | B11 | `*use` does not stop the old element's directives | 0 / −3 |
 | B13 | Setting a `.bool` property to `false` makes it `true` | +8 / +1 |
@@ -42,12 +41,6 @@ In suggested order within each group.
 **B11** makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
 ## Bugs
-
-### B8. `.save` of `undefined` breaks the variable for good
-
-Setting a `.save` variable to `undefined` stores the text `undefined`.  After a reload it is not valid JSON, so the variable does not exist.  This lasts until the storage is cleared.
-
-**Fix:** `JSON.stringify(signal()) ?? ''` in [context.ts](../src/PluginReactive/context.ts), so that the default is used after a reload.  Pages which already stored `undefined` still need their storage cleared.
 
 ### B10. `:key` reads an outer variable of the same name
 
