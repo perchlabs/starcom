@@ -51,11 +51,7 @@ const blockOps = {
   [Block.Catch]: OP_CATCH,
 }
 
-const makeDirectiveFilter = (opArr: string[]) =>
-  new RegExp('^' + ObjectValues(opArr).map(RegExp.escape).join('|'))
-const rePromise = makeDirectiveFilter(promiseOps)
-const removePromiseInitiators = (el: Element) =>
-  getDirectives(el, rePromise).forEach(def => el.removeAttribute(def[DIR_FULL]))
+const rePromise = new RegExp(`^(${promiseOps.map(RegExp.escape).join('|')})`)
 
 const rePrint = /^\|?(%%|!!)/
 
@@ -76,7 +72,8 @@ export const _promise: BranchDirectiveHandler = (
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
-  removePromiseInitiators(elRoot)
+  // Remove promise initiators.
+  getDirectives(elRoot, rePromise).forEach(def => elRoot.removeAttribute(def[DIR_FULL]))
   const blkSpecs: BlockSpecs = {
     [Block.Promise]: [elRoot, expRoot]
   }
