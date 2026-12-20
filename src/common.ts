@@ -85,7 +85,7 @@ export const cloneTemplateContent = (tpl: HTMLTemplateElement) =>
 export const queryAll = <T extends Element>(root: QueryableRoot, selector: string) =>
   ArrayFrom(root.querySelectorAll<T>(selector))
 
-export const camelToKebab = (v: string) => v.replace(/([A-Z])/g, '-$1').toLowerCase()
+export const camelToKebab = (v: string) => v.replace(/[A-Z]/g, '-$&').toLowerCase()
 
 // export const kebabToCamel = (v: string) => v.replace(/-./g, m => m.toUpperCase()[1])
 export const kebabToCamel = (v: string) => v.replace(/-./g, m => m[1].toUpperCase())
