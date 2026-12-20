@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,505 raw and 9,431 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,484 raw and 9,425 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -216,3 +216,4 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | – | Shorten 21 more internal property names in the build | `0a9bae9` |
 | – | Share the code which turns `@` and `()` expressions into functions | `ee66f31` |
 | – | Pass `internals` as a plain boolean | `dcc5666` |
+| – | Keep receivers in an object instead of a `Map` | `7687c11` |
