@@ -38,7 +38,7 @@ export interface Context {
   schedule: (fn: () => void, label?: string) => void
   effect: (fn: EffectFunc, label?: string) => void
   eval: (exp: string | symbol, data?: DataRecord | null) => unknown
-  data: DataRecord
+  readonly data: DataRecord
   var: StoreAdder
   calc: StoreAdder
   sync: StoreAdder

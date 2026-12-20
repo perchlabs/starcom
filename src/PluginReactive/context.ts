@@ -93,9 +93,7 @@ const makeContext = (
     start,
     end,
 
-    get data() {
-      return proxy
-    },
+    data: proxy,
 
     scope(ptr: Element, dataNew: DataRecord = {}) {
       return makeContext(

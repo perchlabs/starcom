@@ -125,7 +125,7 @@ export default {
     const ctx = createContext(man, el, root, makeContextData(Com, el))
     ObjectAssign(el, {
       [ContextIndex]: ctx,
-      get [DataIndex]() { return ctx.data },
+      [DataIndex]: ctx.data,
       $effect(fn: EffectFunc) { ctx.effect(fn, '$effect') }
     })
 
