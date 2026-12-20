@@ -186,10 +186,11 @@ const makeContext = (
       }
     },
 
+    // The optional data comes before the data of the context, as it does in a nested context.
     eval(exp: string | symbol, data?: DataRecord | null): unknown {
       return isSymbol(exp)
         ? ctx.data[exp]
-        : evaluate(exp, ctx.data, data ?? {})
+        : evaluate(exp, data ? createFallbackProxy(data, proxy) : proxy)
     },
 
     [STORE_MOD_VAR](entry) {

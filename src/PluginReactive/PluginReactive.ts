@@ -67,7 +67,7 @@ export default {
       }
     })
 
-    const propDefs = parseParams(funcs, params)
+    const propDefs = parseParams(params)
     ObjectAssign(Upgrade, {
       [FunctionsIndex]: funcs,
       [PropsIndex]: propDefs,
@@ -138,28 +138,31 @@ export default {
   },
 } as Plugin
 
-const parseParams = (funcs: FunctionRecord, params: ComponentParams): PropDefs => {
+const parseParams = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = {}
 
   for (const dir of ArrayFrom(params)) {
-    const [exp, camel, mods, op, kebab] = dir
+    const [exp, camel, mods, op, kebab, full] = dir
 
     if (op === '$' && kebab && camel) {
       params.delete(dir)
 
-      const eVal = exp ? evaluate(exp, {}, funcs) : undefined
+      // A default is a simple value, so it cannot use the data or the functions of the component.
       let pipe: (v: any) => any
 
-      if (mods.has('int')) {
-        pipe = v => Math.round(Number(v ?? eVal) || 0)
-      } else if (mods.has('bool')) {
+      if (mods.has('bool')) {
         if (exp) {
-          logWarn(`[$${camel}] bool has no default`)
+          logWarn(`<param> [${full}] default not allowed.`)
         }
-        pipe = v => v != null
+        // Like a boolean attribute: any value is true, even '' or 'false'.
+        // Only a missing attribute (null), or a property set to false, null or undefined, is false.
+        pipe = v => (v ?? false) !== false
       } else {
-        pipe = isFunction(eVal) ? eVal : v => v ?? eVal
-      }
+        const eVal = exp ? evaluate(exp, {}) : ''
+        pipe = mods.has('int')
+          ? v => Math.round(Number(v ?? eVal) || 0)
+          : v => v ?? `${eVal}`
+      } 
 
       propDefs[kebab] = [camel, pipe]
     }
