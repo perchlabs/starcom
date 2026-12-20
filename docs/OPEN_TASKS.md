@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,342 raw and 9,465 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,660 raw and 9,341 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
 
 ## Summary
 
@@ -31,7 +31,7 @@ In suggested order within each group.
 | D8 | Event modifiers except `.once` are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
-| S12 | [Bundle size](#bundle-size) | −3 / −1 |
+| S12 | [Bundle size](#bundle-size) | −3 / −2 |
 
 ## Bugs
 
@@ -157,7 +157,7 @@ Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
-| **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −1 | 1 |
+| **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −2 | 1 |
 
 ## Testing
 
