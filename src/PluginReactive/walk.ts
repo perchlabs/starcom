@@ -103,7 +103,7 @@ export const walkChildren = (ctx: Context, node: ContextableNode) => {
 }
 
 const makeWalkDefinition = (map: HandlerMap): WalkDefinition => [
-  new RegExp(`^(${ObjectKeys(map).map(k => RegExp.escape(k)).join('|')})`),
+  new RegExp(`^(${ObjectKeys(map).map(RegExp.escape).join('|')})`),
   map,
 ]
 

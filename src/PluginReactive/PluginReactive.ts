@@ -23,7 +23,6 @@ import {
 } from '../reference.ts'
 import {
   isFunction,
-  ArrayFrom,
   ObjectAssign,
   ObjectKeys,
   ObjectEntriesEach,
@@ -141,7 +140,7 @@ export default {
 const parseParams = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = {}
 
-  for (const dir of ArrayFrom(params)) {
+  for (const dir of params) {
     const [exp, camel, mods, op, kebab, full] = dir
 
     if (op === '$' && kebab && camel) {

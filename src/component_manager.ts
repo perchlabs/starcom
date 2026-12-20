@@ -51,7 +51,7 @@ export default (pluginsRaw: Plugin[]) => {
   const lazy: Record<string, ComponentIdentity> = {}
 
   const defineActual = (path: string, name: string, tpl: HTMLTemplateElement) => {
-    delete lazy?.[name]
+    delete lazy[name]
     return defineComponent(man, plugins, {path, name, tpl})
   }
 
@@ -157,7 +157,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   const [Raw, exports, params] = await processFragment(path, frag)
 
   const modes: Record<string, string | null> = {}
-  for (const dir of ArrayFrom(params)) {
+  for (const dir of params) {
     const [exp, camel, , op] = dir
 
     if (op === '+' && camel) {

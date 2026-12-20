@@ -5,8 +5,8 @@ import {
   isString,
   isTemplateElement,
   isValidComponentName,
-  isValidComponentPath,
   logWarn,
+  reComponentPath,
 } from '../../common.ts'
 import {
   makeElementAs,
@@ -44,7 +44,7 @@ export const _use: BranchDirectiveHandler = (
       let tagName: string
       if (isValidComponentName(value)) {
         tagName = value
-      } else if (isValidComponentPath(value)) {
+      } else if (reComponentPath.test(value)) {
         try {
           const {name, path} = man.resolve(value)
           tagName = name
