@@ -3,7 +3,7 @@ import type {
 } from '../reference.ts'
 import { MOD_ONCE, MOD_DEBOUNCE, MOD_THROTTLE } from '../reference.ts'
 import { isFunction } from '../../common.ts'
-import { reArrowFunction, simplePathRE } from '../expression.ts'
+import { toFunctionExp } from '../expression.ts'
 
 type handlerFunc = ($event: Event) => any
 
@@ -22,18 +22,9 @@ export const _event: DirectiveHandler = (
     return
   }
 
-  let handler: handlerFunc | undefined
-  if (simplePathRE.test(exp)) {
-    const value = ctx.eval(exp)
-    if (isFunction(value)) {
-      handler = value
-    }
-  } else {
-    // The braces let every statement run, such as `a++; b++`.
-    handler = ctx.eval(reArrowFunction.test(exp) ? exp : `$event => { ${exp} }`) as handlerFunc
-  }
+  const handler = ctx.eval(toFunctionExp(exp, '$event'))
 
-  if (handler) {
+  if (isFunction(handler)) {
     const run = handler.bind(el)
     // Milliseconds, as text when the modifier has a value.  `setTimeout` accepts both.
     const wait = (mods[MOD_DEBOUNCE] ?? mods[MOD_THROTTLE] ?? 250) as number

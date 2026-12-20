@@ -10,6 +10,12 @@ export const simplePathRE =
 // This can determine if an expression is an arrow function, such as `() => ...`, `e => ...` or `async (e) => ...`.
 export const reArrowFunction = /^(async\s*)?(\([^)]*\)|[\w$]+)\s*=>/
 
+// Turn the value of an event or effect directive into an expression which gives a function.
+// A path such as `obj.save` or an arrow function is kept.  Anything else, such as `a++; b++`, is
+// wrapped in an arrow function with `param` as its parameter.
+export const toFunctionExp = (exp: string, param = '()') =>
+  simplePathRE.test(exp) || reArrowFunction.test(exp) ? exp : `${param} => { ${exp} }`
+
 // Each expression is compiled once, because an effect evaluates it again on every change.
 // It has no prototype, so that an expression such as `valueOf` is not found in it.
 const compiled: Record<string, Function> = Object.create(null)
