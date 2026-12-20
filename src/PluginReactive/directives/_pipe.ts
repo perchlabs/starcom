@@ -18,7 +18,7 @@ export const OP_PIPE_TEXT = '|%%'
 export const OP_PIPE_HTML = '|!!'
 
 // A pipe target is a receiver name: `#name` (local) or `##name` (global).
-const reTarget = new RegExp(`^(?<op>##?)(?<name>${KEBAB})$`)
+const reTarget = new RegExp(`^(##?)(${KEBAB})$`)
 
 // Pipe directives `|%%name="#target"` (text) and `|!!name="##target"` (html).
 //
@@ -30,7 +30,7 @@ export const _pipe: DirectiveHandler = (
   _el,
   [exp, camel, mods, op, , full],
 ) => {
-  const {op: targetOp, name} = exp.match(reTarget)?.groups ?? {}
+  const [, targetOp, name] = exp.match(reTarget) ?? []
   if (!name) {
     logWarn(`Pipe '${full}' target '${exp}' must be '#name' or '##name'`)
     return
