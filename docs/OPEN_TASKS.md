@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,567 raw and 9,443 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,527 raw and 9,439 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -214,3 +214,4 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | – | Look up directive handlers when they run, and keep the walk definitions in two arrays | `e31f0f3` |
 | – | Find the matching `*if` branch with `findIndex` | `51b4db2` |
 | – | Shorten 21 more internal property names in the build | `0a9bae9` |
+| – | Share the code which turns `@` and `()` expressions into functions | `ee66f31` |
