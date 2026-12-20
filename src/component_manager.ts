@@ -230,7 +230,7 @@ const createComponentConstructor = (
   hasInternals: boolean,
 ): WebComponentConstructor => {
   const Com = class extends Raw implements WebComponent {
-    static [STATIC_OBSERVED_ATTRIBUTES] = [...(Raw[STATIC_OBSERVED_ATTRIBUTES] ?? [])]
+    static [STATIC_OBSERVED_ATTRIBUTES] = Raw[STATIC_OBSERVED_ATTRIBUTES] ?? []
 
     static def = def
 
