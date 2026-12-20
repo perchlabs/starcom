@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,463 raw and 9,402 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,465 raw and 9,408 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -221,3 +221,5 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | – | Drop a second check for a missing directive name | `5421fe4` |
 | – | Do not copy `observedAttributes`, which must be an array | `d798b9b` |
 | – | Keep the blocks of a promise directive in an array | `c3e4302` |
+| – | Read the result of a promise directive without a `try` block | `5ecfef5` |
+| – | A long `*each` list is added one row at a time when painting it is slow | `4b532d2` |
