@@ -13,9 +13,16 @@ DST_FILE="$DST_DIR/starcom.js"
 TOOL="${TOOL:-esbuild}"
 PORT="${PORT:-8000}"
 
+# Property names which are only used inside Starcom.  Esbuild shortens them everywhere in the bundle,
+# so never add a name which a template, a component or the browser uses.
+MANGLE="deps|depsTail|subs|subsTail|nextDep|prevDep|nextSub|prevSub|dep|sub|flags"
+MANGLE+="|propagate|shallowPropagate|checkDirty|unlink|unwatched"
+MANGLE+="|onTeardown|teardown|registry|schedule"
+
 case "$TOOL${DEV_MODE:+-dev}" in
 esbuild)
-  exec esbuild "$SRC_FILE" --outfile="$DST_FILE" --format=esm --bundle --minify
+  exec esbuild "$SRC_FILE" --outfile="$DST_FILE" --format=esm --bundle --minify \
+    --mangle-props="^($MANGLE)$"
 ;;
 esbuild-dev)
   exec esbuild "$SRC_FILE" --outfile="$DST_FILE" --format=esm --bundle \
