@@ -14,10 +14,14 @@ TOOL="${TOOL:-esbuild}"
 PORT="${PORT:-8000}"
 
 # Property names which are only used inside Starcom.  Esbuild shortens them everywhere in the bundle,
-# so never add a name which a template, a component or the browser uses.
+# so never add a name which a template, a component or the browser uses.  Some are common words.  Remove
+# a name from here before using a browser property with the same name, such as `option.label`.
 MANGLE="deps|depsTail|subs|subsTail|nextDep|prevDep|nextSub|prevSub|dep|sub|flags"
 MANGLE+="|propagate|shallowPropagate|checkDirty|unlink|unwatched"
 MANGLE+="|onTeardown|teardown|registry|schedule"
+MANGLE+="|ptr|mount|scope|label|effect|eval"
+MANGLE+="|man|lazy|frag|root|el|Com|Raw|params|exports|construct|register"
+MANGLE+="|notify|update|version|fn"
 
 case "$TOOL${DEV_MODE:+-dev}" in
 esbuild)
