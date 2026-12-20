@@ -156,7 +156,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   const [Raw, exports, params] = await processFragment(path, frag)
 
-  const modes: Record<string, string | null> = {}
+  const modes: Record<string, string | undefined> = {}
   for (const dir of params) {
     const [exp, camel, , op] = dir
 
@@ -173,8 +173,8 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     Raw,
     frag,
     {
-      mode: modes?.mode as ShadowRootMode ?? 'closed',
-      slotAssignment: modes?.slotAssignment as SlotAssignmentMode ?? undefined,
+      mode: modes.mode as ShadowRootMode ?? 'closed',
+      slotAssignment: modes.slotAssignment as SlotAssignmentMode,
       delegatesFocus: 'delegatesFocus' in modes,
     },
     {
@@ -184,7 +184,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   await plugins.define({man, Com, Raw, frag, exports, params})
   customElements.define(name, Com, {
-    extends: modes?.extends ?? undefined,
+    extends: modes.extends,
   })
 
   return def
