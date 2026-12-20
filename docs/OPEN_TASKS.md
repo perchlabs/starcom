@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,323 raw and 9,448 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,342 raw and 9,465 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
 
 ## Summary
 
@@ -28,7 +28,7 @@ In suggested order within each group.
 | D5 | `@import` inside `<style *com>` is ignored | |
 | D6 | Component options (`+mode`) are not documented or checked | |
 | D7 | Second and later scripts run globally | |
-| D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
+| D8 | Event modifiers except `.once` are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
 | S12 | [Bundle size](#bundle-size) | −3 / −1 |
@@ -128,11 +128,11 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 **Decide:** remove them with a warning, or document it.
 
-### D8. Event modifiers are ignored, and kebab-case events cannot be used
+### D8. Event modifiers except `.once` are ignored, and kebab-case events cannot be used
 
-`@click.once` runs every time, with no warning.  `@my-event` listens for `myEvent`, so an event named `my-event` can never be handled.
+`.once` works since `911c27f`.  Other modifiers, such as `@click.prevent`, are ignored with no warning.  `@my-event` listens for `myEvent`, so an event named `my-event` can never be handled.
 
-**Decide:** which modifiers to support (`.once`, `.prevent`, `.stop`?), and how to write each kind of event name.  At least warn about unknown modifiers.
+**Decide:** which other modifiers to support (`.prevent`, `.stop`?), and how to write each kind of event name.  At least warn about unknown modifiers.
 
 ## Improvements
 
