@@ -71,8 +71,8 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   const run = (step: number) => defLists[step].forEach(def => {
     // Labels the current lifecycle for effect logging.
     ctx.label = def[DIR_FULL]
-    // Branch directives are literal names, but the filter only checks how a name starts.  So on a `<meta>`
-    // it also finds names such as `*iffy`, which is no directive and has no handler.
+    // Branch directives are literal names, but the filter only checks how a name starts.
+    // So on a `<meta>` it also finds names such as `*iffy`, which is no directive and has no handler.
     walkDefList[step][1][def[DIR_OP]]?.(ctx, el, def)
   })
   run(0)

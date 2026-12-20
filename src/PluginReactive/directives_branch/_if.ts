@@ -40,26 +40,14 @@ export const _if: BranchDirectiveHandler = (
   let ctx: Context | undefined
   let activeBranchIndex: number = -1
 
-  const removeActiveContext = () => {
-    ctx?.teardown()
-    ctx = undefined
-  }
-
   ctxRoot.effect(() => {
-    for (let i = 0; i < branches.length; i++) {
-      const [el, exp] = branches[i]
-      if (!exp || ctxRoot.eval(exp)) {
-        if (i !== activeBranchIndex) {
-          removeActiveContext()
-          ctx = ctxRoot.scope(el).mount(anchor)
-          activeBranchIndex = i
-        }
-        return
-      }
+    // -1 when no branch matches.
+    const i = branches.findIndex(([, exp]) => !exp || ctxRoot.eval(exp))
+    if (i !== activeBranchIndex) {
+      ctx?.teardown()
+      ctx = branches[i] && ctxRoot.scope(branches[i][0]).mount(anchor)
+      activeBranchIndex = i
     }
-    // no matched branch.
-    activeBranchIndex = -1
-    removeActiveContext()
   })
 
   return next
