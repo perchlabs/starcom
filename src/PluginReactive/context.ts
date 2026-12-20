@@ -247,8 +247,8 @@ const makeContext = (
   const addItem = ([camel, val, isReactive]: StoreItem) => {
     if (isReactive) {
       ObjectDefineProperty(data, camel, {
-        get() { return val() },
-        set(valNew) { val(valNew) },
+        get: val,
+        set: val,
         enumerable: true,
       })
     } else {

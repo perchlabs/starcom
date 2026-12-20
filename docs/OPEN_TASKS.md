@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,064 raw and 9,939 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,045 raw and 9,933 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -37,7 +37,7 @@ In suggested order within each group.
 | D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
-| S1–S12 | [Bundle size](#bundle-size) | −148 / −91 |
+| S1–S12 | [Bundle size](#bundle-size) | about −129 / −87 |
 
 **B11** makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
@@ -198,7 +198,7 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−148 raw and −91 gzipped**, and that build passed the project's Test route.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give about **−129 raw and −87 gzipped**, and a build with all of them passed the project's Test route.
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
@@ -207,7 +207,6 @@ Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its
 | **S3** | Make the `data` getter a plain property | `context.ts` | −14 | −6 | 10 |
 | **S4** | Inline `makeDirectiveFilter` and `removePromiseInitiators` (includes B17) | `_promise.ts` | −24 | −21 | 10 |
 | **S5** | Use numbered groups in `reTarget` | `_pipe.ts` | −27 | −19 | 10 |
-| **S6** | Pass `val` directly as `get` and `set` in `addItem` | `context.ts` | −19 | −4 | 10 |
 | **S7** | Remove the `exprReal` check, which can never fail, and `?.` after `el` | `_cssprop.ts` | −18 | −5 | 10 |
 | **S8** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −8 | 10 |
 | **S9** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −9 | 3 |
