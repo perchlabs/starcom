@@ -135,7 +135,7 @@ const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
     throwFetchError(path, 'Content-Type is not text/html')
   }
   const text = await res.text()
-  if (text.startsWith('<!DOCTYPE')) {
+  if (/^\s*<!doctype/i.test(text)) {
     throwFetchError(path, 'Content started with <!DOCTYPE')
   }
 
