@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,776 raw and 9,402 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,080 raw and 9,571 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -30,7 +30,7 @@ In suggested order within each group.
 | D7 | Second and later scripts run globally | |
 | D8 | Unknown event modifiers are ignored | |
 | **Other** | | |
-| I1–I11 | [Improvements](#improvements) | |
+| I2–I11 | [Improvements](#improvements) | |
 
 ## Bugs
 
@@ -139,7 +139,6 @@ Event names are always kebab-case since `973da59`, so `@my-event` handles `my-ev
 
 | Label | Change | Notes |
 | --- | --- | --- |
-| **I1** | Schedule effects with `queueMicrotask` instead of `setTimeout` in `ctx.schedule` | Tested.  Creating 2,000 rows took 143 ms instead of 167 ms (median of 5).  +4 / +5 bytes.  Effects then run before timers and the next paint. |
 | **I2** | Move fewer rows in `*each` | Bringing the last of 1,000 rows to the front moves 999 rows instead of 1.  With 2,000 rows it took 44 ms. |
 | **I3** | Resolve `import('./x.js')` in components | Only static imports are rewritten, so this fails.  `import(new URL('./x.js', import.meta.url))` works. |
 | **I4** | Accept full URLs in `*get` and the other fetch directives | `*get="https://..."` is run as JavaScript.  `*get="'https://...'"` works. |
@@ -193,6 +192,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
 | **D4** | Instances share one default array or object.  Defaults are now text, or a number with `.int`. | `4a9c16f` |
+| **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `c836b2d` |
 | **S2** | Loop over `params` without `ArrayFrom` | `c836b2d` |
@@ -210,3 +210,4 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **S23** | Shorten log messages.  Done for receivers, `.bool`, `()`, `<meta>` and the fetch URL, not for the others. | `7708f37` |
 | – | Run plugin lifecycle callbacks with one shared function | `4fad901` |
 | – | Replace the alien-signals API with a store of our own | `02d9291` |
+| – | Add the rows of long `*each` lists in parts, so that the browser can paint in between | `a312894` |
