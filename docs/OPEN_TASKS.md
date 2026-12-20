@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,419 raw and 9,498 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,395 raw and 9,486 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
 
 ## Summary
 
@@ -19,7 +19,6 @@ In suggested order within each group.
 | B14 | An undefined CSS property hides the fallback | +11 / +9 |
 | B15 | Component names with a digit in the first part fail | +16 / +7 |
 | B16 | A lower-case `<!doctype>` page is registered as a component | −5 / +9 |
-| B17 | Promise directives warn about unrelated attributes | 0 / −5 |
 | B18 | `@import url(...)` and `@import "x.css"` use the folder of the page | |
 | B19 | Text in a style or script which looks like an import is changed | |
 | B20 | `?style` changes the name of a CSS variable with capitals | |
@@ -33,7 +32,7 @@ In suggested order within each group.
 | D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
-| S1–S12 | [Bundle size](#bundle-size) | about −97 / −76 |
+| S1–S12 | [Bundle size](#bundle-size) | about −73 / −48 |
 
 **B11** makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
@@ -64,14 +63,6 @@ After three switches, one change runs the effect of `<template *use="which" ()="
 Servers which answer a missing file with their index page, such as many dev servers, hide a wrong path.
 
 **Fix:** test `/^<!doctype/i` in `fetchTemplate` in [component_manager.ts](../src/component_manager.ts).
-
-### B17. Promise directives warn about unrelated attributes
-
-`data*get` on an element with a promise directive logs `Invalid directive`.
-
-**Cause:** in [_promise.ts](../src/PluginReactive/directives_branch/_promise.ts) the pattern is `^\*await|\*get|...`, so `^` only applies to the first name.
-
-**Fix:** put the names in a group: `^(...)`.
 
 ### B18. `@import url(...)` and `@import "x.css"` use the folder of the page
 
@@ -168,17 +159,16 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give about **−97 raw and −76 gzipped**, and a build with all of them passed the project's Test route.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−73 raw and −48 gzipped**.  An earlier build with all of them passed the project's Test route.
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
-| **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `_use.ts` | −8 | −4 | 3 |
+| **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `_use.ts` | −8 | 0 | 3 |
 | **S2** | Loop over `params` without `ArrayFrom` | `component_manager.ts`, `PluginReactive.ts` | −6 | −4 | 3 |
-| **S4** | Inline `makeDirectiveFilter` and `removePromiseInitiators` (includes B17) | `_promise.ts` | −24 | −21 | 10 |
-| **S5** | Use numbered groups in `reTarget` | `_pipe.ts` | −27 | −19 | 10 |
-| **S8** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −8 | 10 |
-| **S9** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −9 | 3 |
-| **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −6 | 3 |
+| **S5** | Use numbered groups in `reTarget` | `_pipe.ts` | −27 | −24 | 10 |
+| **S8** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −6 | 10 |
+| **S9** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −10 | 3 |
+| **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −4 | 3 |
 | **S11** | Use `delete lazy[name]` without `?.` | `component_manager.ts` | −2 | −1 | 1 |
 | **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −1 | 1 |
 
@@ -210,10 +200,12 @@ B6 was dropped, not fixed.
 | **B10** | `:key` reads an outer variable of the same name | `4a9c16f` |
 | **B12** | Branch directives rerun for variables they do not use | `108a90d` |
 | **B13** | Setting a `.bool` property to `false` makes it `true` | `4a9c16f` |
+| **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
 | **D4** | Instances share one default array or object.  Defaults are now text, or a number with `.int`. | `4a9c16f` |
 | **S3** | Make the `data` getter a plain property | `aaa80e2` |
+| **S4** | Inline `makeDirectiveFilter` and `removePromiseInitiators` | `d8b59b5` |
 | **S6** | Pass `val` directly as `get` and `set` in `addItem` | `3a2bb9c` |
 | **S7** | Remove checks which can never fail from `_cssprop.ts` | `e8ba5a7` |
 | **S14** | Share the code of `.sync` and `.save` | `ece795a` |
