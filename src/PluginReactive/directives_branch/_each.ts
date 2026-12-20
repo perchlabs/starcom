@@ -141,12 +141,15 @@ export const _each: BranchDirectiveHandler = (
       }
 
       if (added.size === size) {
+        // The next part is sized to take about 16 ms.  The time can be 0, as browsers round it.
+        // It is read here and not in the message, which can come after a paint.  Painting a long list is slow
+        // however few rows are new, so the parts would shrink to one row each.
+        const nextSize = Math.ceil(size * 16 / (performance.now() - start || 1))
         // A message is used, because timers are slowed down in a hidden tab.
         const {port1, port2} = new MessageChannel
         port1.onmessage = () => {
           if (current === run) {
-            // The next part is sized to take about 16 ms.  The time can be 0, as browsers round it.
-            place(Math.ceil(size * 16 / (performance.now() - start || 1)))
+            place(nextSize)
           }
         }
         port2.postMessage(0)

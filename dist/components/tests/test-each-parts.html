@@ -52,11 +52,14 @@ Rows: <b %%="items.length"></b>
 
     // Counts the parts in which the long list is added.  The observer is called once for each.
     const long = range(0, TOTAL)
-    const countParts = async () => {
+    const countParts = async (items, onPart) => {
       let parts = 0
-      const observer = new MutationObserver(() => parts++)
+      const observer = new MutationObserver(() => {
+        parts++
+        onPart?.()
+      })
       observer.observe(this.$querySelector('.list'), {childList: true})
-      $data.items = long
+      $data.items = items
       await settle()
       observer.disconnect()
       return parts
@@ -64,12 +67,19 @@ Rows: <b %%="items.length"></b>
 
     // Browsers round their clock, so a part can seem to take no time.  Here it always does.
     performance.now = () => 0
-    const partsWithoutClock = await countParts()
+    const partsWithoutClock = await countParts(long)
+    await clear()
+
+    // Painting a long list is slow, which must not make the parts smaller.  Here only the time between
+    // two parts passes, so each one can be larger than the last.
+    let time = 0
+    performance.now = () => time
+    const partsWithSlowPaint = await countParts(range(0, 300), () => time += 40)
     // Uncovers the original again.
     delete performance.now
     await clear()
 
-    const parts = await countParts()
+    const parts = await countParts(long)
     const complete = shows(long)
     await clear()
 
@@ -109,6 +119,7 @@ Rows: <b %%="items.length"></b>
       ['A long list starts with its first 20 rows', first.length === 20 && firstStay],
       ['The other rows are added in several parts', parts > 2],
       ['They are too when the clock shows no time passing', partsWithoutClock > 2],
+      ['The parts do not shrink when painting is slow', partsWithSlowPaint < 5],
       ['All rows are there in the end, in order', complete],
       ['Rows added at the top come in parts and keep the old rows', onTop],
       ['Changing the list in between leaves only the new rows', replaced],
