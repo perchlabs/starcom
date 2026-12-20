@@ -94,6 +94,10 @@ export const _each: BranchDirectiveHandler = (
   let ctxs: Context[] = []
   let keyMap = new Map<unknown, Context>()
 
+  // Changes with each update and on teardown, so that the remaining parts of an older update are dropped.
+  let run = 0
+  ctxRoot.onTeardown(() => run++)
+
   ctxRoot.effect(() => {
     const prevKeyMap = keyMap
     const nextKeyMap = new Map<unknown, Context>()
@@ -117,16 +121,38 @@ export const _each: BranchDirectiveHandler = (
     const kept = new Set(nextCtxs)
     ctxs.forEach(ctx => kept.has(ctx) || ctx.teardown())
 
-    // Place the rows from the last one backwards.  A row which is already right before the
-    // following one stays, a moved row is moved and a new row is mounted.
-    let ref: ChildNode = anchor
-    for (let i = nextCtxs.length; i--;) {
-      const ctx = nextCtxs[i]
-      if (ctx.end.nextSibling !== ref) {
-        ctx.mount(ref)
+    // New rows are mounted in parts, from the first one on, so that the browser can paint in between.
+    const current = ++run
+    const place = (size: number) => {
+      const start = performance.now()
+      const added = new Set(nextCtxs.filter(ctx => !ctx.end.parentNode).slice(0, size))
+
+      // Place the rows from the last one backwards.  A row which is already right before the
+      // following one stays, a moved row is moved and a new row of this part is mounted.
+      let ref: ChildNode = anchor
+      for (let i = nextCtxs.length; i--;) {
+        const ctx = nextCtxs[i]
+        if (ctx.end.parentNode || added.has(ctx)) {
+          if (ctx.end.nextSibling !== ref) {
+            ctx.mount(ref)
+          }
+          ref = ctx.start
+        }
       }
-      ref = ctx.start
+
+      if (added.size === size) {
+        // A message is used, because timers are slowed down in a hidden tab.
+        const {port1, port2} = new MessageChannel
+        port1.onmessage = () => {
+          if (current === run) {
+            // The next part is sized to take about 16 ms.  The time can be 0, as browsers round it.
+            place(Math.ceil(size * 16 / (performance.now() - start || 1)))
+          }
+        }
+        port2.postMessage(0)
+      }
     }
+    place(20)
 
     ctxs = nextCtxs
     keyMap = nextKeyMap

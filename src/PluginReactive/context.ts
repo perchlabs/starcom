@@ -161,9 +161,8 @@ const makeContext = (
     },
 
     schedule(fn, label = ctx.label) {
-      // TODO: This should be analyzed.
-      // queueMicrotask(() => {
-      setTimeout(() => {
+      // Runs once the current code is done, but before timers and the next paint.
+      queueMicrotask(() => {
         if (!dead) {
           attempt(fn, label)
         }
