@@ -177,9 +177,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
       slotAssignment: modes.slotAssignment as SlotAssignmentMode,
       delegatesFocus: 'delegatesFocus' in modes,
     },
-    {
-      internals: 'internals' in modes,
-    },
+    'internals' in modes,
   )
 
   await plugins.define({man, Com, Raw, frag, exports, params})
@@ -229,7 +227,7 @@ const createComponentConstructor = (
   Raw: RawComponentConstructor,
   frag: DocumentFragment,
   shadowRootOpts: ShadowRootInit,
-  webComponentOpts: WebComponentOpts,
+  hasInternals: boolean,
 ): WebComponentConstructor => {
   const Com = class extends Raw implements WebComponent {
     static [STATIC_OBSERVED_ATTRIBUTES] = [...(Raw[STATIC_OBSERVED_ATTRIBUTES] ?? [])]
@@ -239,7 +237,7 @@ const createComponentConstructor = (
     #live = false
     #content = frag.cloneNode(true) as DocumentFragment
     _root = this.attachShadow(shadowRootOpts)
-    _internals = webComponentOpts.internals ? this.attachInternals() : undefined
+    _internals = hasInternals ? this.attachInternals() : undefined
 
     constructor() {
       super()
@@ -316,7 +314,3 @@ type ParsedFragment = [
   exports: ModuleExports,
   params: ComponentParams,
 ]
-
-type WebComponentOpts = {
-  internals: boolean | undefined,
-}
