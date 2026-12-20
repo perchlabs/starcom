@@ -132,6 +132,12 @@ Use `.debounce` to wait until the events stop, and then only handle the last one
 
 A debounced handler runs after the event has finished, so `$event.preventDefault()` has no effect in it.
 
+Event names are always kebab-case, so `@my-event` handles an event named `my-event`.
+
+```html
+<my-component @my-event="save($event.detail)"></my-component>
+```
+
 ### Reactive Data
 
 ```html

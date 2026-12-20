@@ -12,11 +12,13 @@ export const _event: DirectiveHandler = (
   el,
   [
     exp,
-    camel,
+    ,
     mods,
+    ,
+    kebab,
   ],
 ) => {
-  if (!camel) {
+  if (!kebab) {
     return
   }
 
@@ -52,9 +54,9 @@ export const _event: DirectiveHandler = (
       } :
       run
 
-    el.addEventListener(camel, listener, {once: MOD_ONCE in mods})
+    el.addEventListener(kebab, listener, {once: MOD_ONCE in mods})
     ctx.onTeardown(() => {
-      el.removeEventListener(camel, listener)
+      el.removeEventListener(kebab, listener)
       clearTimeout(timer)
     })
   }
