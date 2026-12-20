@@ -1,6 +1,7 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
+import { MOD_ONCE } from '../reference.ts'
 import { isFunction } from '../../common.ts'
 import { reArrowFunction, simplePathRE } from '../expression.ts'
 
@@ -12,6 +13,7 @@ export const _event: DirectiveHandler = (
   [
     exp,
     camel,
+    mods,
   ],
 ) => {
   if (!camel) {
@@ -30,7 +32,7 @@ export const _event: DirectiveHandler = (
   }
 
   if (handler) {
-    el.addEventListener(camel, handler)
+    el.addEventListener(camel, handler, {once: mods.has(MOD_ONCE)})
     ctx.onTeardown(() => el.removeEventListener(camel, handler))
   }
 }
