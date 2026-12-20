@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,345 raw and 9,448 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,333 raw and 9,442 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
 
 ## Summary
 
@@ -32,7 +32,7 @@ In suggested order within each group.
 | D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
-| S8, S10, S12 | [Bundle size](#bundle-size) | about −24 / −11 |
+| S10, S12 | [Bundle size](#bundle-size) | about −12 / −5 |
 
 **B11** makes S10 unnecessary.
 
@@ -163,12 +163,11 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−24 raw and −11 gzipped**.  An earlier build with all of them passed the project's Test route.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−12 raw and −5 gzipped**.  An earlier build with both of them passed the project's Test route.
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
-| **S8** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −6 | 10 |
-| **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −4 | 3 |
+| **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −3 | 3 |
 | **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −1 | 1 |
 
 ## Testing
@@ -210,6 +209,7 @@ B6 was dropped, not fixed.
 | **S5** | Use numbered groups in `reTarget` | `6459788` |
 | **S6** | Pass `val` directly as `get` and `set` in `addItem` | `3a2bb9c` |
 | **S7** | Remove checks which can never fail from `_cssprop.ts` | `e8ba5a7` |
+| **S8** | Inline `queryForStyles` | `a2437f6` |
 | **S9** | Pass `RegExp.escape` directly to `map` | `c836b2d` |
 | **S11** | Use `delete lazy[name]` without `?.` | `c836b2d` |
 | **S14** | Share the code of `.sync` and `.save` | `ece795a` |
