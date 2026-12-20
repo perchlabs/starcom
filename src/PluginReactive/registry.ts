@@ -21,15 +21,10 @@ export interface Registry {
 }
 
 export const createRegistry = (op: string): Registry => {
-  const slots = new Map<string, ReturnType<typeof createSignal<Receiver[]>>>()
+  // It has no prototype, so that a name such as `constructor` is not found in it.
+  const slots: Record<string, ReturnType<typeof createSignal<Receiver[]>>> = Object.create(null)
 
-  const slot = (name: string) => {
-    let $stack = slots.get(name)
-    if (!$stack) {
-      slots.set(name, $stack = createSignal<Receiver[]>([]))
-    }
-    return $stack
-  }
+  const slot = (name: string) => slots[name] ??= createSignal<Receiver[]>([])
 
   return {
     register(name, receiver) {
