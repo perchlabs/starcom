@@ -2,7 +2,7 @@
 
 Bugs and improvements which are still to be done.  New features belong in [ROADMAP.md](ROADMAP.md).
 
-- **Only open tasks are listed.**  Delete a task from this file when it is finished.  Git keeps the history.
+- **Finished tasks** move to [the list at the end](#finished), as one line with the commit.  Git keeps the details.
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
@@ -215,3 +215,29 @@ There is no automated test suite.  Use the Test route in `dist/`, and small HTML
 - Wrap `console.warn` and `console.error` before Starcom loads too, because it keeps the versions which exist at that moment.
 - `./build.sh --dev` serves the bundle from memory and does not write `dist/starcom.js`.  Run `./build.sh` before measuring, testing or committing the bundle.
 - `gzip` stores the file name, so compare gzip sizes of files with the same name.
+
+## Finished
+
+B6 was dropped, not fixed.
+
+| Label | Task | Commit |
+| --- | --- | --- |
+| **B1** | `?class` on an SVG element stops the component | `9b78099` |
+| **B2** | A theme which is slow or from another origin stops every component | `3946438` |
+| **B3** | A getter in the component class stops it from being defined | `c014415` |
+| **B4** | Templates added while the page starts are never defined | `fc8b939` |
+| **B5** | Imports break inline components | `f2d97b6` |
+| **B7** | An error in one effect stops other updates | `5a6fc92` |
+| **B8** | `.save` of `undefined` breaks the variable for good.  Storage which already has the text `undefined` still needs to be cleared. | `ad960d5` |
+| **B9** | Reordering `*each` rows breaks components inside them, and loses focus | `f12f441` |
+| **B12** | Branch directives rerun for variables they do not use | `108a90d` |
+| **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
+| **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
+| **S3** | Make the `data` getter a plain property | `aaa80e2` |
+| **S6** | Pass `val` directly as `get` and `set` in `addItem` | `3a2bb9c` |
+| **S7** | Remove checks which can never fail from `_cssprop.ts` | `e8ba5a7` |
+| **S14** | Share the code of `.sync` and `.save` | `ece795a` |
+| **S15** | Run `().once` as an untracked effect | `47734e0` |
+| **S23** | Shorten log messages.  Done for receivers, `.bool`, `()`, `<meta>` and the fetch URL, not for the others. | `7708f37` |
+| – | Run plugin lifecycle callbacks with one shared function | `4fad901` |
+| – | Replace the alien-signals API with a store of our own | `02d9291` |
