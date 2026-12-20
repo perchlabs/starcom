@@ -20,7 +20,7 @@ export interface Registry {
   get(name: string): Receiver | undefined
 }
 
-export const createRegistry = (label: string): Registry => {
+export const createRegistry = (op: string): Registry => {
   const slots = new Map<string, ReturnType<typeof createSignal<Receiver[]>>>()
 
   const slot = (name: string) => {
@@ -35,7 +35,7 @@ export const createRegistry = (label: string): Registry => {
     register(name, receiver) {
       const $stack = slot(name)
       if ($stack().length) {
-        logWarn(`${label} receiver '${name}' is already registered.  The newest one will receive.`)
+        logWarn(`[${op}${name}] duplicate, newest wins`)
       }
       $stack([...$stack(), receiver])
 
@@ -48,12 +48,12 @@ export const createRegistry = (label: string): Registry => {
   }
 }
 
-// The local registry is one per component instance: see `ctx.registry` and `createContext`.
-// Global registry: one per page.  There is only ever one component manager.
-const globalRegistry = createRegistry('Global')
-
 export const RECEIVER_LOCAL = '#'
 export const RECEIVER_GLOBAL = '##'
+
+// The local registry is one per component instance: see `ctx.registry` and `createContext`.
+// Global registry: one per page.  There is only ever one component manager.
+const globalRegistry = createRegistry(RECEIVER_GLOBAL)
 
 export const registryFor = (ctx: Context, op: string) =>
   op === RECEIVER_GLOBAL ? globalRegistry : ctx.registry

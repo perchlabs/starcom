@@ -21,7 +21,7 @@ export const _effect: DirectiveHandler = (
   const func = ctx.eval(value)
 
   if (!isFunction(func)) {
-    logWarn(`(): cannot create function from '${value}'`)
+    logWarn(`[()] not a function: ${value}`)
     return
   }
 

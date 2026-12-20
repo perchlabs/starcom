@@ -154,7 +154,7 @@ const parseParams = (funcs: FunctionRecord, params: ComponentParams): PropDefs =
         pipe = v => Math.round(Number(v ?? eVal) || 0)
       } else if (mods.has('bool')) {
         if (exp) {
-          logWarn(`bool parameter '${camel}' cannot have default value`)
+          logWarn(`[$${camel}] bool has no default`)
         }
         pipe = v => v != null
       } else {

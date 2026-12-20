@@ -38,7 +38,7 @@ import {
 import { evaluate } from './expression.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
 import type { Registry } from './registry.ts'
-import { createRegistry } from './registry.ts'
+import { createRegistry, RECEIVER_LOCAL } from './registry.ts'
 
 type StoreItem = [
   camel: string | symbol,
@@ -56,7 +56,7 @@ export const createContext = (
   host: HTMLElement,
   ptr: ContextableNode,
   dataRaw: DataRecord = {},
-): Context => makeContext(man, host, createRegistry('Local'), ptr, dataRaw)
+): Context => makeContext(man, host, createRegistry(RECEIVER_LOCAL), ptr, dataRaw)
 
 // Nested contexts are made by `scope`, which passes down the registry it captured.
 const makeContext = (

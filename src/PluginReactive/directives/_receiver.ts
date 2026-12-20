@@ -21,14 +21,14 @@ export const _receiver: DirectiveHandler = (
   ],
 ) => {
   if (!kebab) {
-    logWarn(`Receiver '${full}' requires a name`)
+    logWarn(`[${full}] no name`)
     return
   }
   if (exp) {
-    logWarn(`Receiver '${full}' value '${exp}' is ignored`)
+    logWarn(`[${full}] value ignored`)
   }
   if (el.id && el.id !== kebab) {
-    logWarn(`Receiver '${full}' replaces id '${el.id}'`)
+    logWarn(`[${full}] replaces id '${el.id}'`)
   }
   el.id = kebab
 

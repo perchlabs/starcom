@@ -154,7 +154,7 @@ export const _promise: BranchDirectiveHandler = (
       if (method) {
         const url = isSimplePath(expRoot) ? expRoot : ctxRoot.eval(expRoot)
         if (!isString(url)) {
-          throw `Fetch ${method} URL is not a string`
+          throw `[${op}] URL is not a string`
         }
         // An HTTP error rejects with its response, so that `*catch` can read the status and the body.
         promise = fetch(url, {method, signal}).then(res => res.ok ? res : Promise.reject(res))
