@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,430 raw and 9,495 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,419 raw and 9,498 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -15,9 +15,7 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Wrong result** | | |
-| B10 | `:key` reads an outer variable of the same name | +2 / +3 |
 | B11 | `*use` does not stop the old element's directives | 0 / −3 |
-| B13 | Setting a `.bool` property to `false` makes it `true` | +8 / +1 |
 | B14 | An undefined CSS property hides the fallback | +11 / +9 |
 | B15 | Component names with a digit in the first part fail | +16 / +7 |
 | B16 | A lower-case `<!doctype>` page is registered as a component | −5 / +9 |
@@ -29,7 +27,6 @@ In suggested order within each group.
 | D1 | Putting a removed component back breaks it | about +312 / +160 to keep its state |
 | D2 | Setting a param property early fails | |
 | D3 | `?name` cannot pass objects, and does not update an edited input | |
-| D4 | Instances share one default array or object | |
 | D5 | `@import` inside `<style *com>` is ignored | |
 | D6 | Component options (`+mode`) cannot be set | −277 / −124 to remove |
 | D7 | Second and later scripts run globally | |
@@ -42,14 +39,6 @@ In suggested order within each group.
 
 ## Bugs
 
-### B10. `:key` reads an outer variable of the same name
-
-With `x in groups` around `x in x.items`, the inner `:key="x.id"` reads the outer `x`.  Every inner row gets the same key, so rows are rebuilt instead of moved.
-
-**Cause:** `evaluate` passes the row's data as arguments, but `with($data)` is searched first.
-
-**Fix:** in `ctx.eval`, evaluate with `createFallbackProxy(data, proxy)` when there is row data.
-
 ### B11. `*use` does not stop the old element's directives
 
 After three switches, one change runs the effect of `<template *use="which" ()="...">` four times.  `*await` on the same template also stays on its pending content.
@@ -58,17 +47,11 @@ After three switches, one change runs the effect of `<template *use="which" ()="
 
 **Fix:** mount each element in its own context, `ctx.scope(makeElementAs(el, tagName)).mount(el)`, and tear that down on a change.  `mount` clones the element, so check that a component's constructor is not run twice.
 
-### B13. Setting a `.bool` property to `false` makes it `true`
-
-**Cause:** the `.bool` conversion in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) is `v != null`, which suits attributes but not properties.
-
-**Fix:** `v != null && v !== false`.
-
 ### B14. An undefined CSS property hides the fallback
 
-`<param $color>` with `<meta --color>` sets `--color: undefined`, so `var(--color, red)` does not use `red`.
+`<meta --color>` sets `--color: undefined` when `color` is undefined, and an empty `--color` when it is `''`, as with `<param $color>` without a value.  In both cases `var(--color, red)` does not use `red`.
 
-**Fix:** in [_cssprop.ts](../src/PluginReactive/directives/_cssprop.ts), use `'initial'` when the value is null or undefined.
+**Fix:** in [_cssprop.ts](../src/PluginReactive/directives/_cssprop.ts), use `'initial'` when the value is null, undefined or `''`.  The size was measured without `''`, which is not tested.
 
 ### B15. Component names with a digit in the first part fail
 
@@ -140,12 +123,6 @@ The README says that `?` sets properties, but it only sets attributes:
 - `?aria-expanded="open"` removes the attribute when `open` is false, but ARIA needs `"false"`.
 
 **Decide:** set the property when the element has one, add separate syntax for properties, or correct the README.
-
-### D4. Instances share one default array or object
-
-With `<param $items="[]">`, `items.push(1)` in one component changes the default of every other one.  The default is evaluated once, in `parseParams`.
-
-**Decide:** evaluate it for each instance, or document it.
 
 ### D5. `@import` inside `<style *com>` is ignored
 
@@ -230,9 +207,12 @@ B6 was dropped, not fixed.
 | **B7** | An error in one effect stops other updates | `5a6fc92` |
 | **B8** | `.save` of `undefined` breaks the variable for good.  Storage which already has the text `undefined` still needs to be cleared. | `ad960d5` |
 | **B9** | Reordering `*each` rows breaks components inside them, and loses focus | `f12f441` |
+| **B10** | `:key` reads an outer variable of the same name | `4a9c16f` |
 | **B12** | Branch directives rerun for variables they do not use | `108a90d` |
+| **B13** | Setting a `.bool` property to `false` makes it `true` | `4a9c16f` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
+| **D4** | Instances share one default array or object.  Defaults are now text, or a number with `.int`. | `4a9c16f` |
 | **S3** | Make the `data` getter a plain property | `aaa80e2` |
 | **S6** | Pass `val` directly as `get` and `set` in `addItem` | `3a2bb9c` |
 | **S7** | Remove checks which can never fail from `_cssprop.ts` | `e8ba5a7` |
