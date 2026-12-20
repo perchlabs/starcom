@@ -154,14 +154,11 @@ export const _promise: BranchDirectiveHandler = (
         show(Block.Promise)
       }
 
-      let key: Block = Block.Then
-      let value: unknown
-      try {
-        value = await promise
-      } catch (err) {
+      let key = Block.Then as Block
+      const value = await promise.catch(err => {
         key = Block.Catch
-        value = err
-      }
+        return err
+      })
       if (!signal.aborted) {
         // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
         if (key === Block.Catch && !blkSpecs[key]) {
