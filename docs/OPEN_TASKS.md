@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,395 raw and 9,486 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,368 raw and 9,462 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
 
 ## Summary
 
@@ -32,7 +32,7 @@ In suggested order within each group.
 | D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
-| S1–S12 | [Bundle size](#bundle-size) | about −73 / −48 |
+| S1–S12 | [Bundle size](#bundle-size) | about −46 / −24 |
 
 **B11** makes S10 unnecessary.  **D6** removes S12 and part of S2.
 
@@ -159,18 +159,17 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−73 raw and −48 gzipped**.  An earlier build with all of them passed the project's Test route.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−46 raw and −24 gzipped**.  An earlier build with all of them passed the project's Test route.
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `_use.ts` | −8 | 0 | 3 |
-| **S2** | Loop over `params` without `ArrayFrom` | `component_manager.ts`, `PluginReactive.ts` | −6 | −4 | 3 |
-| **S5** | Use numbered groups in `reTarget` | `_pipe.ts` | −27 | −24 | 10 |
+| **S2** | Loop over `params` without `ArrayFrom` | `component_manager.ts`, `PluginReactive.ts` | −6 | −3 | 3 |
 | **S8** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −6 | 10 |
-| **S9** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −10 | 3 |
+| **S9** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −9 | 3 |
 | **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −4 | 3 |
 | **S11** | Use `delete lazy[name]` without `?.` | `component_manager.ts` | −2 | −1 | 1 |
-| **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −1 | 1 |
+| **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | 0 | 1 |
 
 ## Testing
 
@@ -206,6 +205,7 @@ B6 was dropped, not fixed.
 | **D4** | Instances share one default array or object.  Defaults are now text, or a number with `.int`. | `4a9c16f` |
 | **S3** | Make the `data` getter a plain property | `aaa80e2` |
 | **S4** | Inline `makeDirectiveFilter` and `removePromiseInitiators` | `d8b59b5` |
+| **S5** | Use numbered groups in `reTarget` | `6459788` |
 | **S6** | Pass `val` directly as `get` and `set` in `addItem` | `3a2bb9c` |
 | **S7** | Remove checks which can never fail from `_cssprop.ts` | `e8ba5a7` |
 | **S14** | Share the code of `.sync` and `.save` | `ece795a` |
