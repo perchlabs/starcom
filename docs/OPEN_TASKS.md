@@ -32,9 +32,7 @@ In suggested order within each group.
 | D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
-| S10, S12 | [Bundle size](#bundle-size) | about −12 / −5 |
-
-**B11** makes S10 unnecessary.
+| S12 | [Bundle size](#bundle-size) | −3 / −1 |
 
 ## Bugs
 
@@ -163,11 +161,10 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−12 raw and −5 gzipped**.  An earlier build with both of them passed the project's Test route.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
-| **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −3 | 3 |
 | **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −1 | 1 |
 
 ## Testing
@@ -184,6 +181,8 @@ There is no automated test suite.  Use the Test route in `dist/`, and small HTML
 ## Finished
 
 B6 was dropped, not fixed.
+
+S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../src/PluginReactive/directives_branch/_use.ts).  Without the reset, a removed element stays in memory when the value becomes empty or invalid, for as long as the surrounding component is on the page.  Keep a reset when fixing B11.
 
 | Label | Task | Commit |
 | --- | --- | --- |
