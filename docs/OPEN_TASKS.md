@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,331 raw and 9,451 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,323 raw and 9,448 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
 
 ## Summary
 
@@ -146,7 +146,6 @@ Only the first `<script>` of an inline component becomes its module.  The others
 | **I6** | Support `Set`, `Map` and other iterables in `*each` | They show nothing, without a warning. |
 | **I7** | Keep `this` for `@click="obj.method"` | The method is called with the element as `this`. |
 | **I8** | Let `Object.keys($data)` work in every scope | Inside a nested scope it gave nothing in testing.  See `ownKeys` in `createFallbackProxy`. |
-| **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | Saves no bytes, as it is already left out of the bundle. |
 | **I10** | Give a slow theme to components which were made before it loaded | They never get it now.  Idea: adopt an empty stylesheet for each theme straight away, and fill it with `replaceSync` once the theme has loaded.  See [PluginStyle.ts](../src/PluginStyle.ts). |
 | **I11** | Add licences | `alien-signals` is copied in without its licence notice, and Starcom has no licence of its own. |
 
@@ -195,6 +194,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
 | **D4** | Instances share one default array or object.  Defaults are now text, or a number with `.int`. | `4a9c16f` |
+| **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `c836b2d` |
 | **S2** | Loop over `params` without `ArrayFrom` | `c836b2d` |
 | **S3** | Make the `data` getter a plain property | `aaa80e2` |
