@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,368 raw and 9,462 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 20,371 raw and 9,463 gzipped, so measure again before relying on them.  The [bundle size](#bundle-size) table was measured against this build.
 
 ## Summary
 
@@ -27,14 +27,14 @@ In suggested order within each group.
 | D2 | Setting a param property early fails | |
 | D3 | `?name` cannot pass objects, and does not update an edited input | |
 | D5 | `@import` inside `<style *com>` is ignored | |
-| D6 | Component options (`+mode`) cannot be set | −277 / −124 to remove |
+| D6 | Component options (`+mode`) are not documented or checked | |
 | D7 | Second and later scripts run globally | |
 | D8 | Event modifiers are ignored, and kebab-case events cannot be used | |
 | **Other** | | |
 | I1–I11 | [Improvements](#improvements) | |
-| S1–S12 | [Bundle size](#bundle-size) | about −46 / −24 |
+| S1–S12 | [Bundle size](#bundle-size) | about −46 / −23 |
 
-**B11** makes S10 unnecessary.  **D6** removes S12 and part of S2.
+**B11** makes S10 unnecessary.
 
 ## Bugs
 
@@ -121,11 +121,15 @@ The README shows this form, but constructed stylesheets do not allow `@import`.
 
 **Decide:** copy the rules of each imported stylesheet, or remove the example and recommend `<link *com>`.
 
-### D6. Component options cannot be set
+### D6. Component options are not documented or checked
 
-`<param +mode="open">` logs `Invalid directive '+mode'`, as do `+slot-assignment`, `+delegates-focus`, `+internals` and `+extends`.  `reDirectiveExpand` in [directive.ts](../src/directive.ts) does not accept `+`.
+Options on a `<param>` can be set since `388784e`.  `+mode="open"`, `+slot-assignment="manual"`, `+delegates-focus` and `+internals` work, but the README does not mention them.
 
-**Decide:** accept `+` and document the options, or remove the code.  Removing it is the largest size saving found (−277 / −124).  That was built, but not tried in Firefox.
+- `+mode` without a value, or with a wrong one, breaks every instance.  The error does not name the component.
+- An unknown option, such as `+bogus`, is ignored without a warning.
+- `+extends="p"` only works when the class in the script extends `HTMLParagraphElement`.  `+extends="button"` fails, because a button cannot have a shadow root.  Safari does not support customized built-in elements, and `*com` and `*use` do not create them.
+
+**Decide:** keep or remove `+extends`, and whether to warn about wrong options.  Then document the options.
 
 ### D7. Second and later scripts run globally
 
@@ -159,17 +163,17 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ## Bundle size
 
-Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−46 raw and −24 gzipped**.  An earlier build with all of them passed the project's Test route.
+Follow "Reducing bundle size" in [AGENT_NOTES.md](AGENT_NOTES.md), including its limit of 10 points per proposal.  Together these give **−46 raw and −23 gzipped**.  An earlier build with all of them passed the project's Test route.
 
 | Label | Change | File | Raw | Gzip | Points |
 | --- | --- | --- | --- | --- | --- |
-| **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `_use.ts` | −8 | 0 | 3 |
+| **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `_use.ts` | −8 | +1 | 3 |
 | **S2** | Loop over `params` without `ArrayFrom` | `component_manager.ts`, `PluginReactive.ts` | −6 | −3 | 3 |
 | **S8** | Inline `queryForStyles` | `PluginStyle.ts` | −12 | −6 | 10 |
 | **S9** | Pass `RegExp.escape` directly to `map` | `walk.ts` | −6 | −9 | 3 |
-| **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −4 | 3 |
+| **S10** | Remove the `as = undefined` reset | `_use.ts` | −9 | −3 | 3 |
 | **S11** | Use `delete lazy[name]` without `?.` | `component_manager.ts` | −2 | −1 | 1 |
-| **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | 0 | 1 |
+| **S12** | Remove `?.` after `modes` | `component_manager.ts` | −3 | −1 | 1 |
 
 ## Testing
 
@@ -177,7 +181,7 @@ There is no automated test suite.  Use the Test route in `dist/`, and small HTML
 
 - Use a new Firefox profile for each run, and delete it afterwards.  Profiles are large, and `/tmp` may be held in memory.
 - Many small pages can run at once as iframes of one page, which is much faster than starting Firefox for each.
-- Shadow roots are closed (see D6).  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
+- Shadow roots are closed by default (see D6).  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
 - Wrap `console.warn` and `console.error` before Starcom loads too, because it keeps the versions which exist at that moment.
 - `./build.sh --dev` serves the bundle from memory and does not write `dist/starcom.js`.  Run `./build.sh` before measuring, testing or committing the bundle.
 - `gzip` stores the file name, so compare gzip sizes of files with the same name.
