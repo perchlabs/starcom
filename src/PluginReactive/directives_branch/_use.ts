@@ -29,13 +29,13 @@ export const _use: BranchDirectiveHandler = (
     return
   }
 
-  let as: HTMLElement | undefined
+  let current: HTMLElement | undefined
 
   ctx.effect(() => {
     const value = ctx.eval(exp)
     untracked(() => {
-      as?.remove()
-      as = undefined
+      current?.remove()
+      current = undefined
 
       if (!isString(value)) {
         return
@@ -58,9 +58,9 @@ export const _use: BranchDirectiveHandler = (
         return
       }
 
-      as = makeElementAs(el, tagName)
-      walk(ctx, as)
-      el.before(as)
+      current = makeElementAs(el, tagName)
+      walk(ctx, current)
+      el.before(current)
     })
   })
 }
