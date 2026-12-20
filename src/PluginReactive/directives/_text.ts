@@ -24,7 +24,8 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
 ) => {
   const exprReal = camel ?? exp
 
-  const [start, end] = [new Text, new Text]
+  const start = new Text
+  const end = new Text
   // A `<meta>` prints in its own place, as it has no content to place anything in.
   if (isMetaElement(elRoot)) {
     if (hasPlacement(mods)) {
