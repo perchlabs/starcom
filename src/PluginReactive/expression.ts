@@ -10,9 +10,6 @@ export const simplePathRE =
 // This can determine if an expression is an arrow function, such as `() => ...`, `e => ...` or `async (e) => ...`.
 export const reArrowFunction = /^(async\s*)?(\([^)]*\)|[\w$]+)\s*=>/
 
-export const quotedRE = 
-  /^(["'`])((?:\\\1|(?:(?!\1)).)*)(\1)$/
-
 // Each expression is compiled once, because an effect evaluates it again on every change.
 // It has no prototype, so that an expression such as `valueOf` is not found in it.
 const compiled: Record<string, Function> = Object.create(null)
