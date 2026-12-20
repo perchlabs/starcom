@@ -117,6 +117,12 @@ If normal directives are used on a `<meta>` [void element](https://developer.moz
 <div @click="() => alert('there')">there</div>
 ```
 
+Use the `.once` modifier to only handle the first event.
+
+```html
+<button @click.once="alert('only once')">Click me</button>
+```
+
 ### Reactive Data
 
 ```html
