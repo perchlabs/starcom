@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `19.0k` minified
-- `9.2k` gzipped
+- `19.2k` minified
+- `9.3k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -47,6 +47,13 @@ For the event lifecycle use the element callbacks `attributeChangedCallback`, `c
 ```
 
 Moving a component in one step, such as with `append`, keeps its state and does not run `connectedCallback` or `disconnectedCallback`.  Use `connectedMoveCallback` to react to a move.
+
+A component which is removed and put back later keeps its data and its elements.  Its effects stop while it is away.  When it is back, an effect only runs again if the data which it reads has changed, so a request such as `*post` is not sent twice.
+
+- An effect with a cleanup, such as `().once="() => { start(); return stop }"`, always runs again, because its cleanup ran when the component was removed.
+- An effect made with `this.$effect` ends when the component is removed.  Make it in `connectedCallback`, which runs again.
+
+Hiding a component with `?hidden` also keeps its state, but its effects keep running.
 
 ### App
 

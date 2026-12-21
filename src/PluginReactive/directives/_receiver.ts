@@ -2,6 +2,8 @@ import type {
   DirectiveHandler,
 } from '../reference.ts'
 import { registryFor } from '../registry.ts'
+import type { Receiver } from '../registry.ts'
+import { untracked } from '../store.ts'
 import { logWarn } from '../../common.ts'
 
 // Receiver directives `#name` (local) and `##name` (global).
@@ -33,7 +35,9 @@ export const _receiver: DirectiveHandler = (
   el.id = kebab
 
   // The content gets its own context, so that a pipe can replace it without stopping the receiver.
-  ctx.content = ctx.scope(el)
+  ctx.content = ctx.scope()
 
-  ctx.onTeardown(registryFor(ctx, op).register(kebab, [el, ctx.content]))
+  // The same receiver is registered each time, so that a pipe knows what it already has.
+  const receiver: Receiver = [el, ctx.content]
+  ctx.effect(() => untracked(() => registryFor(ctx, op).register(kebab, receiver)))
 }

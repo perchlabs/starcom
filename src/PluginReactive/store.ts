@@ -19,6 +19,8 @@ interface StoreNode extends ReactiveNode {
   next?: any
   // Only for a computed value or an effect.
   fn?: (prev?: any) => any
+  // How often it was given to `$trigger`, for a value which was changed in place.
+  touched?: number
   label?: string
 }
 
@@ -144,12 +146,29 @@ const createNode = (
   value,
   next: value,
   fn,
+  touched: 0,
   label,
   deps: undefined,
   depsTail: undefined,
   subs: undefined,
   subsTail: undefined,
 })
+
+const read = (node: StoreNode) => {
+  if (node.flags & (ReactiveFlags.Dirty | ReactiveFlags.Pending)) {
+    if (needsUpdate(node)) {
+      if (update(node) && node.subs) {
+        shallowPropagate(node.subs)
+      }
+    } else {
+      node.flags &= ~ReactiveFlags.Pending
+    }
+  }
+  if (activeSub) {
+    link(node, activeSub, cycle)
+  }
+  return node.value
+}
 
 const createAccessor = (node: StoreNode) => (...args: any[]) => {
   if (args.length) {
@@ -160,19 +179,7 @@ const createAccessor = (node: StoreNode) => (...args: any[]) => {
       }
     }
   } else {
-    if (node.flags & (ReactiveFlags.Dirty | ReactiveFlags.Pending)) {
-      if (needsUpdate(node)) {
-        if (update(node) && node.subs) {
-          shallowPropagate(node.subs)
-        }
-      } else {
-        node.flags &= ~ReactiveFlags.Pending
-      }
-    }
-    if (activeSub) {
-      link(node, activeSub, cycle)
-    }
-    return node.value
+    return read(node)
   }
 }
 
@@ -188,13 +195,44 @@ export const createComputed = <T>(fn: (prev?: T) => T, label?: string) => create
   createNode(ReactiveFlags.Dirty, undefined, fn, label)
 ) as () => T
 
-// Runs now, and again when data it has read changes.  Returns a function which stops it.
+// Returns a function which starts it, and which returns a function to stop it.
+//
+// It runs when it starts, and again when data it has read changes.  When it is started again after a stop, it
+// only runs if that data has changed since, or if its cleanup has run.  So a request is not sent twice.
 export const createEffect = (fn: () => unknown, label?: string) => {
   const node = createNode(ReactiveFlags.None, undefined, fn, label)
-  run(node, ReactiveFlags.Watching)
-  return () => {
+  // What it had read when it was stopped.
+  let seen: [dep: StoreNode, value: unknown, touched?: number][] | undefined
+
+  const stop = () => {
+    seen = undefined
+    // An effect which is still waiting to run has not used the latest data, so it always runs again.
+    if (!isFunction(node.value) && !(node.flags & (ReactiveFlags.Dirty | ReactiveFlags.Pending))) {
+      seen = []
+      let next = node.deps
+      while (next) {
+        const dep = next.dep as StoreNode
+        // Nothing is computed here, because the data may be on its way out.
+        seen.push([dep, dep.fn ? dep.value : dep.next, dep.touched])
+        next = next.nextDep
+      }
+    }
     cleanup(node)
     clear(node, ReactiveFlags.None)
+  }
+
+  return () => {
+    const sub = activeSub
+    activeSub = node
+    ++cycle
+    // Reading the data also subscribes to it again.  This stops at the first change, as the rest may depend on it.
+    const same = seen?.every(([dep, value, touched]) => read(dep) === value && dep.touched === touched)
+    activeSub = sub
+    node.flags = ReactiveFlags.Watching
+    if (!same) {
+      run(node, ReactiveFlags.Watching)
+    }
+    return stop
   }
 }
 
@@ -205,7 +243,8 @@ export const trigger = (fn: () => unknown) => {
   node.flags = ReactiveFlags.None
   let next = node.deps
   while (next) {
-    const {dep} = next
+    const dep = next.dep as StoreNode
+    dep.touched!++
     next = unlink(next, node)
     const subs = notifySubs(dep)
     if (subs) {

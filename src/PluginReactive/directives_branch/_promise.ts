@@ -123,7 +123,7 @@ export const _promise: BranchDirectiveHandler = (
         data[exp || STORE_DEFAULT_INDEX] = value
       }
       attempt(
-        () => ctx = ctxRoot.scope(el, data).mount(anchor),
+        () => ctx = ctxRoot.scope(data).mount(anchor, el),
         op,
       )
     }

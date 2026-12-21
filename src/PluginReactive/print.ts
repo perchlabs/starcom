@@ -1,6 +1,7 @@
 import type { DirectiveMods } from '../reference.ts'
 import type { Context } from './reference.ts'
 import { MOD_ONCE } from './reference.ts'
+import { untracked } from './store.ts'
 
 // Evaluate an expression and pass its text to `write`, again on every change unless `.once` is used.
 export const printEffect = (
@@ -14,9 +15,7 @@ export const printEffect = (
   let latestRun = 0
   ctx.onTeardown(() => latestRun++)
 
-  // Outside an effect nothing is tracked, so the value is only written once.
-  const schedule: (fn: () => Promise<void>) => void = MOD_ONCE in mods ? ctx.schedule : ctx.effect
-  schedule(async () => {
+  const print = async () => {
     const run = ++latestRun
     const valResolved = await ctx.eval(exp)
     if (run === latestRun) {
@@ -25,5 +24,7 @@ export const printEffect = (
         write(String(val ?? ''))
       }
     }
-  })
+  }
+  // When nothing is tracked, the value is only written once.
+  ctx.effect(MOD_ONCE in mods ? () => untracked(print) : print)
 }

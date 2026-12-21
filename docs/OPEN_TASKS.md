@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,459 raw and 9,406 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,654 raw and 9,496 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -22,7 +22,6 @@ In suggested order within each group.
 | B19 | Text in a style or script which looks like an import is changed | |
 | B20 | `?style` changes the name of a CSS variable with capitals | |
 | **Needs a decision** | | |
-| D1 | Putting a removed component back breaks it | about +312 / +160 to keep its state |
 | D2 | Setting a param property early fails | |
 | D3 | `?name` cannot pass objects, and does not update an edited input | |
 | D5 | `@import` inside `<style *com>` is ignored | |
@@ -79,15 +78,6 @@ In the component file `/sub/my-comp.html`, both `@import url("./x.css")` and `@i
 **Fix (not tested):** keep names which start with `--`.
 
 ## Decisions needed
-
-### D1. Putting a removed component back breaks it
-
-After `el.remove()` and a later `document.body.append(el)`, its variables are undefined and its effects stop.  Moving it in one step works.
-
-**Cause:** `disconnectedCallback` tears down the context.  Connecting again then walks a shadow root whose `<meta>` elements are already gone.
-
-- **Pause and resume:** stop the effects on a disconnect and start them again on a connect, and keep everything else.  Tested, about +312 / +160.
-- **Rebuild:** fill the shadow root from the template again.  Tested, about +9 / +1, but the state is lost.
 
 ### D2. Setting a param property early fails
 
@@ -191,6 +181,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
+| **D1** | Putting a removed component back breaks it.  It now keeps its data and elements, and an effect only runs again if its data has changed or if it had a cleanup. | `45bffdd` |
 | **D4** | Instances share one default array or object.  Defaults are now text, or a number with `.int`. | `4a9c16f` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |

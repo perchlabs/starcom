@@ -37,17 +37,23 @@ import {
 } from './store.ts'
 import {
   ObjectDefineProperty,
+  ObjectDescriptors,
 } from '../common.ts'
-import { createContext } from './context.ts'
+import { createRootContext } from './context.ts'
 import { evaluate } from './expression.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
 const FunctionsIndex = Symbol()
 const PropsIndex = Symbol()
+
+//////////////////////////
 // Instance constants.
-const ContextIndex = Symbol()
+//////////////////////////
 const DataIndex = '$data'
+const ContextIndex = Symbol()
+// Of one connection, for `$effect`, because `connectedCallback` runs again when the element is put back.
+const ConnectionIndex = Symbol()
 
 // const PROP_REFLECT_DEFAULT = true
 
@@ -60,7 +66,7 @@ export default {
     // From user custom prototype.
     const funcs: FunctionRecord = {}
     // Descriptors are used because reading a getter here would run it without an element.
-    ObjectEntriesEach(Object.getOwnPropertyDescriptors(rawProto), ([k, {value}]) => {
+    ObjectEntriesEach(ObjectDescriptors(rawProto), ([k, {value}]) => {
       if (isUserKey(k) && isFunction(value)) {
         funcs[k] = value
       }
@@ -119,21 +125,26 @@ export default {
     }
   },
 
-  [CONNECTED]({Com, man, el, root, content}: UpgradedPluginCallbackParams) {
-    const ctx = createContext(man, el, root, makeContextData(Com, el))
-    ObjectAssign(el, {
-      [ContextIndex]: ctx,
-      [DataIndex]: ctx.data,
-      $effect(fn: EffectFunc) { ctx.effect(fn, '$effect') }
-    })
-
-    // The content moves to the root after the first connect, so look there if the element was removed and
-    // put back.
-    walkChildren(ctx, root.hasChildNodes() ? root : content)
+  [CONNECTED]({Com, man, el, content}: UpgradedPluginCallbackParams) {
+    let ctx = el[ContextIndex]
+    if (ctx) {
+      // It was removed and put back.  The data and the elements are still there.
+      ctx.checkConnection()
+    } else {
+      ctx = createRootContext(man, el, makeContextData(Com, el))
+      ObjectAssign(el, {
+        [ContextIndex]: ctx,
+        [DataIndex]: ctx.data,
+        $effect(fn: EffectFunc) { el[ConnectionIndex].effect(fn, '$effect') }
+      })
+      walkChildren(ctx, content)
+    }
+    el[ConnectionIndex] = ctx.scope()
   },
 
   [DISCONNECTED]({el}: UpgradedPluginCallbackParams) {
-    el[ContextIndex]?.teardown()
+    el[ConnectionIndex]?.teardown()
+    el[ContextIndex]?.checkConnection()
   },
 } as Plugin
 
@@ -194,6 +205,7 @@ type PropDef = [
 
 interface UpgradeComponent extends WebComponent {
   [ContextIndex]: Context
+  [ConnectionIndex]: Context
   [DataIndex]: DataRecord
   $computed: () => any
   $effect: (fn: EffectFunc) => any

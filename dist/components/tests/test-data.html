@@ -102,12 +102,38 @@
   </script>
 </template>
 
+<!-- A function is a variable like any other. -->
+<template *com="test-data-function">
+  <meta $price=2 $format="v => v.toFixed(1)">
+  <b %%="format(price)"></b>
+  <i %%="describe()"></i>
+  <button @click="format = v => `$${v}`; describe = () => 'new'"></button>
+
+  <script>
+    export default class extends HTMLElement {
+      describe() { return this.localName }
+    }
+  </script>
+</template>
+
+<!-- Variables of nested scopes, where the nearest one of a name is used. -->
+<template *com="test-data-scopes">
+  <meta $far=1 $same="'outer'" $rows="[1, 2]">
+  <p $near=1 $same="'inner'">
+    <button @click="far = 5; near = 6; same = 'changed'" %%="[far, near, same].join()"></button>
+    <i *each="row in rows" :key="`${row}${far}`" $own="row * 10" %%="[far, near, row, own].join()"></i>
+  </p>
+  <b %%="[far, same, typeof near].join()"></b>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta $testing=true $given=5 $reader="'test-data-reader'">
 <div *if="testing" hidden>
   <test-data-counter class="bound" ?count="given" @count="given = $event.count"></test-data-counter>
   <test-data-counter class="plain" name="plain" count="3"></test-data-counter>
   <template *use="reader" class="reader"></template>
+  <test-data-function></test-data-function>
+  <test-data-scopes></test-data-scopes>
 </div>
 
 <!-- The component for this is defined after its element is added. -->
@@ -210,6 +236,20 @@ Outside it is <b %%outer></b>
     const below = late.$querySelector?.('.below').count === 7
     late.remove()
 
+    const functions = this.$querySelector('test-data-function')
+    const shown = () => ['b', 'i'].map(name => functions.$querySelector(name).textContent).join()
+    const called = shown() === '2.0,test-data-function'
+    functions.$querySelector('button').click()
+    await wait()
+    const replaced = called && shown() === '$2,new'
+
+    const scopes = this.$querySelector('test-data-scopes')
+    const texts = () => [...scopes.$querySelectorAll('button, i, b')].map(el => el.textContent).join(' ')
+    const found = texts() === '1,1,inner 1,1,1,10 1,1,2,20 1,outer,undefined'
+    scopes.$querySelector('button').click()
+    await wait()
+    const changed = texts() === '5,6,changed 5,6,1,10 5,6,2,20 5,outer,undefined'
+
     $data.testing = false
 
     return [
@@ -226,6 +266,9 @@ Outside it is <b %%outer></b>
       ['Such a component inside an *if still saves its .save data', stillSaves],
       ['A component has the value which is passed with ? when its effects start', lateGiven],
       ['A value which is passed with ? can be declared further down', below],
+      ['Replacing a function updates what uses it', replaced],
+      ['A nested scope finds the nearest variable of a name', found],
+      ['Setting a variable in a nested scope changes the one which it finds', changed],
     ]
   }
 </script>
