@@ -37,7 +37,7 @@
   <div class="place" *each="i in 4" ?style="`translate: ${(i + 3) * 94}px 0`">A</div>
   <div class="place" *each="i in 7" ?style="`translate: ${i * 94}px 136px`"></div>
 
-  <button *each="card in cards" :key="card.id"
+  <button *each="card in cards" +key="card.id"
     ?class="`card ${card.isOpen ? 'open' : ''} ${card.isRed ? 'red' : ''} ${card.isHeld ? 'held' : ''}`"
     ?style="`translate: ${card.x + (card.isHeld ? drag.x : 0)}px ${card.y + (card.isHeld ? drag.y : 0)}px;
       z-index: ${card.z}; --order: ${card.order}`"

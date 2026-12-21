@@ -121,7 +121,7 @@
   <meta $far=1 $same="'outer'" $rows="[1, 2]">
   <p $near=1 $same="'inner'">
     <button @click="far = 5; near = 6; same = 'changed'" %%="[far, near, same].join()"></button>
-    <i *each="row in rows" :key="`${row}${far}`" $own="row * 10" %%="[far, near, row, own].join()"></i>
+    <i *each="row in rows" +key="`${row}${far}`" $own="row * 10" %%="[far, near, row, own].join()"></i>
   </p>
   <b %%="[far, same, typeof near].join()"></b>
 </template>

@@ -48,13 +48,6 @@ For the event lifecycle use the element callbacks `attributeChangedCallback`, `c
 
 Moving a component in one step, such as with `append`, keeps its state and does not run `connectedCallback` or `disconnectedCallback`.  Use `connectedMoveCallback` to react to a move.
 
-A component which is removed and put back later keeps its data and its elements.  Its effects stop while it is away.  When it is back, an effect only runs again if the data which it reads has changed, so a request such as `*post` is not sent twice.
-
-- An effect with a cleanup, such as `().once="() => { start(); return stop }"`, always runs again, because its cleanup ran when the component was removed.
-- An effect made with `this.$effect` ends when the component is removed.  Make it in `connectedCallback`, which runs again.
-
-Hiding a component with `?hidden` also keeps its state, but its effects keep running.
-
 ### App
 
 Create an immediately executed component app with an empty `*com` attribute.
@@ -270,6 +263,12 @@ Use the `.once` modifier to run an effect a single time and ignore later changes
 <meta $count=5 ().once="console.log(`count started at: ${count}`)">
 ```
 
+#### Notes
+
+- An effect with a cleanup, such as `().once="() => { start(); return stop }"`, always runs again, because its cleanup ran when the component was removed.
+- An effect made with `this.$effect` ends when the component is removed.  Make it in `connectedCallback`, which runs again.
+- Hiding a component with `?hidden` also keeps its state, but its effects keep running.
+
 ### CSS Custom Properties
 
 It's possible to bridge the gap between JS and CSS using `--` and `$--` directives to pass reactive data to CSS using [CSS Custom Properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties).
@@ -298,7 +297,7 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 ### Piping
 
-**Experimental.** Pipe a value to a receiver element elsewhere, including inside other components.
+Pipe a value to a receiver element elsewhere, including inside other components.
 
 Declare a receiver with `#name` (local to the component) or `##name` (global to the page).  The name also becomes the element `id`.  Send to it with `|%%` (text) or `|!!` (html), using `#name` or `##name` as the value.
 
@@ -364,12 +363,12 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 <div *each="(value, key, i) in {x: 1, y: 2}" %%="`${i}. ${key} = ${value}`"></div>
 ```
 
-When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `:key` expression when one is given.  With a key, a reordered row moves with its item.  Focus is only kept in browsers which support [moveBefore](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore).
+When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `+key` expression when one is given.  With a key, a reordered row moves with its item.  Focus is only kept in browsers which support [moveBefore](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore).
 
 ```html
 <meta $todos="[{id: 1, text: 'one'}, {id: 2, text: 'two'}]">
 <button @click="todos = [...todos].reverse()">Reverse</button>
-<label *each="todo in todos" :key="todo.id">
+<label *each="todo in todos" +key="todo.id">
   <meta %%="todo.text"> <input>
 </label>
 ```

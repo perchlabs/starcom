@@ -13,7 +13,7 @@ This document tracks candidate work. Items are not commitments until prioritized
 - TODO
 
 ## Completed
-- `*each` keeps and moves rows instead of rebuilding them, with an optional `:key` (as Vue and Svelte do).
+- `*each` keeps and moves rows instead of rebuilding them, with an optional `+key` (as Vue and Svelte do).
 
 ## Candidate item template
 - **Title:**
