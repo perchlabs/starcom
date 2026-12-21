@@ -33,15 +33,12 @@ export interface Context {
   teardown(): void
 
   onTeardown: (fn: () => void) => void
-  // Run `fn` after setup, unless the context has been torn down by then.
+  // Run `fn` after setup, and again when the data it has read changes.  It stops while the component is
+  // removed from the page.
   // Errors are logged with the label, which defaults to the directive being set up.  Pass one when
   // calling from outside a directive handler.
-  schedule: (fn: () => void, label?: string) => void
   effect: (fn: EffectFunc, label?: string) => void
-  // Run `fn` after setup, and again each time the component is put back in the page.  What it returns runs
-  // when the component is removed.
-  whileConnected: (fn: () => () => void, label?: string) => void
-  // Start or stop what was set up with `whileConnected`, in every context of the component.
+  // Start or stop the effects in every context of the component.
   connectionChanged(): void
   eval: (exp: string | symbol, data?: DataRecord | null) => unknown
   readonly data: DataRecord

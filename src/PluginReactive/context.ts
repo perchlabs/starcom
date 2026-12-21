@@ -158,20 +158,8 @@ const makeContext = (
       }
     },
 
-    schedule(fn, label = ctx.label) {
-      // Runs once the current code is done, but before timers and the next paint.
-      queueMicrotask(() => {
-        if (!dead) {
-          attempt(fn, label)
-        }
-      })
-    },
-
     effect(fn, label = ctx.label) {
-      ctx.whileConnected(createEffect(fn, label), label)
-    },
-
-    whileConnected(fn, label = ctx.label) {
+      const start = createEffect(fn, label)
       let stop: (() => void) | undefined
       const end = () => {
         stop?.()
@@ -179,16 +167,17 @@ const makeContext = (
       }
       const task = () => {
         if (host.isConnected) {
-          ctx.schedule(() => {
-            // It may have been disconnected, or connected twice, since this was scheduled.
-            if (!stop && host.isConnected) {
-              stop = fn()
+          // Runs once the current code is done, but before timers and the next paint.
+          queueMicrotask(() => {
+            // It may have been torn down, disconnected, or connected twice, since this was scheduled.
+            if (!dead && !stop && host.isConnected) {
+              stop = start()
               // It may have torn down its own context.
               if (dead) {
                 end()
               }
             }
-          }, label)
+          })
         } else {
           end()
         }
@@ -201,6 +190,8 @@ const makeContext = (
       task()
     },
 
+    // Called when the component is removed from the page or put back.  Stops or restarts the effects of all
+    // its contexts, and unlike `teardown` it keeps the data and the elements.
     connectionChanged() {
       untracked(() => tasks.forEach(task => task()))
     },
