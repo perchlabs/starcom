@@ -26,17 +26,14 @@ export interface Context {
   // Mark the start and end of the mounted content.
   start: Comment
   end: Comment
-  // Put a copy of `el`, or of what is in it if it is a template, before `anchor`.  Once mounted, the content
-  // is only moved there.
+  // Insert a copy of `el` before `anchor`.  Later calls move that copy.
   mount(anchor: ChildNode, el: Element): Context
   scope(data?: DataRecord): Context
   teardown(): void
 
   onTeardown: (fn: () => void) => void
-  // Run `fn` after setup, and again when the data it has read changes.  It stops while the component is
-  // removed from the page.
-  // Errors are logged with the label, which defaults to the directive being set up.  Pass one when
-  // calling from outside a directive handler.
+  // Run `fn` after setup and whenever its data changes, while the component is in the page.
+  // Errors are logged with `label`, which is the current directive by default.
   effect: (fn: EffectFunc, label?: string) => void
   // Start or stop the effects in every context of the component.
   checkConnection(): void
