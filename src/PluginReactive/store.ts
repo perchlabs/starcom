@@ -200,10 +200,9 @@ export const createComputed = <T>(fn: (prev?: T) => T, label?: string) => create
   createNode(ReactiveFlags.Dirty, undefined, fn, label)
 ) as () => T
 
-// Returns a function which starts it, and which returns a function to stop it.
-//
-// It runs when it starts, and again when data it has read changes.  When it is started again after a stop, it
-// only runs if that data has changed since, or if its cleanup has run.  So a request is not sent twice.
+// Returns a function which starts it with `true` and stops it with `false`, also during its own run.  It runs
+// when it starts, and again when data it has read changes.  When it is started again after a stop, it only runs
+// if that data has changed since, or if its cleanup has run.  So a request is not sent twice.
 export const createEffect = (fn: () => unknown, label?: string) => {
   const node = createNode(ReactiveFlags.None, undefined, fn, label)
   // What it had read when it was stopped.
@@ -230,18 +229,24 @@ export const createEffect = (fn: () => unknown, label?: string) => {
     clear(node, ReactiveFlags.None)
   }
 
-  return () => {
-    const sub = activeSub
-    activeSub = node
-    ++cycle
-    // Reading the data also subscribes to it again.  This stops at the first change, as the rest may depend on it.
-    const same = seen?.every(([dep, value, touched]) => read(dep) === value && dep.touched === touched)
-    activeSub = sub
-    node.flags = ReactiveFlags.Watching
-    if (!same) {
-      run(node, ReactiveFlags.Watching)
+  return (on: boolean) => {
+    if (on) {
+      if (!node.flags) {
+        const sub = activeSub
+        activeSub = node
+        ++cycle
+        // Reading the data also subscribes to it again.  This stops at the first change, as the rest may depend
+        // on it.
+        const same = seen?.every(([dep, value, touched]) => read(dep) === value && dep.touched === touched)
+        activeSub = sub
+        node.flags = ReactiveFlags.Watching
+        if (!same) {
+          run(node, ReactiveFlags.Watching)
+        }
+      }
+    } else if (node.flags) {
+      stop()
     }
-    return stop
   }
 }
 

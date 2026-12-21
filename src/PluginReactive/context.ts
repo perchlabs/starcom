@@ -175,30 +175,17 @@ const makeContext = (
     },
 
     effect(fn, label = ctx.label) {
-      const start = createEffect(fn, label)
-      let stop: (() => void) | undefined
-      const end = () => {
-        stop?.()
-        stop = undefined
-      }
+      const toggle = createEffect(fn, label)
       const checkConnection = () => {
         if (host.isConnected) {
-          // Runs once the current code is done, but before timers and the next paint.
-          queueMicrotask(() => {
-            // It may have been torn down, disconnected, or connected twice, since this was scheduled.
-            if (!dead && !stop && host.isConnected) {
-              stop = start()
-              // It may have torn down its own context, or removed the component.
-              if (dead || !host.isConnected) {
-                end()
-              }
-            }
-          })
+          // Runs once the current code is done, but before timers and the next paint.  By then it may have been
+          // torn down or disconnected.
+          queueMicrotask(() => toggle(!dead && host.isConnected))
         } else {
-          end()
+          toggle(false)
         }
       }
-      addLifecycle({checkConnection, teardown: end})
+      addLifecycle({checkConnection, teardown: () => toggle(false)})
       checkConnection()
     },
 
@@ -240,7 +227,7 @@ const makeContext = (
           // This effect should not be cleaned up with the context.  JSON has no `undefined`, and it would be
           // stored as the text "undefined", which cannot be read again.  An empty text is stored instead, so
           // that the default is used after a reload.
-          createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)()
+          createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)(true)
         }
         return signal
       })
