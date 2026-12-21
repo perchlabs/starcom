@@ -18,7 +18,7 @@ PORT="${PORT:-8000}"
 # a name from here before using a browser property with the same name, such as `option.label`.
 MANGLE="deps|depsTail|subs|subsTail|nextDep|prevDep|nextSub|prevSub|dep|sub|flags"
 MANGLE+="|propagate|shallowPropagate|checkDirty|unlink|unwatched"
-MANGLE+="|touched|connectionChanged|onTeardown|teardown|registry"
+MANGLE+="|touched|checkConnection|onTeardown|teardown|registry"
 MANGLE+="|mount|scope|label|effect|eval"
 MANGLE+="|man|lazy|frag|root|el|Com|Raw|params|exports|construct|register"
 MANGLE+="|notify|update|version|fn"

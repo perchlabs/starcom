@@ -81,7 +81,7 @@ def main():
     for browser in args.browser or BROWSERS:
         for spec in args.builds:
             build = read_build(None if spec == 'now' else spec)
-            # `connectionChanged` is shortened in the bundle, so support is tried out on a small page.
+            # `checkConnection` is shortened in the bundle, so support is tried out on a small page.
             html = PAGE.replace('AWAY', 'true' if keeps_state(browser, build) else 'false')
             result = run_page(browser, build, {'/': html}) or {}
             cells = ''.join(f'{result[step]:9.1f}' if step in result else f'{"-":>9}' for step in STEPS)

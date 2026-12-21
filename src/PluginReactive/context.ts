@@ -57,20 +57,24 @@ export const createRootContext = (
   man: ComponentManager,
   host: HTMLElement,
   dataRaw: DataRecord = {},
-): Context => makeContext(man, host, createRegistry(RECEIVER_LOCAL), new Set, dataRaw)
+): Context => makeContext(man, host, createRegistry(RECEIVER_LOCAL), dataRaw)
 
-// Nested contexts are made by `scope`, which passes down the registry and the tasks it captured.
+// What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
+interface Lifecycle {
+  teardown(): void
+  checkConnection?(): void
+}
+
+// Nested contexts are made by `scope`, which passes down the registry it captured.
 const makeContext = (
   man: ComponentManager,
   host: HTMLElement,
   registry: Registry,
-  // What runs while the component is connected, in the order it was set up.  An `*if` comes before its content.
-  tasks: Set<() => void>,
 
   dataRaw: DataRecord = {},
   dataParent: DataRecord = noData,
-  // The parent's `children`, which this context is in until it is torn down.
-  siblings?: Set<Context>,
+  // The parent's `lifecycles`, which this context is in until it is torn down.
+  siblings?: Set<Lifecycle>,
 
 ): Context => {
   // Mark the two ends of the mounted content.  Comments are used because `normalize` removes empty text.
@@ -79,12 +83,22 @@ const makeContext = (
 
   // Set once torn down, so that work which is still queued does not start.
   let dead = false
-  const children = new Set<Context>()
+  // In the order they were set up, so an `*if` comes before its content.
+  const lifecycles = new Set<Lifecycle>()
 
   // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
   // a getter and a setter, so setting an inherited variable changes the original.
   const data: DataRecord = Object.create(dataParent)
-  const teardowns: (() => void)[] = []
+
+  // What is added after the teardown, such as by an effect which tore down its own context, ends right
+  // away.  Otherwise it would never end.
+  const addLifecycle = (item: Lifecycle) => {
+    if (dead) {
+      item.teardown()
+    } else {
+      lifecycles.add(item)
+    }
+  }
 
   const ctx: Context = {
     man,
@@ -96,16 +110,17 @@ const makeContext = (
     data,
 
     scope(dataNew: DataRecord = {}) {
-      return makeContext(
+      const child = makeContext(
         man,
         host,
         registry,
-        tasks,
 
         dataNew,
         data,
-        children,
+        lifecycles,
       )
+      addLifecycle(child)
+      return child
     },
 
     mount(anchor: ChildNode, el: Element) {
@@ -148,8 +163,7 @@ const makeContext = (
         dead = true
 
         untracked(() => {
-          children.forEach(child => child.teardown())
-          teardowns.forEach(fn => attempt(fn))
+          lifecycles.forEach(item => attempt(item.teardown))
           siblings?.delete(ctx)
 
           // Nothing happens here if the content was never mounted, as the marks have no siblings or parent.
@@ -167,7 +181,7 @@ const makeContext = (
         stop?.()
         stop = undefined
       }
-      const task = () => {
+      const checkConnection = () => {
         if (host.isConnected) {
           // Runs once the current code is done, but before timers and the next paint.
           queueMicrotask(() => {
@@ -184,28 +198,18 @@ const makeContext = (
           end()
         }
       }
-      tasks.add(task)
-      ctx.onTeardown(() => {
-        tasks.delete(task)
-        end()
-      })
-      task()
+      addLifecycle({checkConnection, teardown: end})
+      checkConnection()
     },
 
     // Called when the component is removed from the page or put back.  Stops or restarts the effects of all
     // its contexts, and unlike `teardown` it keeps the data and the elements.
-    connectionChanged() {
-      untracked(() => tasks.forEach(task => task()))
+    checkConnection() {
+      untracked(() => lifecycles.forEach(item => item.checkConnection?.()))
     },
 
-    onTeardown(fn: () => void) {
-      // Cleanup registered after teardown, such as by an effect which tore down its own context, runs
-      // now.  Otherwise it would never run.
-      if (dead) {
-        fn()
-      } else {
-        teardowns.push(fn)
-      }
+    onTeardown(teardown: () => void) {
+      addLifecycle({teardown})
     },
 
     // The extra data comes before the data of the context, as it does in a nested context.
@@ -265,8 +269,6 @@ const makeContext = (
   const addValue = ([camel, value]: StoreAdderEntry) => addItem(camel, createValue(value), isFunction(value))
 
   Reflect.ownKeys(dataRaw).forEach(camel => addValue([camel, dataRaw[camel]]))
-
-  siblings?.add(ctx)
 
   return ctx
 }
