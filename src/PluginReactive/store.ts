@@ -80,11 +80,7 @@ const clear = (node: StoreNode, flags: ReactiveFlags) => {
 // Nothing here needs a `finally`, because `attempt` catches what `fn` throws.
 const run = (node: StoreNode, flags: ReactiveFlags) => {
   const sub = activeSub
-  // The first run stays in the current cycle.  An effect starts with no flags and a computed value with
-  // only `Dirty`.
-  if (node.flags && node.flags !== ReactiveFlags.Dirty) {
-    ++cycle
-  }
+  ++cycle
   node.depsTail = undefined
   node.flags = flags | ReactiveFlags.RecursedCheck
   activeSub = node
