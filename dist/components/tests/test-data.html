@@ -138,6 +138,11 @@
   </script>
 </template>
 
+<!-- A name with a digit in its first part. -->
+<template *com="test1-digit">
+  <meta $started=true>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta $testing=true $given=5 $reader="'test-data-reader'">
 <div *if="testing" hidden>
@@ -147,6 +152,7 @@
   <test-data-function></test-data-function>
   <test-data-scopes></test-data-scopes>
   <test-data-use></test-data-use>
+  <test1-digit></test1-digit>
 </div>
 
 <!-- The component for this is defined after its element is added. -->
@@ -273,6 +279,8 @@ Outside it is <b %%outer></b>
     await wait()
     const usedOnce = use.calls === calls + 1 && use.$querySelectorAll('test-data-function').length === 1
 
+    const digit = this.$querySelector('test1-digit').$data?.started === true
+
     $data.testing = false
 
     return [
@@ -293,6 +301,7 @@ Outside it is <b %%outer></b>
       ['A nested scope finds the nearest variable of a name', found],
       ['Setting a variable in a nested scope changes the one which it finds', changed],
       ['An effect on the element of a *use only runs for the current element', usedOnce],
+      ['A component name may have a digit in its first part', digit],
     ]
   }
 </script>

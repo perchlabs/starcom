@@ -59,8 +59,8 @@ export const ObjectEntriesEach = <T>(
 
 
 // The last group is the postfix: `.html` or nothing for a file, and `/` for a directory.
-export const reComponentPath = new RegExp(`.*?(([a-z]+)(\-[a-z0-9]+)+)(${FILE_POSTFIX}|/)?$`)
-export const isValidComponentName = (v: string) => /^[a-z]+(-[a-z0-9]+)+$/i.test(v)
+export const reComponentPath = new RegExp(`.*?(([a-z][a-z0-9]*)(\-[a-z0-9]+)+)(${FILE_POSTFIX}|/)?$`)
+export const isValidComponentName = (v: string) => /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/i.test(v)
 export const isSimplePath = (v: string) => v.startsWith('./') || v.startsWith('/')
 
 export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
