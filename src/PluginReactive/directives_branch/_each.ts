@@ -30,7 +30,7 @@ export const _each: BranchDirectiveHandler = (
   let objIndexExp: string | undefined
 
   // Rows are matched to the previous render by this key, or by their position when there is none.
-  const keyExp = pullAttr(el, ':key')
+  const keyExp = pullAttr(el, '+key')
 
   let match
   if ((match = valueExp.match(forIteratorRE))) {

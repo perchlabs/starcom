@@ -18,7 +18,7 @@
   <u %%shared></u>
   <test-reconnect-child class="child" ?count="start"></test-reconnect-child>
   <p *if="open"><meta $inner=0><button class="inner" @click="inner++" %%inner></button></p>
-  <ul><li *each="row in rows" :key="row"><meta $own=0><button @click="own++" %%="`${row}:${own}`"></button></li></ul>
+  <ul><li *each="row in rows" +key="row"><meta $own=0><button @click="own++" %%="`${row}:${own}`"></button></li></ul>
   <template *use="tag" class="used"></template>
   <s #local></s>
   <meta |%%word.append="#local">

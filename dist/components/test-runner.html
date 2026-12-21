@@ -24,7 +24,7 @@
       %%="`${passedCount} / ${allChecks.length} passed`"></b>
   </header>
 
-  <template *each="test in tests" :key="test.name">
+  <template *each="test in tests" +key="test.name">
     <button ?class="`test ${test.state}`" ?aria-pressed="`${test.name === current}`" @click="choose(test.name)">
       <span class="icon" %%="{running: '…', pass: '✓', fail: '✗'}[test.state] ?? '○'"></span>
       <span %%="test.title"></span>

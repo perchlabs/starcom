@@ -26,7 +26,7 @@
 <header>
   <span>Level <b class="level" %%level></b></span>
   <span class="order">
-    <span *each="crop in order" :key="crop.kind" ?title="crop.name"
+    <span *each="crop in order" +key="crop.kind" ?title="crop.name"
       ?class="`crop ${crop.have >= crop.want ? 'done' : ''}`"
       %%="`${crop.icon} ${Math.min(crop.have, crop.want)}/${crop.want}`"
     ></span>

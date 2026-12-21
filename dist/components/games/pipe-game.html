@@ -36,7 +36,7 @@
   </div>
 
   <div class="board" @keydown="moveFocus($event)">
-    <button *each="tile, i in tiles" :key="i"
+    <button *each="tile, i in tiles" +key="i"
       ?class="`tile ${tile.water.length ? 'wet' : ''}`"
       ?aria-label="describe(tile, i)"
       @click="turn(i, $event.shiftKey ? -1 : 1)"
@@ -48,7 +48,7 @@
           <path class="metal" ?d="shape(tile)" />
           <path class="inside" ?d="shape(tile)" />
         </g>
-        <path *each="flow in tile.water" :key="flow.from" class="water" pathLength="1"
+        <path *each="flow in tile.water" +key="flow.from" class="water" pathLength="1"
           ?d="flow.d" ?style="`animation-duration: ${flow.ms}ms`" />
       </svg>
       <span *if="tile.coin" ?class="`coin ${tile.water.length ? 'taken' : ''}`"></span>

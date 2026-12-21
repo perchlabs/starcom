@@ -363,12 +363,12 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 <div *each="(value, key, i) in {x: 1, y: 2}" %%="`${i}. ${key} = ${value}`"></div>
 ```
 
-When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `:key` expression when one is given.  With a key, a reordered row moves with its item.  Focus is only kept in browsers which support [moveBefore](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore).
+When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `+key` expression when one is given.  With a key, a reordered row moves with its item.  Focus is only kept in browsers which support [moveBefore](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore).
 
 ```html
 <meta $todos="[{id: 1, text: 'one'}, {id: 2, text: 'two'}]">
 <button @click="todos = [...todos].reverse()">Reverse</button>
-<label *each="todo in todos" :key="todo.id">
+<label *each="todo in todos" +key="todo.id">
   <meta %%="todo.text"> <input>
 </label>
 ```

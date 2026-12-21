@@ -17,14 +17,14 @@
 
 <!-- For the focus check.  Empty afterwards. -->
 <div class="probes">
-  <input *each="probe in probes" :key="probe" tabindex="-1">
+  <input *each="probe in probes" +key="probe" tabindex="-1">
 </div>
 
 <h4>Try it</h4>
 <button @click="reverse()">Reverse</button>
 Contexts created: <b %%created></b>, destroyed: <b %%destroyed></b>
 
-<div class="row" *each="item, i in items" :key="item" ().once="track">
+<div class="row" *each="item, i in items" +key="item" ().once="track">
   <button @click="moveUp(i)" ?disabled="i === 0">↑</button>
   <button @click="moveUp(i + 1)" ?disabled="i === items.length - 1">↓</button>
   <input placeholder="type here">
