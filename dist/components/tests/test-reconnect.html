@@ -245,6 +245,14 @@
     await wait()
     const selfRemoved = self.calls.join() === 'run 0,stop'
 
+    const later = makeRemove()
+    place.append(later)
+    await wait()
+    later.removeSelf = true
+    later.$data.count = 1
+    await wait()
+    const laterRemoved = later.calls.join() === 'run 0,stop,run 1,stop'
+
     window.fetch = realFetch
     this.$data.testing = false
 
@@ -270,6 +278,7 @@
       ['A component which is removed at once starts when it is back', first],
       ['A change which was still waiting when it was removed shows when it is back', waiting],
       ['An effect which removes its own component stops', selfRemoved],
+      ['It also stops when it does so in a later run', laterRemoved],
     ]
   }
 </script>

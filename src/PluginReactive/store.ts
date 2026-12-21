@@ -94,6 +94,11 @@ const run = (node: StoreNode, flags: ReactiveFlags) => {
   activeSub = sub
   node.flags &= ~ReactiveFlags.RecursedCheck
   purge(node)
+  // An effect which stopped itself has no flags.
+  if (!node.flags) {
+    cleanup(node)
+    clear(node, ReactiveFlags.None)
+  }
 }
 
 const needsUpdate = (node: StoreNode) =>
@@ -206,8 +211,12 @@ export const createEffect = (fn: () => unknown, label?: string) => {
 
   const stop = () => {
     seen = undefined
-    // An effect which is still waiting to run has not used the latest data, so it always runs again.
-    if (!isFunction(node.value) && !(node.flags & (ReactiveFlags.Dirty | ReactiveFlags.Pending))) {
+    // An effect which is still waiting to run has not used the latest data, and one which stops itself has not
+    // finished its run, so they always run again.
+    if (
+      !isFunction(node.value) &&
+      !(node.flags & (ReactiveFlags.Dirty | ReactiveFlags.Pending | ReactiveFlags.RecursedCheck))
+    ) {
       seen = []
       let next = node.deps
       while (next) {
