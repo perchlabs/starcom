@@ -50,6 +50,33 @@
   </script>
 </template>
 
+<template *com="test-reconnect-remove">
+  <meta $latest.sync=0 $count=0>
+  <b %%latest></b>
+  <meta ()="removeOther(latest)">
+  <meta ()="() => start(count)">
+
+  <script>
+    export default class extends HTMLElement {
+      calls = []
+
+      removeOther(value) {
+        if (value === 1) {
+          this.other?.remove()
+        }
+      }
+
+      start(count) {
+        this.calls.push(`run ${count}`)
+        if (this.removeSelf) {
+          this.remove()
+        }
+        return () => this.calls.push('stop')
+      }
+    }
+  </script>
+</template>
+
 <meta $testing=true>
 <div class="place" *if="testing" hidden></div>
 
@@ -194,6 +221,30 @@
     await wait()
     const first = earlyAway && early.$data.log.join() === 'run 0' && early.$querySelector('s').textContent.trim() === 'a'
 
+    // An effect of one component removes another one, whose own effect is still waiting for the same change.
+    const makeRemove = () => document.createElement('test-reconnect-remove')
+    const remover = makeRemove()
+    const removed = makeRemove()
+    place.append(remover, removed)
+    await wait()
+    remover.other = removed
+    remover.$data.latest = 1
+    await wait()
+    const wasRemoved = !removed.isConnected
+    place.append(removed)
+    await wait()
+    const waiting = wasRemoved && removed.$querySelector('b').textContent === '1'
+    remover.$data.latest = 0
+
+    // The first run of an effect removes its own component.
+    const self = makeRemove()
+    self.removeSelf = true
+    place.append(self)
+    await wait()
+    self.$data.count = 1
+    await wait()
+    const selfRemoved = self.calls.join() === 'run 0,stop'
+
     window.fetch = realFetch
     this.$data.testing = false
 
@@ -217,6 +268,8 @@
       ['It can be put back straight away', quick],
       ['Shared data is up to date again', shared],
       ['A component which is removed at once starts when it is back', first],
+      ['A change which was still waiting when it was removed shows when it is back', waiting],
+      ['An effect which removes its own component stops', selfRemoved],
     ]
   }
 </script>

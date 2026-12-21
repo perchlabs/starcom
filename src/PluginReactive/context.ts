@@ -172,8 +172,8 @@ const makeContext = (
             // It may have been torn down, disconnected, or connected twice, since this was scheduled.
             if (!dead && !stop && host.isConnected) {
               stop = start()
-              // It may have torn down its own context.
-              if (dead) {
+              // It may have torn down its own context, or removed the component.
+              if (dead || !host.isConnected) {
                 end()
               }
             }

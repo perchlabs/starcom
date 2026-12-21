@@ -206,7 +206,8 @@ export const createEffect = (fn: () => unknown, label?: string) => {
 
   const stop = () => {
     seen = undefined
-    if (!isFunction(node.value)) {
+    // An effect which is still waiting to run has not used the latest data, so it always runs again.
+    if (!isFunction(node.value) && !(node.flags & (ReactiveFlags.Dirty | ReactiveFlags.Pending))) {
       seen = []
       let next = node.deps
       while (next) {
