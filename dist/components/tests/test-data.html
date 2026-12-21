@@ -116,6 +116,16 @@
   </script>
 </template>
 
+<!-- Variables of nested scopes, where the nearest one of a name is used. -->
+<template *com="test-data-scopes">
+  <meta $far=1 $same="'outer'" $rows="[1, 2]">
+  <p $near=1 $same="'inner'">
+    <button @click="far = 5; near = 6; same = 'changed'" %%="[far, near, same].join()"></button>
+    <i *each="row in rows" :key="`${row}${far}`" $own="row * 10" %%="[far, near, row, own].join()"></i>
+  </p>
+  <b %%="[far, same, typeof near].join()"></b>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta $testing=true $given=5 $reader="'test-data-reader'">
 <div *if="testing" hidden>
@@ -123,6 +133,7 @@
   <test-data-counter class="plain" name="plain" count="3"></test-data-counter>
   <template *use="reader" class="reader"></template>
   <test-data-function></test-data-function>
+  <test-data-scopes></test-data-scopes>
 </div>
 
 <!-- The component for this is defined after its element is added. -->
@@ -232,6 +243,13 @@ Outside it is <b %%outer></b>
     await wait()
     const replaced = called && shown() === '$2,new'
 
+    const scopes = this.$querySelector('test-data-scopes')
+    const texts = () => [...scopes.$querySelectorAll('button, i, b')].map(el => el.textContent).join(' ')
+    const found = texts() === '1,1,inner 1,1,1,10 1,1,2,20 1,outer,undefined'
+    scopes.$querySelector('button').click()
+    await wait()
+    const changed = texts() === '5,6,changed 5,6,1,10 5,6,2,20 5,outer,undefined'
+
     $data.testing = false
 
     return [
@@ -249,6 +267,8 @@ Outside it is <b %%outer></b>
       ['A component has the value which is passed with ? when its effects start', lateGiven],
       ['A value which is passed with ? can be declared further down', below],
       ['Replacing a function updates what uses it', replaced],
+      ['A nested scope finds the nearest variable of a name', found],
+      ['Setting a variable in a nested scope changes the one which it finds', changed],
     ]
   }
 </script>

@@ -40,7 +40,7 @@ export interface Context {
   effect: (fn: EffectFunc, label?: string) => void
   // Start or stop the effects in every context of the component.
   connectionChanged(): void
-  eval: (exp: string | symbol, data?: DataRecord | null) => unknown
+  eval: (exp: string | symbol, dataExtra?: DataRecord | null) => unknown
   readonly data: DataRecord
   var: StoreAdder
   calc: StoreAdder

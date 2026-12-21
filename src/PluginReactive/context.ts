@@ -25,10 +25,9 @@ import {
   isSymbol,
   isFunction,
   isTemplateElement,
-  ObjectKeys,
   ObjectDefineProperty,
+  ObjectDescriptors,
   safeNodeName,
-  uniqueArr,
   cloneTemplateContent,
   removeBetween,
   logWarn,
@@ -45,8 +44,16 @@ type Accessor = (value?: any) => any
 // The data of `.sync` and `.save`, which every component of the same name shares.
 const syncMap: Record<string, Accessor> = {}
 
+// The end of every scope chain, which is only asked for names which no scope has.
+const noData: DataRecord = new Proxy({}, {
+  set(_target, camel) {
+    logWarn(`Property '${String(camel)}' undefined`)
+    return false
+  },
+})
+
 // Create the root context of a component.  This is the only place a local registry is created.
-export const createContext = (
+export const createRootContext = (
   man: ComponentManager,
   host: HTMLElement,
   dataRaw: DataRecord = {},
@@ -61,7 +68,7 @@ const makeContext = (
   tasks: Set<() => void>,
 
   dataRaw: DataRecord = {},
-  dataParent: DataRecord = {},
+  dataParent: DataRecord = noData,
   // The parent's `children`, which this context is in until it is torn down.
   siblings?: Set<Context>,
 
@@ -74,8 +81,9 @@ const makeContext = (
   let dead = false
   const children = new Set<Context>()
 
-  const data: DataRecord = {}
-  const proxy = createFallbackProxy(data, dataParent)
+  // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
+  // a getter and a setter, so setting an inherited variable changes the original.
+  const data: DataRecord = Object.create(dataParent)
   const teardowns: (() => void)[] = []
 
   const ctx: Context = {
@@ -85,7 +93,7 @@ const makeContext = (
     start,
     end,
 
-    data: proxy,
+    data,
 
     scope(dataNew: DataRecord = {}) {
       return makeContext(
@@ -95,7 +103,7 @@ const makeContext = (
         tasks,
 
         dataNew,
-        proxy,
+        data,
         children,
       )
     },
@@ -200,11 +208,11 @@ const makeContext = (
       }
     },
 
-    // The optional data comes before the data of the context, as it does in a nested context.
-    eval(exp: string | symbol, data?: DataRecord | null): unknown {
+    // The extra data comes before the data of the context, as it does in a nested context.
+    eval(exp: string | symbol, dataExtra?: DataRecord | null): unknown {
       return isSymbol(exp)
-        ? ctx.data[exp]
-        : evaluate(exp, data ? createFallbackProxy(data, proxy) : proxy)
+        ? data[exp]
+        : evaluate(exp, dataExtra ? Object.create(data, ObjectDescriptors(dataExtra)) : data)
     },
 
     [STORE_MOD_VAR](entry) {
@@ -262,31 +270,3 @@ const makeContext = (
 
   return ctx
 }
-
-const createFallbackProxy = (data: DataRecord, parent: DataRecord) =>
-  new Proxy(data, {
-    has(_target, camel) {
-      return camel in data || camel in parent
-    },
-    ownKeys(_target) {
-      return uniqueArr(ObjectKeys(data), ObjectKeys(parent))
-    },
-    get(_target, camel) {
-      if (camel === Symbol.unscopables) {
-        return
-      }
-      return camel in data ? data[camel] : parent[camel]
-    },
-    set(_target, camel, val) {
-      if (camel in data) {
-        return Reflect.set(data, camel, val)
-      }
-      if (camel in parent) {
-        return Reflect.set(parent, camel, val)
-      }
-
-      logWarn(`Property '${String(camel)}' undefined`)
-
-      return false
-    },
-  })

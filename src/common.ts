@@ -29,6 +29,7 @@ export const {
   entries: ObjectEntries,
   fromEntries: ObjectFromEntries,
   defineProperty: ObjectDefineProperty,
+  getOwnPropertyDescriptors: ObjectDescriptors,
 } = Object
 export const {warn: logWarn, error: logError} = console
 

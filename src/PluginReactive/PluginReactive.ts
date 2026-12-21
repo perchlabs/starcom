@@ -37,8 +37,9 @@ import {
 } from './store.ts'
 import {
   ObjectDefineProperty,
+  ObjectDescriptors,
 } from '../common.ts'
-import { createContext } from './context.ts'
+import { createRootContext } from './context.ts'
 import { evaluate } from './expression.ts'
 import { walkChildren } from './walk.ts'
 
@@ -65,7 +66,7 @@ export default {
     // From user custom prototype.
     const funcs: FunctionRecord = {}
     // Descriptors are used because reading a getter here would run it without an element.
-    ObjectEntriesEach(Object.getOwnPropertyDescriptors(rawProto), ([k, {value}]) => {
+    ObjectEntriesEach(ObjectDescriptors(rawProto), ([k, {value}]) => {
       if (isUserKey(k) && isFunction(value)) {
         funcs[k] = value
       }
@@ -130,7 +131,7 @@ export default {
       // It was removed and put back.  The data and the elements are still there.
       ctx.connectionChanged()
     } else {
-      ctx = createContext(man, el, makeContextData(Com, el))
+      ctx = createRootContext(man, el, makeContextData(Com, el))
       ObjectAssign(el, {
         [ContextIndex]: ctx,
         [DataIndex]: ctx.data,
