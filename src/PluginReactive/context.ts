@@ -39,15 +39,11 @@ import { hasBranchDir, walkChildren } from './walk.ts'
 import type { Registry } from './registry.ts'
 import { createRegistry, RECEIVER_LOCAL } from './registry.ts'
 
-type StoreItem = [
-  camel: string | symbol,
-  value: any,
-  // Read and written by calling `value`, as signals and computed values are.
-  isReactive?: boolean,
-]
-type StoreItemRecord = Record<string, StoreItem>
+// Reads a value when it is called without an argument, and writes it when it is called with one.
+type Accessor = (value?: any) => any
 
-const syncMap: StoreItemRecord = {}
+// The data of `.sync` and `.save`, which every component of the same name shares.
+const syncMap: Record<string, Accessor> = {}
 
 // Create the root context of a component.  This is the only place a local registry is created.
 export const createContext = (
@@ -78,7 +74,6 @@ const makeContext = (
   let dead = false
   const children = new Set<Context>()
 
-  const storeName = `${SYS_CODE}-${safeNodeName(host)}`
   const data: DataRecord = {}
   const proxy = createFallbackProxy(data, dataParent)
   const teardowns: (() => void)[] = []
@@ -213,63 +208,55 @@ const makeContext = (
     },
 
     [STORE_MOD_VAR](entry) {
-      addItem(createSimpleItem(entry))
+      addValue(entry)
     },
 
-    [STORE_MOD_CALC]([key, getter]) {
-      addItem([key, createComputed(getter, ctx.label), true])
+    [STORE_MOD_CALC]([camel, getter]) {
+      addItem(camel, createComputed(getter, ctx.label))
     },
 
-    [STORE_MOD_SYNC](entry) {
-      addShared(entry, () => createSimpleItem(entry))
+    [STORE_MOD_SYNC]([camel, value]) {
+      addShared(camel, () => createValue(value))
     },
 
-    [STORE_MOD_SAVE](entry) {
-      addShared(entry, keyId => {
-        const [camel, value] = entry
-        if (isFunction(value)) {
-          return entry
-        }
-
-        const json = localStorage.getItem(keyId)
+    [STORE_MOD_SAVE]([camel, value]) {
+      addShared(camel, keyId => {
+        const isFunc = isFunction(value)
+        const json = !isFunc && localStorage.getItem(keyId)
         const signal = createSignal(json ? JSON.parse(json) : value)
-        // This effect should not be cleaned up with the context.
-        //
-        // JSON has no `undefined`, and it would be stored as the text "undefined", which cannot be read
-        // again.  An empty text is stored instead, so that the default is used after a reload.
-        createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)()
-
-        return [camel, signal, true]
+        if (!isFunc) {
+          // This effect should not be cleaned up with the context.  JSON has no `undefined`, and it would be
+          // stored as the text "undefined", which cannot be read again.  An empty text is stored instead, so
+          // that the default is used after a reload.
+          createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)()
+        }
+        return signal
       })
     },
   }
 
-  // Add data which every component of the same name shares.
-  const addShared = ([camel]: StoreAdderEntry, create: (keyId: string) => StoreItem) => {
+  const addShared = (camel: string | symbol, create: (keyId: string) => Accessor) => {
     if (!isSymbol(camel)) {
-      const keyId = `${storeName}-${camel}`
-      addItem(syncMap[keyId] ??= create(keyId))
+      const keyId = `${SYS_CODE}-${safeNodeName(host)}-${camel}`
+      addItem(camel, syncMap[keyId] ??= create(keyId))
     }
   }
 
-  const addItem = ([camel, val, isReactive]: StoreItem) => {
-    if (isReactive) {
-      ObjectDefineProperty(data, camel, {
-        get: val,
-        set: val,
-        enumerable: true,
-      })
-    } else {
-      data[camel] = val
-    }
+  const addItem = (camel: string | symbol, accessor: Accessor, configurable?: boolean) => {
+    ObjectDefineProperty(data, camel, {
+      get: accessor,
+      set: accessor,
+      enumerable: true,
+      configurable,
+    })
   }
 
-  const createSimpleItem = ([key, val]: StoreAdderEntry): StoreItem =>
-    isSymbol(val) ? [key, val] :
-    isFunction(val) ? [key, val.bind(host)] :
-    [key, createSignal(val), true]
+  const createValue = (value: any) => createSignal(isFunction(value) ? value.bind(host) : value)
 
-  Reflect.ownKeys(dataRaw).forEach((key => addItem(createSimpleItem([key, dataRaw[key]]))))
+  // A function, such as one of the component class, can be replaced by a variable of the same name.
+  const addValue = ([camel, value]: StoreAdderEntry) => addItem(camel, createValue(value), isFunction(value))
+
+  Reflect.ownKeys(dataRaw).forEach(camel => addValue([camel, dataRaw[camel]]))
 
   siblings?.add(ctx)
 

@@ -102,12 +102,27 @@
   </script>
 </template>
 
+<!-- A function is a variable like any other. -->
+<template *com="test-data-function">
+  <meta $price=2 $format="v => v.toFixed(1)">
+  <b %%="format(price)"></b>
+  <i %%="describe()"></i>
+  <button @click="format = v => `$${v}`; describe = () => 'new'"></button>
+
+  <script>
+    export default class extends HTMLElement {
+      describe() { return this.localName }
+    }
+  </script>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta $testing=true $given=5 $reader="'test-data-reader'">
 <div *if="testing" hidden>
   <test-data-counter class="bound" ?count="given" @count="given = $event.count"></test-data-counter>
   <test-data-counter class="plain" name="plain" count="3"></test-data-counter>
   <template *use="reader" class="reader"></template>
+  <test-data-function></test-data-function>
 </div>
 
 <!-- The component for this is defined after its element is added. -->
@@ -210,6 +225,13 @@ Outside it is <b %%outer></b>
     const below = late.$querySelector?.('.below').count === 7
     late.remove()
 
+    const functions = this.$querySelector('test-data-function')
+    const shown = () => ['b', 'i'].map(name => functions.$querySelector(name).textContent).join()
+    const called = shown() === '2.0,test-data-function'
+    functions.$querySelector('button').click()
+    await wait()
+    const replaced = called && shown() === '$2,new'
+
     $data.testing = false
 
     return [
@@ -226,6 +248,7 @@ Outside it is <b %%outer></b>
       ['Such a component inside an *if still saves its .save data', stillSaves],
       ['A component has the value which is passed with ? when its effects start', lateGiven],
       ['A value which is passed with ? can be declared further down', below],
+      ['Replacing a function updates what uses it', replaced],
     ]
   }
 </script>
