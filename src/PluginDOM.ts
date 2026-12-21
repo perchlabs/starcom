@@ -14,6 +14,7 @@ import {
   isTemplateElement,
   observeMutations,
   logError,
+  getAttr,
 } from './common.ts'
 
 export default {
@@ -46,7 +47,7 @@ const processTemplates = async (
 ) => Promise.all(tplArr.map(async tpl => {
   // One broken component must not stop the others, or the ones which are added later.
   try {
-    const ref = tpl.getAttribute(SYS_CODE)
+    const ref = getAttr(tpl, SYS_CODE)
 
     if (ref) {
       tpl.remove()

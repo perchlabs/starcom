@@ -2,7 +2,7 @@ import type {
   Context,
 } from './reference.ts'
 import { createSignal } from './store.ts'
-import { logWarn } from '../common.ts'
+import { logWarn, ObjectCreate } from '../common.ts'
 
 // A registry of named receiver elements which pipe directives (`|%%`, `|!!`) send content to.
 //
@@ -22,7 +22,7 @@ export interface Registry {
 
 export const createRegistry = (op: string): Registry => {
   // It has no prototype, so that a name such as `constructor` is not found in it.
-  const slots: Record<string, ReturnType<typeof createSignal<Receiver[]>>> = Object.create(null)
+  const slots: Record<string, ReturnType<typeof createSignal<Receiver[]>>> = ObjectCreate(null)
 
   const slot = (name: string) => slots[name] ??= createSignal<Receiver[]>([])
 

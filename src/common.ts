@@ -29,6 +29,7 @@ export const {
   entries: ObjectEntries,
   fromEntries: ObjectFromEntries,
   defineProperty: ObjectDefineProperty,
+  create: ObjectCreate,
   getOwnPropertyDescriptors: ObjectDescriptors,
 } = Object
 export const {warn: logWarn, error: logError} = console
@@ -65,8 +66,10 @@ export const isSimplePath = (v: string) => v.startsWith('./') || v.startsWith('/
 
 export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
 
+export const getAttr = (el: Element, name: string) => el.getAttribute(name)
+
 export const pullAttr = (el: Element, name: string) => {
-  let val = el.getAttribute(name)
+  let val = getAttr(el, name)
   if (val != null) {
     el.removeAttribute(name)
     val = val.trim()
@@ -87,8 +90,6 @@ export const queryAll = <T extends Element>(root: QueryableRoot, selector: strin
   ArrayFrom(root.querySelectorAll<T>(selector))
 
 export const camelToKebab = (v: string) => v.replace(/[A-Z]/g, '-$&').toLowerCase()
-
-// export const kebabToCamel = (v: string) => v.replace(/-./g, m => m.toUpperCase()[1])
 export const kebabToCamel = (v: string) => v.replace(/-./g, m => m[1].toUpperCase())
 
 export const split = (v: string) => v.split(' ').filter(c => c)

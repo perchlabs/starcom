@@ -1,7 +1,7 @@
 import type {
   DataRecord,
 } from './reference.ts'
-import { logError } from '../common.ts'
+import { logError, ObjectCreate } from '../common.ts'
 
 // This can determine if an expression is a normal property accessor.
 export const simplePathRE =
@@ -18,7 +18,7 @@ export const toFunctionExp = (exp: string, param = '()') =>
 
 // Each expression is compiled once, because an effect evaluates it again on every change.
 // It has no prototype, so that an expression such as `valueOf` is not found in it.
-const compiled: Record<string, Function> = Object.create(null)
+const compiled: Record<string, Function> = ObjectCreate(null)
 
 export const evaluate = (exp: string, $data: DataRecord): unknown => {
   try {

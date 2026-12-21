@@ -27,6 +27,7 @@ import {
   isTemplateElement,
   ObjectDefineProperty,
   ObjectDescriptors,
+  ObjectCreate,
   safeNodeName,
   cloneTemplateContent,
   removeBetween,
@@ -88,7 +89,7 @@ const makeContext = (
 
   // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
   // a getter and a setter, so setting an inherited variable changes the original.
-  const data: DataRecord = Object.create(dataParent)
+  const data: DataRecord = ObjectCreate(dataParent)
 
   // What is added after the teardown, such as by an effect which tore down its own context, ends right
   // away.  Otherwise it would never end.
@@ -203,7 +204,7 @@ const makeContext = (
     eval(exp: string | symbol, dataExtra?: DataRecord | null): unknown {
       return isSymbol(exp)
         ? data[exp]
-        : evaluate(exp, dataExtra ? Object.create(data, ObjectDescriptors(dataExtra)) : data)
+        : evaluate(exp, dataExtra ? ObjectCreate(data, ObjectDescriptors(dataExtra)) : data)
     },
 
     [STORE_MOD_VAR](entry) {

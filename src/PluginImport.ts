@@ -16,6 +16,7 @@ import {
   queryAll,
   attributeEntries,
   observeMutations,
+  getAttr,
 } from './common.ts'
 
 export default {
@@ -60,12 +61,12 @@ const importTopLevelElements = async (man: ComponentManager, elArr: Element[], b
     switch (safeNodeName(el)) {
       case 'base':
         el.remove()
-        urlPrefix = el.getAttribute('href') ?? ''
+        urlPrefix = getAttr(el, 'href') ?? ''
         lazy = el.hasAttribute('lazy')
         break
       case 'source':
         el.remove()
-        const src = el.getAttribute('src')
+        const src = getAttr(el, 'src')
         if (src) {
           const ident = man.resolve(urlPrefix + src, base)
           const {name, path} = ident

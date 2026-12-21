@@ -29,6 +29,7 @@ import {
   isUserKey,
   uniqueArr,
   logWarn,
+  getAttr,
 } from '../common.ts'
 import {
   createComputed,
@@ -190,7 +191,7 @@ const makeContextData = (
 ) => {
   const data: DataRecord = {...funcs}
   ObjectEntriesEach(propDefs, ([kebab, [camel, pipe]]) => {
-    data[camel] = pipe(el.getAttribute(kebab))
+    data[camel] = pipe(getAttr(el, kebab))
   })
   return data
 }

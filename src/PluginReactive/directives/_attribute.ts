@@ -10,6 +10,7 @@ import {
   ObjectEntriesEach,
   camelToKebab,
   split,
+  getAttr,
 } from '../../common.ts'
 
 export const _attribute: DirectiveHandler = (
@@ -50,7 +51,7 @@ export const _attribute: DirectiveHandler = (
 
 export const bindClass = (ctx: Context, el: Element, exp: string): undefined => {
   // Store original classes from HTML.  The attribute is used because `className` is not a string on SVG.
-  const originalClasses = split(el.getAttribute('class') ?? '')
+  const originalClasses = split(getAttr(el, 'class') ?? '')
 
   ctx.effect(() => {
     const value = ctx.eval(exp)
@@ -76,7 +77,7 @@ export const bindClass = (ctx: Context, el: Element, exp: string): undefined => 
 
 const bindStyle = (ctx: Context, el: Element & ElementCSSInlineStyle, exp: string): undefined => {
   // Store original inline styles
-  const originalStyle = el.getAttribute('style') || ''
+  const originalStyle = getAttr(el, 'style') || ''
 
   ctx.effect(() => {
     const value = ctx.eval(exp)
