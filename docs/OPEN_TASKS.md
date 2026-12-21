@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,631 raw and 9,489 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,643 raw and 9,491 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -15,7 +15,6 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Wrong result** | | |
-| B11 | `*use` does not stop the old element's directives | 0 / −3 |
 | B14 | An undefined CSS property hides the fallback | +11 / +9 |
 | B15 | Component names with a digit in the first part fail | +16 / +7 |
 | B18 | `@import url(...)` and `@import "x.css"` use the folder of the page | |
@@ -32,14 +31,6 @@ In suggested order within each group.
 | I2–I11 | [Improvements](#improvements) | |
 
 ## Bugs
-
-### B11. `*use` does not stop the old element's directives
-
-After three switches, one change runs the effect of `<template *use="which" ()="...">` four times.  `*await` on the same template also stays on its pending content.
-
-**Cause:** [_use.ts](../src/PluginReactive/directives_branch/_use.ts) walks each new element with the same context.
-
-**Fix:** mount each element in its own context, `ctx.scope(makeElementAs(el, tagName)).mount(el)`, and tear that down on a change.  `mount` clones the element, so check that a component's constructor is not run twice.
 
 ### B14. An undefined CSS property hides the fallback
 
@@ -175,6 +166,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B8** | `.save` of `undefined` breaks the variable for good.  Storage which already has the text `undefined` still needs to be cleared. | `ad960d5` |
 | **B9** | Reordering `*each` rows breaks components inside them, and loses focus | `f12f441` |
 | **B10** | `:key` reads an outer variable of the same name | `4a9c16f` |
+| **B11** | `*use` does not stop the old element's directives | `2d7d10d` |
 | **B12** | Branch directives rerun for variables they do not use | `108a90d` |
 | **B13** | Setting a `.bool` property to `false` makes it `true` | `4a9c16f` |
 | **B16** | A lower-case `<!doctype>` page is registered as a component | `e40344f` |
