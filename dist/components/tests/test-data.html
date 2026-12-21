@@ -126,6 +126,18 @@
   <b %%="[far, same, typeof near].join()"></b>
 </template>
 
+<!-- An effect on the element of a *use.  Only the current element runs it. -->
+<template *com="test-data-use">
+  <meta $which="'test-data-reader'" $value=0>
+  <template *use="which" ()="count(value)"></template>
+
+  <script>
+    export default class extends HTMLElement {
+      count() { this.calls = (this.calls ?? 0) + 1 }
+    }
+  </script>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta $testing=true $given=5 $reader="'test-data-reader'">
 <div *if="testing" hidden>
@@ -134,6 +146,7 @@
   <template *use="reader" class="reader"></template>
   <test-data-function></test-data-function>
   <test-data-scopes></test-data-scopes>
+  <test-data-use></test-data-use>
 </div>
 
 <!-- The component for this is defined after its element is added. -->
@@ -250,6 +263,16 @@ Outside it is <b %%outer></b>
     await wait()
     const changed = texts() === '5,6,changed 5,6,1,10 5,6,2,20 5,outer,undefined'
 
+    const use = this.$querySelector('test-data-use')
+    for (const name of ['test-data-function', 'test-data-reader', 'test-data-function']) {
+      use.$data.which = name
+      await wait()
+    }
+    const calls = use.calls
+    use.$data.value++
+    await wait()
+    const usedOnce = use.calls === calls + 1 && use.$querySelectorAll('test-data-function').length === 1
+
     $data.testing = false
 
     return [
@@ -269,6 +292,7 @@ Outside it is <b %%outer></b>
       ['Replacing a function updates what uses it', replaced],
       ['A nested scope finds the nearest variable of a name', found],
       ['Setting a variable in a nested scope changes the one which it finds', changed],
+      ['An effect on the element of a *use only runs for the current element', usedOnce],
     ]
   }
 </script>

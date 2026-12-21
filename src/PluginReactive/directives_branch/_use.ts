@@ -1,5 +1,6 @@
 import type {
   BranchDirectiveHandler,
+  Context,
 } from '../reference.ts'
 import {
   isString,
@@ -30,12 +31,15 @@ export const _use: BranchDirectiveHandler = (
   }
 
   let current: HTMLElement | undefined
+  // The directives of the current element, which end when it is replaced.
+  let currentCtx: Context | undefined
 
   ctx.effect(() => {
     const value = ctx.eval(exp)
     untracked(() => {
+      currentCtx?.teardown()
       current?.remove()
-      current = undefined
+      current = currentCtx = undefined
 
       if (!isString(value)) {
         return
@@ -59,7 +63,8 @@ export const _use: BranchDirectiveHandler = (
       }
 
       current = makeElementAs(el, tagName)
-      walk(ctx, current)
+      currentCtx = ctx.scope()
+      walk(currentCtx, current)
       el.before(current)
     })
   })
