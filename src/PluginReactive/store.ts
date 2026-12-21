@@ -156,15 +156,10 @@ const createNode = (
 })
 
 const read = (node: StoreNode) => {
-  if (node.flags & (ReactiveFlags.Dirty | ReactiveFlags.Pending)) {
-    if (needsUpdate(node)) {
-      if (update(node) && node.subs) {
-        shallowPropagate(node.subs)
-      }
-    } else {
-      node.flags &= ~ReactiveFlags.Pending
-    }
+  if (needsUpdate(node) && update(node) && node.subs) {
+    shallowPropagate(node.subs)
   }
+  node.flags &= ~ReactiveFlags.Pending
   if (activeSub) {
     link(node, activeSub, cycle)
   }
