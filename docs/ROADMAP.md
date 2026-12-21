@@ -3,11 +3,29 @@
 This document tracks candidate work. Items are not commitments until prioritized with the project owner.
 
 ## Now
-- Add helper fetch directives `+options`, `+headers`, `+cache`, `+credentials`, `+mode`, `+signal`, and `body`.  Non-typical options can be used more verbosely with `+options`.  All of these are applied directly to a context with either <meta> or a container itself.  Any settings cascade to lower contexts.
+
+### Fetch Improvements
+- Add helper fetch directives `+options`, `+headers`, `+cache`, `+credentials`, `+mode`, `+signal`, and `body`.  Non-typical options can be used more verbosely with `+options`.  All of these are applied directly to a context with either `<meta>` or a container itself.  Any settings cascade to lower contexts.
 - Possibly override fetch method per component (if possible), or provide a component instance method that can use the settings of the current component.
 
+Possible syntaxes: 
+
+```html
+<!-- sets all fetch operations for `no-store` cache -->
+<meta &fetch.cache(no-store)>
+<!-- possible shortened form (if the regex could be made simple enough) -->
+<meta &cache(no-store)>
+<!-- sets only get operations for `no-store` cache -->
+<meta &get.cache(no-store)>
+<!-- Allow mod or value based -->
+<meta &get.cache="'no-store'">
+<!-- Is it possible to get dynamic signals working from the store? -->
+<meta &get.cache="cacheSetting">
+```
+
 ## Next
-- TODO
+- Allow for events and fetches or promises to be combined.
+- Allow for multiple events to be assigned to single handler `@[click,hover]="handler"`
 
 ## Later
 - TODO
