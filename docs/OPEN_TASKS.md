@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,643 raw and 9,491 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,659 raw and 9,498 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -16,7 +16,6 @@ In suggested order within each group.
 | --- | --- | --- |
 | **Wrong result** | | |
 | B14 | An undefined CSS property hides the fallback | +11 / +9 |
-| B15 | Component names with a digit in the first part fail | +16 / +7 |
 | B18 | `@import url(...)` and `@import "x.css"` use the folder of the page | |
 | B19 | Text in a style or script which looks like an import is changed | |
 | B20 | `?style` changes the name of a CSS variable with capitals | |
@@ -37,12 +36,6 @@ In suggested order within each group.
 `<meta --color>` sets `--color: undefined` when `color` is undefined, and an empty `--color` when it is `''`, as with `<param $color>` without a value.  In both cases `var(--color, red)` does not use `red`.
 
 **Fix:** in [_cssprop.ts](../src/PluginReactive/directives/_cssprop.ts), use `'initial'` when the value is null, undefined or `''`.  The size was measured without `''`, which is not tested.
-
-### B15. Component names with a digit in the first part fail
-
-`<template *com="h1-title">` logs `Resolve 'h1-title'`.
-
-**Fix:** allow `[a-z][a-z0-9]*` for the first part in both patterns in [common.ts](../src/common.ts).
 
 ### B18. `@import url(...)` and `@import "x.css"` use the folder of the page
 
@@ -169,6 +162,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B11** | `*use` does not stop the old element's directives | `2d7d10d` |
 | **B12** | Branch directives rerun for variables they do not use | `108a90d` |
 | **B13** | Setting a `.bool` property to `false` makes it `true` | `4a9c16f` |
+| **B15** | Component names with a digit in the first part fail | `758ddec` |
 | **B16** | A lower-case `<!doctype>` page is registered as a component | `e40344f` |
 | **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
