@@ -16,7 +16,6 @@ export type EffectFunc =
 
 export interface Context {
   man: ComponentManager
-  ptr: ContextableNode
   // Local receiver registry, shared by every context of one component.
   readonly registry: Registry
   // The directive being set up, as it was written.  Set before each handler is called.
@@ -27,8 +26,10 @@ export interface Context {
   // Mark the start and end of the mounted content.
   start: Comment
   end: Comment
-  mount(anchor: ChildNode): Context
-  scope(el: Element, data?: DataRecord): Context
+  // Put a copy of `el`, or of what is in it if it is a template, before `anchor`.  Once mounted, the content
+  // is only moved there.
+  mount(anchor: ChildNode, el: Element): Context
+  scope(data?: DataRecord): Context
   teardown(): void
 
   onTeardown: (fn: () => void) => void
@@ -37,6 +38,11 @@ export interface Context {
   // calling from outside a directive handler.
   schedule: (fn: () => void, label?: string) => void
   effect: (fn: EffectFunc, label?: string) => void
+  // Run `fn` after setup, and again each time the component is put back in the page.  What it returns runs
+  // when the component is removed.
+  whileConnected: (fn: () => () => void, label?: string) => void
+  // Start or stop what was set up with `whileConnected`, in every context of the component.
+  connectionChanged(): void
   eval: (exp: string | symbol, data?: DataRecord | null) => unknown
   readonly data: DataRecord
   var: StoreAdder

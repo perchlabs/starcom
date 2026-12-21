@@ -45,7 +45,7 @@ export const _if: BranchDirectiveHandler = (
     const i = branches.findIndex(([, exp]) => !exp || ctxRoot.eval(exp))
     if (i !== activeBranchIndex) {
       ctx?.teardown()
-      ctx = branches[i] && ctxRoot.scope(branches[i][0]).mount(anchor)
+      ctx = branches[i] && ctxRoot.scope().mount(anchor, branches[i][0])
       activeBranchIndex = i
     }
   })

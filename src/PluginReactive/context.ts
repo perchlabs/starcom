@@ -6,7 +6,6 @@ import {
 } from '../reference.ts'
 import type {
   Context,
-  ContextableNode,
   DataRecord,
   StoreAdderEntry,
 } from './reference.ts'
@@ -54,16 +53,16 @@ const syncMap: StoreItemRecord = {}
 export const createContext = (
   man: ComponentManager,
   host: HTMLElement,
-  ptr: ContextableNode,
   dataRaw: DataRecord = {},
-): Context => makeContext(man, host, createRegistry(RECEIVER_LOCAL), ptr, dataRaw)
+): Context => makeContext(man, host, createRegistry(RECEIVER_LOCAL), new Set, dataRaw)
 
-// Nested contexts are made by `scope`, which passes down the registry it captured.
+// Nested contexts are made by `scope`, which passes down the registry and the tasks it captured.
 const makeContext = (
   man: ComponentManager,
   host: HTMLElement,
   registry: Registry,
-  ptr: ContextableNode,
+  // What runs while the component is connected, in the order it was set up.  An `*if` comes before its content.
+  tasks: Set<() => void>,
 
   dataRaw: DataRecord = {},
   dataParent: DataRecord = {},
@@ -87,7 +86,6 @@ const makeContext = (
 
   const ctx: Context = {
     man,
-    ptr,
     registry,
 
     start,
@@ -95,12 +93,12 @@ const makeContext = (
 
     data: proxy,
 
-    scope(ptr: Element, dataNew: DataRecord = {}) {
+    scope(dataNew: DataRecord = {}) {
       return makeContext(
         man,
         host,
         registry,
-        ptr,
+        tasks,
 
         dataNew,
         proxy,
@@ -108,7 +106,7 @@ const makeContext = (
       )
     },
 
-    mount(anchor: ChildNode) {
+    mount(anchor: ChildNode, el: Element) {
       untracked(() => {
         if (mounted) {
           const parent = anchor.parentNode!
@@ -129,10 +127,10 @@ const makeContext = (
           // has a parent to put its anchor in.
           let content = new DocumentFragment
           // A template with another branch directive is kept whole, so that the directive runs.
-          if (isTemplateElement(ptr) && !hasBranchDir(ptr)) {
-            content = cloneTemplateContent(ptr)
+          if (isTemplateElement(el) && !hasBranchDir(el)) {
+            content = cloneTemplateContent(el)
           } else {
-            content.append(ptr.cloneNode(true))
+            content.append(el.cloneNode(true))
           }
           walkChildren(ctx, content)
           anchor.before(start, content, end)
@@ -170,9 +168,41 @@ const makeContext = (
     },
 
     effect(fn, label = ctx.label) {
-      ctx.schedule(() => {
-        ctx.onTeardown(createEffect(fn, label))
+      ctx.whileConnected(createEffect(fn, label), label)
+    },
+
+    whileConnected(fn, label = ctx.label) {
+      let stop: (() => void) | undefined
+      const end = () => {
+        stop?.()
+        stop = undefined
+      }
+      const task = () => {
+        if (host.isConnected) {
+          ctx.schedule(() => {
+            // It may have been disconnected, or connected twice, since this was scheduled.
+            if (!stop && host.isConnected) {
+              stop = fn()
+              // It may have torn down its own context.
+              if (dead) {
+                end()
+              }
+            }
+          }, label)
+        } else {
+          end()
+        }
+      }
+      tasks.add(task)
+      ctx.onTeardown(() => {
+        tasks.delete(task)
+        end()
       })
+      task()
+    },
+
+    connectionChanged() {
+      untracked(() => tasks.forEach(task => task()))
     },
 
     onTeardown(fn: () => void) {
@@ -217,7 +247,7 @@ const makeContext = (
         //
         // JSON has no `undefined`, and it would be stored as the text "undefined", which cannot be read
         // again.  An empty text is stored instead, so that the default is used after a reload.
-        createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)
+        createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)()
 
         return [camel, signal, true]
       })

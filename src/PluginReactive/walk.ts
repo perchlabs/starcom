@@ -64,7 +64,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   const defLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
 
   if (isContainer && defLists.flat().length) {
-    ctx = ctx.scope(el)
+    ctx = ctx.scope()
   }
 
   // At this point nothing has been changed yet.

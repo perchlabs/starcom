@@ -112,7 +112,7 @@ export const _each: BranchDirectiveHandler = (
           ctx.data[k] = data[k]
         }
       } else {
-        ctx = ctxRoot.scope(el, data)
+        ctx = ctxRoot.scope(data)
       }
       nextKeyMap.set(key, ctx)
       return ctx
@@ -134,7 +134,7 @@ export const _each: BranchDirectiveHandler = (
         const ctx = nextCtxs[i]
         if (ctx.end.parentNode || added.has(ctx)) {
           if (ctx.end.nextSibling !== ref) {
-            ctx.mount(ref)
+            ctx.mount(ref, el)
           }
           ref = ctx.start
         }
