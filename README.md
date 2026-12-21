@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.9k` minified
-- `9.6k` gzipped
+- `19.1k` minified
+- `9.3k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -46,6 +46,15 @@ For the event lifecycle use the element callbacks `attributeChangedCallback`, `c
 </template>
 ```
 
+Moving a component in one step, such as with `append`, keeps its state and does not run `connectedCallback` or `disconnectedCallback`.  Use `connectedMoveCallback` to react to a move.
+
+A component which is removed and put back later keeps its data and its elements.  Its effects stop while it is away.  When it is back, an effect only runs again if the data which it reads has changed, so a request such as `*post` is not sent twice.
+
+- An effect with a cleanup, such as `().once="() => { start(); return stop }"`, always runs again, because its cleanup ran when the component was removed.
+- An effect made with `this.$effect` ends when the component is removed.  Make it in `connectedCallback`, which runs again.
+
+Hiding a component with `?hidden` also keeps its state, but its effects keep running.
+
 ### App
 
 Create an immediately executed component app with an empty `*com` attribute.
@@ -82,8 +91,8 @@ Element IDs are sandboxed via shadow dom.
 | ------ | ----------- |
 | [`$`](#reactive-data) | reactive data |
 | [`@`](#event-handler) | event handler |
-| [`%%`](#print-clean-text)<br>[`$%%`](#print-clean-text) | text (clean text) |
-| [`!!`](#print-raw-html)<br>[`$!!`](#print-raw-html) | html (unescaped HTML) |
+| [`%%`](#print-clean-text) | text (clean text) |
+| [`!!`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
 | [`?`](#parameters) | parameter (offers special case ?class and ?style) |
 | [`()`](#reactive-effect) | effect runner |
@@ -113,6 +122,27 @@ If normal directives are used on a `<meta>` [void element](https://developer.moz
 ```html
 <div @click="alert('here')">here</div>
 <div @click="() => alert('there')">there</div>
+```
+
+Use the `.once` modifier to only handle the first event.
+
+```html
+<button @click.once="alert('only once')">Click me</button>
+```
+
+Use `.debounce` to wait until the events stop, and then only handle the last one.  Use `.throttle` to handle the first event and ignore the ones which follow it for a while.  Both take the time to wait in milliseconds, which is 250 by default.
+
+```html
+<input @input.debounce(300)="search($event.target.value)">
+<button @click.throttle(1000)="save()">Save</button>
+```
+
+A debounced handler runs after the event has finished, so `$event.preventDefault()` has no effect in it.
+
+Event names are always kebab-case, so `@my-event` handles an event named `my-event`.
+
+```html
+<my-component @my-event="save($event.detail)"></my-component>
 ```
 
 ### Reactive Data
@@ -158,6 +188,21 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 
 ### Text Handling
 
+`%%` and `!!` print after the existing content of their element.  On a `<meta>` they print in its place instead.
+
+| Modifier | Description |
+| -------- | ----------- |
+| `.append` | print after the existing content (default) |
+| `.prepend` | print before the existing content |
+| `.replace` | remove the existing content, including its directives |
+| `.once` | print the first value and ignore later changes |
+
+`.append`, `.prepend` and `.replace` are ignored on a `<meta>`.  An element can have more than one text directive.
+
+```html
+<div $name="'world'" %%name>Hello </div>
+```
+
 #### Print clean text
 
 ```html
@@ -165,9 +210,8 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 ```
 
 ```html
-<!-- Declare and print in one directive -->
-<div $%%count="0"></div>
-<div @click="count++">Increment</div>
+<!-- Declare and print on one element -->
+<div $count="0" %%count @click="count++"></div>
 ```
 
 ```html
@@ -178,11 +222,6 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 
 ```html
 <div $val="'<div>hello</div>'" !!val></div>
-```
-
-```html
-<!-- Assign to default Symbol.  Print default Symbol -->
-<div $="'<div>hello</div>'" !!></div>
 ```
 
 ```html
@@ -225,6 +264,12 @@ Add component object properties and html attributes with `<param>` [void element
 </script>
 ```
 
+Use the `.once` modifier to run an effect a single time and ignore later changes.
+
+```html
+<meta $count=5 ().once="console.log(`count started at: ${count}`)">
+```
+
 ### CSS Custom Properties
 
 It's possible to bridge the gap between JS and CSS using `--` and `$--` directives to pass reactive data to CSS using [CSS Custom Properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties).
@@ -265,7 +310,7 @@ Declare a receiver with `#name` (local to the component) or `##name` (global to 
 <meta |%%count="#count-box">
 <span #count-box></span>
 
-<!-- Use .append or .prepend instead of replacing the content -->
+<!-- Use .append or .prepend to add each new value instead of replacing the content -->
 <meta $line.calc="() => `<li>${count}</li>`" |!!line.append="#log">
 <ul #log></ul>
 ```
@@ -282,6 +327,8 @@ Global receivers can be reached from any component.  An unnamed pipe sends the d
 </template>
 ```
 
+Use the `.once` modifier to only send the first value.
+
 A receiver that appears later (or reappears with `*if`) receives the latest value.  If several receivers share a name, the newest one receives.
 
 ### Branch Directives
@@ -289,7 +336,7 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 - [*if](#conditionals) and (`*else`, `*else-if`)
 - [Promises and Fetch](#promises-and-fetch) (`*await`, `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete`) and (`*then` `*catch`)
 - [*each](#loop-iteration)
-- [*as](#dynamic-element-creation)
+- [*use](#dynamic-component-creation)
 
 ### Conditionals
 
@@ -311,7 +358,23 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 
 <meta $arr="['a', 'b', 'c']">
 <div *each="c in arr" %%c></div>
+
+<!-- Name the index (default `index`).  For an object, the second name is the key and a third is the index. -->
+<div *each="c, i in arr" %%="`${i}: ${c}`"></div>
+<div *each="(value, key, i) in {x: 1, y: 2}" %%="`${i}. ${key} = ${value}`"></div>
 ```
+
+When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `:key` expression when one is given.  With a key, a reordered row moves with its item.  Focus is only kept in browsers which support [moveBefore](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore).
+
+```html
+<meta $todos="[{id: 1, text: 'one'}, {id: 2, text: 'two'}]">
+<button @click="todos = [...todos].reverse()">Reverse</button>
+<label *each="todo in todos" :key="todo.id">
+  <meta %%="todo.text"> <input>
+</label>
+```
+
+A variable made on the row element, such as `$up="c.toUpperCase()"`, keeps its first value when its row is kept.  Use `$up.calc="() => c.toUpperCase()"` for a value which stays up to date.
 
 ### Promises and Fetch
 
@@ -335,17 +398,23 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 
 `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `!!` raw html directive can be used to print it.
 
-**Note**: More features such as OOB (out-of-band) html fragment placement, and event handling initiators will be coming later.  For the moment this is merely a proof of concept that Svelte-like and HTMX-like syntax can coexist by using unnamed default store values.
-
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->
 <!-- !! prints raw html from the default store value -->
 <div *get="/content.html" !!></div>
 ```
 
-#### Dynamic Element Creation
+A response with an error status (any status outside 200-299) goes to `*catch` with the `Response` as its value.  A network failure also goes to `*catch`, but its value is an `Error`, which has no `status`.  Without a `*catch` nothing is shown and the error is logged to the console.
 
-`*as` allows for a dynamic tag to be defined based upon a store value.
+```html
+<div *get="/content.html">Loading</div>
+<div *then="res" !!res></div>
+<div *catch="err">Failed: <meta %%="err.status"> <meta !!err></div>
+```
+
+#### Dynamic Component Creation
+
+`*use` creates a component whose name or path comes from a store value.
 
 ```html
 <dyn-amic name="my-other-component"></dyn-amic>
@@ -353,7 +422,7 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 <template *com="dyn-amic">
   <param $name>
 
-  <template *as="name"></template>
+  <template *use="name"></template>
 </template>
 ```
 
@@ -363,7 +432,7 @@ You can use the `source` tag inside of any component to declaratively import com
 
 ```html
 <template *com="my-component">
-  <source src="/components/other-component.html">
+  <source src="/components/other-component">
 
   <header>Content</header>
   <other-component></other-component>
@@ -376,7 +445,11 @@ You can use the `source` tag inside of any component to declaratively import com
 <div>This is another component.</div>
 ```
 
-You may use an [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) for component paths.  All paths are resolved with [import.meta.resolve](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import.meta/resolve).
+A path without an extension is a `.html` file.  You may also write the extension.  A path which ends with `/` is a [directory](#importing-components-as-directory).
+
+You may use an [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) for component paths.
+
+Paths which start with `./` or `../` are relative to the component file they are used in, or to the page when the component is not from a file.  This also applies to `this.$import('./other-component')`.
 
 Use a `base` element to reduce redundancy.  Settings on `base` are sticky until the next `base`.
 
@@ -388,10 +461,10 @@ Use a `base` element to reduce redundancy.  Settings on `base` are sticky until 
 }</script>
 
 <template *com>
-  <source src="@com/widget-component-one.html">
+  <source src="@com/widget-component-one">
   <base href="@com/">
-  <source src="widget-component-two.html">
-  <source src="widget-component-three.html">
+  <source src="widget-component-two">
+  <source src="widget-component-three">
 
   <widget-component-one></widget-component-one>
   <widget-component-two></widget-component-two>
@@ -409,10 +482,10 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
 }</script>
 
 <template *com>
-  <source src="widget-component-one.html" lazy>
+  <source src="widget-component-one" lazy>
   <base href="@com/" lazy>
-  <source src="widget-component-two.html">
-  <source src="widget-component-three.html">
+  <source src="widget-component-two">
+  <source src="widget-component-three">
 
   <widget-component-one></widget-component-one>
   <widget-component-two></widget-component-two>
@@ -422,18 +495,18 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
 
 ### Importing Components As Directory
 
-Components can be specified as directory by using suffix `.starcom`.  This is useful for bundling libraries, themes and data files into an easily redistributable component.
+A component can be a directory.  End its path with `/` to import it.  This is useful for bundling libraries, themes and data files into an easily redistributable component.
 
 ```html
 <template *com>
-  <!-- To specify a component directory end with .starcom -->
-  <source src="/components/complex-component.starcom">
+  <!-- The `/` at the end makes it a directory. -->
+  <source src="/components/complex-component/">
 </template>
 ```
 
-The component will be a `.html` file with the same name as the `.starcom` directory.
+The component is a `.html` file with the same name as its directory.
 ```
-@com/complex-component.starcom/
+@com/complex-component/
 +-- complex-component.html
 +-- important_library.js
 +-- data_theme.css
@@ -441,7 +514,7 @@ The component will be a `.html` file with the same name as the `.starcom` direct
 ```
 
 ```html
-<!-- /components/complex-component.starcom/complex-component.html -->
+<!-- /components/complex-component/complex-component.html -->
 
 <header>This component does a lot of complicated things.</header>
 <main></main>
@@ -462,6 +535,24 @@ The component will be a `.html` file with the same name as the `.starcom` direct
   @import "./data_theme.css";
 </style>
 ```
+
+### Inlining Component Files
+
+A server can put component files into the page, which saves a request for each one.  Set `*com` to the path of the file and use its contents as the template.
+
+```html
+<template *com="/components/nested-directory/my-component.html">
+  <!-- Contents of the file -->
+  <script>
+    // Imports /components/nested-directory/library.js
+    import lib from './library.js'
+  </script>
+</template>
+```
+
+The component is named `my-component` and works as if it had been loaded from that path.  A `source` tag for the same file does not fetch it again.  Paths without an extension, directories (`/`) and [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) paths can be used too.
+
+In a template without a path, relative imports are resolved against the page, or against the component file which the template is in.
 
 ### Advanced Examples
 

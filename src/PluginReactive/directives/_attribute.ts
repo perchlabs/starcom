@@ -6,11 +6,11 @@ import { DIR_EXP, DIR_KEBAB } from '../../reference.ts'
 import {
   isObject,
   isString,
-  isBoolean,
   ArrayFrom,
   ObjectEntriesEach,
   camelToKebab,
   split,
+  getAttr,
 } from '../../common.ts'
 
 export const _attribute: DirectiveHandler = (
@@ -27,105 +27,75 @@ export const _attribute: DirectiveHandler = (
 
   // Special handling for 'class' attribute
   if (attrName === 'class') {
-    return bindClass(ctx, el as HTMLElement, exp)
+    return bindClass(ctx, el, exp)
   }
 
   // Special handling for 'style' attribute
   if (attrName === 'style') {
-    return bindStyle(ctx, el as HTMLElement, exp)
+    return bindStyle(ctx, el as Element & ElementCSSInlineStyle, exp)
   }
 
   // General attribute binding
   const exprReal = exp || attrName
   ctx.effect(() => {
-    try {
-      const value = ctx.eval(exprReal)
+    const value = ctx.eval(exprReal)
 
-      // Handle boolean attributes (disabled, checked, readonly, etc.)
-      if (isBoolean(value)) {
-        if (value) {
-          el.setAttribute(attrName, '')
-        } else {
-          el.removeAttribute(attrName)
+    // False, null and undefined remove the attribute.  Other values set it, including 0 and ''.
+    if (value == null || value === false) {
+      el.removeAttribute(attrName)
+    } else {
+      el.setAttribute(attrName, value === true ? '' : `${value}`)
+    }
+  })
+}
+
+export const bindClass = (ctx: Context, el: Element, exp: string): undefined => {
+  // Store original classes from HTML.  The attribute is used because `className` is not a string on SVG.
+  const originalClasses = split(getAttr(el, 'class') ?? '')
+
+  ctx.effect(() => {
+    const value = ctx.eval(exp)
+
+    // Start with original classes
+    const classes = new Set(originalClasses)
+
+    if (isObject(value)) {
+      ObjectEntriesEach(value, ([cls, condition]) => {
+        if (condition) {
+          classes.add(cls)
         }
-      }
-      // Handle null/undefined - remove attribute
-      else if (value == null) {
-        el.removeAttribute(attrName)
-      }
-      // Normal attribute value
-      else if (value) {
-        el.setAttribute(attrName, `${value}`)
-      }
-    } catch (e) {
-      console.error(`[:${attrName}] `, e)
+      })
+    } else if (isString(value)) {
+      // String (from ternary or direct expression): "bg-blue text-white"
+      split(value).forEach(c => classes.add(c))
     }
+
+    // Apply the final class list
+    el.setAttribute('class', ArrayFrom(classes).join(' '))
   })
 }
 
-export const bindClass = (ctx: Context, el: HTMLElement, exp: string): undefined => {
-  // if (!exp) {
-  //   return
-  // }
-
-  // Store original classes from HTML
-  const originalClasses = split(el.className)
-
-  ctx.effect(() => {
-    try {
-      const value = ctx.eval(exp)
-
-      // Start with original classes
-      const classes = new Set(originalClasses)
-
-      if (isObject(value)) {
-        ObjectEntriesEach(value, ([cls, condition]) => {
-          if (condition) {
-            classes.add(cls)
-          }
-        })
-      } else if (isString(value)) {
-        // String (from ternary or direct expression): "bg-blue text-white"
-        split(value).forEach(c => classes.add(c))
-      }
-
-      // Apply the final class list
-      el.className = ArrayFrom(classes).join(' ')
-    } catch (e) {
-      console.error('[:class] ', e)
-    }
-  })
-}
-
-const bindStyle = (ctx: Context, el: HTMLElement, exp: string): undefined => {
-  // if (!exp) {
-  //   return
-  // }
-
+const bindStyle = (ctx: Context, el: Element & ElementCSSInlineStyle, exp: string): undefined => {
   // Store original inline styles
-  const originalStyle = el.getAttribute('style') || ''
+  const originalStyle = getAttr(el, 'style') || ''
 
   ctx.effect(() => {
-    try {
-      const value = ctx.eval(exp)
+    const value = ctx.eval(exp)
 
-      // Restore original styles first
-      el.setAttribute('style', originalStyle)
+    // Restore original styles first
+    el.setAttribute('style', originalStyle)
       
-      if (isString(value)) {
-        // String: "color: red; font-size: 14px"
-        el.style.cssText = `${originalStyle}; ${value}`
-      } else if (isObject(value)) {
-        // Object: { color: 'red', fontSize: '14px' }
-        ObjectEntriesEach(value, ([prop, val]) => {
-          if (val != null) {
-            // Convert camelCase to kebab-case (fontSize -> font-size)
-            el.style.setProperty(camelToKebab(prop), `${val}`)
-          }
-        })
-      }
-    } catch (e) {
-      console.error('[:style] ', e)
+    if (isString(value)) {
+      // String: "color: red; font-size: 14px"
+      el.style.cssText = `${originalStyle}; ${value}`
+    } else if (isObject(value)) {
+      // Object: { color: 'red', fontSize: '14px' }
+      ObjectEntriesEach(value, ([prop, val]) => {
+        if (val != null) {
+          // Convert camelCase to kebab-case (fontSize -> font-size)
+          el.style.setProperty(camelToKebab(prop), `${val}`)
+        }
+      })
     }
   })
 }

@@ -3,7 +3,7 @@ import type {
   BranchDirectiveHandler,
   WalkableReturn,
 } from '../reference.ts'
-import { nextWalkable, parentAndAnchor } from '../utils.ts'
+import { nextWalkable, swapForAnchor } from '../utils.ts'
 import { pullAttr } from '../../common.ts'
 
 type Branch = [
@@ -34,43 +34,20 @@ export const _if: BranchDirectiveHandler = (
     }
   }
 
-  let [parent, anchor] = parentAndAnchor(el)
-  if (!parent) {
-    return
-  }
   const next = nextWalkable(el)
-  el.remove()
+  const anchor = swapForAnchor(el)
 
   let ctx: Context | undefined
   let activeBranchIndex: number = -1
 
-  const removeActiveContext = () => {
-    if (ctx) {
-      parent.insertBefore(anchor, ctx.start)
-      ctx.teardown()
-      ctx = undefined
-    }
-  }
-
   ctxRoot.effect(() => {
-    for (let i = 0; i < branches.length; i++) {
-      const [el, exp] = branches[i]
-      if (!exp || ctxRoot.eval(exp)) {
-        if (i !== activeBranchIndex) {
-          removeActiveContext()
-          ctx = ctxRoot.scope(el).mount(parent, anchor)
-
-          anchor.remove()
-          activeBranchIndex = i
-        }
-        return
-      }
+    // -1 when no branch matches.
+    const i = branches.findIndex(([, exp]) => !exp || ctxRoot.eval(exp))
+    if (i !== activeBranchIndex) {
+      ctx?.teardown()
+      ctx = branches[i] && ctxRoot.scope().mount(anchor, branches[i][0])
+      activeBranchIndex = i
     }
-    // no matched branch.
-    activeBranchIndex = -1
-    removeActiveContext()
-  }, () => {
-    // parent = null
   })
 
   return next

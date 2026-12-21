@@ -1,8 +1,9 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
-import { DIR_FULL } from '../../reference.ts'
 import { registryFor } from '../registry.ts'
+import type { Receiver } from '../registry.ts'
+import { untracked } from '../store.ts'
 import { logWarn } from '../../common.ts'
 
 // Receiver directives `#name` (local) and `##name` (global).
@@ -22,21 +23,21 @@ export const _receiver: DirectiveHandler = (
   ],
 ) => {
   if (!kebab) {
-    logWarn(`Receiver '${full}' requires a name`)
+    logWarn(`[${full}] no name`)
     return
   }
   if (exp) {
-    logWarn(`Receiver '${full}' value '${exp}' is ignored`)
+    logWarn(`[${full}] value ignored`)
   }
   if (el.id && el.id !== kebab) {
-    logWarn(`Receiver '${full}' replaces id '${el.id}'`)
+    logWarn(`[${full}] replaces id '${el.id}'`)
   }
   el.id = kebab
 
-  ctx.onTeardown(registryFor(ctx, op).register(kebab, el))
-}
+  // The content gets its own context, so that a pipe can replace it without stopping the receiver.
+  ctx.content = ctx.scope()
 
-// Receivers are not allowed on `<meta>` elements because they are removed after being walked.
-export const _receiverMeta: DirectiveHandler = (_ctx, _el, def) => {
-  logWarn(`Receiver '${def[DIR_FULL]}' is ignored on <meta>`)
+  // The same receiver is registered each time, so that a pipe knows what it already has.
+  const receiver: Receiver = [el, ctx.content]
+  ctx.effect(() => untracked(() => registryFor(ctx, op).register(kebab, receiver)))
 }

@@ -1,0 +1,142 @@
+<!--
+  A long `*each` list is added in parts, so that the browser can paint in between.  The first part is
+  there right after the change, and the others must follow without missing, repeating or mixing up rows.
+-->
+<meta
+  $items="[]"
+  $open="true"
+>
+
+<div *if="open" class="list">
+  <i *each="item in items" :key="item" %%item></i>
+</div>
+Rows: <b %%="items.length"></b>
+
+<script>
+  const DELAY = 200
+  const TOTAL = 3000
+
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+
+  const range = (from, to) => Array.from({length: to - from}, (_, i) => from + i)
+
+  export async function run() {
+    const {$data} = this
+    const getRows = () => [...this.$querySelectorAll('.list > i')]
+
+    // Wait until no rows are added or removed anymore.
+    const settle = async () => {
+      let before
+      do {
+        before = getRows().length
+        await wait()
+      } while (getRows().length !== before)
+    }
+
+    const shows = items => {
+      const rows = getRows()
+      return rows.length === items.length && rows.every((row, i) => row.textContent === `${items[i]}`)
+    }
+
+    const clear = async () => {
+      $data.items = []
+      await settle()
+    }
+
+    $data.open = true
+    await clear()
+
+    $data.items = range(0, 19)
+    const short = getRows().length === 19
+    await clear()
+
+    // Counts the parts in which the long list is added.  The observer is called once for each.
+    const long = range(0, TOTAL)
+    const countParts = async (items, onPart) => {
+      let parts = 0
+      const observer = new MutationObserver(() => {
+        parts++
+        onPart?.()
+      })
+      observer.observe(this.$querySelector('.list'), {childList: true})
+      $data.items = items
+      await settle()
+      observer.disconnect()
+      return parts
+    }
+
+    // Browsers round their clock, so a part can seem to take no time.  Here it always does.
+    performance.now = () => 0
+    const partsWithoutClock = await countParts(long)
+    await clear()
+
+    // Painting a long list is slow, which must not make the parts smaller.  Here only the time between
+    // two parts passes, so each one can be larger than the last.
+    let time = 0
+    performance.now = () => time
+    const partsWithSlowPaint = await countParts(range(0, 300), () => time += 40)
+    // Uncovers the original again.
+    delete performance.now
+    await clear()
+
+    const parts = await countParts(long)
+    const complete = shows(long)
+    await clear()
+
+    $data.items = long
+    const first = getRows()
+    await settle()
+    const firstStay = getRows().slice(0, 20).every((row, i) => row === first[i])
+
+    // New rows at the top are added in parts too, and the old ones stay.
+    const last = getRows().at(-1)
+    const longer = [...range(-TOTAL, 0), ...long]
+    $data.items = longer
+    const firstOnTop = getRows().length
+    await settle()
+    const onTop = firstOnTop === TOTAL + 20 && shows(longer) && getRows().at(-1) === last
+    await clear()
+
+    // Change the list while most of its rows are still missing.
+    $data.items = long
+    const changed = [...range(TOTAL, TOTAL + 100), ...range(0, 200).reverse()]
+    $data.items = changed
+    await settle()
+    const replaced = shows(changed)
+    await clear()
+
+    // Remove the list while most of its rows are still missing.
+    const list = this.$querySelector('.list')
+    $data.items = long
+    $data.open = false
+    await settle()
+    const removed = !getRows().length && !list.querySelector('i')
+    $data.items = []
+    $data.open = true
+
+    return [
+      ['A short list is added at once', short],
+      ['A long list starts with its first 20 rows', first.length === 20 && firstStay],
+      ['The other rows are added in several parts', parts > 2],
+      ['They are too when the clock shows no time passing', partsWithoutClock > 2],
+      ['The parts do not shrink when painting is slow', partsWithSlowPaint < 5],
+      ['All rows are there in the end, in order', complete],
+      ['Rows added at the top come in parts and keep the old rows', onTop],
+      ['Changing the list in between leaves only the new rows', replaced],
+      ['Removing the list in between stops adding rows', removed],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .list {
+    height: 5rem;
+    overflow: auto;
+  }
+  i {
+    margin-right: 0.3rem;
+  }
+</style>

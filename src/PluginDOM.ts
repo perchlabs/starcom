@@ -8,60 +8,58 @@ import {
   SYS_CODE,
 } from './reference.ts'
 import {
-  isElement,
   createElement,
   isValidComponentName,
   queryAll,
   isTemplateElement,
   observeMutations,
+  logError,
+  getAttr,
 } from './common.ts'
 
 export default {
   async start(man: ComponentManager) {
-    await processTemplates(man, queryForTemplates(document))
-
-    observeMutations(document, muts =>
+    // Watch first, so that a template which is added while the others are processed is not missed.
+    observeMutations(document, el =>
       processTemplates(man,
-        [...muts].
-        flatMap(v => [...v.addedNodes]).
-        filter(isElement).
-        flatMap(el =>
-          isTemplateElement(el) && el.hasAttribute(SYS_CODE)
-          ? el
-          : queryForTemplates(el)
-        )
+        isTemplateElement(el) && el.hasAttribute(SYS_CODE)
+        ? [el]
+        : queryForTemplates(el)
       )
     )
+
+    await processTemplates(man, queryForTemplates(document))
   },
 
-  async parse({man, frag}: PluginParseParams) {
-    await processTemplates(man, queryForTemplates(frag))
+  async parse({man, def, frag}: PluginParseParams) {
+    await processTemplates(man, queryForTemplates(frag), def.path)
   },
 } as Plugin
 
 
 const queryForTemplates = (root: QueryableRoot) => queryAll<HTMLTemplateElement>(root, `template[${CSS.escape(SYS_CODE)}]`)
 
-const templateHandler = (
-  tplArr: HTMLTemplateElement[],
-  fn: (tpl: HTMLTemplateElement) => Promise<void>,
-) => Promise.all(tplArr.map(tpl => fn(tpl)))
-
 const processTemplates = async (
   man: ComponentManager,
   tplArr: HTMLTemplateElement[],
-) => templateHandler(tplArr, async (tpl) => {
-  const ref = tpl.getAttribute(SYS_CODE)
+  // Of the component which the templates are in.
+  path?: string,
+) => Promise.all(tplArr.map(async tpl => {
+  // One broken component must not stop the others, or the ones which are added later.
+  try {
+    const ref = getAttr(tpl, SYS_CODE)
 
-  if (ref) {
-    tpl.remove()
-    const method = isValidComponentName(ref) ? man.define : man.get
-    await method(ref, tpl)
-  } else {
-    // Annonymous bootstrap app
-    const ident = await man.define(null, tpl)
-    if (ident) {
-      tpl.replaceWith(createElement(ident.name))
+    if (ref) {
+      tpl.remove()
+      await (isValidComponentName(ref) ? man.define(ref, tpl, path) : man.get(ref, tpl, path))
+    } else {
+      // Annonymous bootstrap app
+      const ident = await man.define(null, tpl, path)
+      if (ident) {
+        tpl.replaceWith(createElement(ident.name))
+      }
     }
+  } catch (e) {
+    logError(e)
   }
-})
+}))

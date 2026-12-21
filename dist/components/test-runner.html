@@ -1,0 +1,221 @@
+<!--
+  Lists the tests which are given as `<source src="..." title="...">`, and runs them one at a time so
+  that they cannot disturb each other.
+
+  A test is a component with a `run` method.  It returns its checks as `[label, passed]`, and can show
+  something to try by hand.  Each run uses a new element, and `run` is called as soon as it is ready.
+-->
+<slot></slot>
+
+<meta
+  $tests="[]"
+  $current="''"
+  $selected.save="''"
+  $running-all=false
+  $shown.calc="() => tests.find(test => test.name === current)"
+  $all-checks.calc="() => tests.flatMap(test => test.checks)"
+  $passed-count.calc="() => allChecks.filter(([, passed]) => passed).length"
+>
+
+<nav>
+  <header>
+    <button @click="runningAll ? stop() : runAll()" %%="runningAll ? 'Stop' : 'Run all'"></button>
+    <b *if="allChecks.length" ?class="passedCount === allChecks.length ? 'pass' : 'fail'"
+      %%="`${passedCount} / ${allChecks.length} passed`"></b>
+  </header>
+
+  <template *each="test in tests" :key="test.name">
+    <button ?class="`test ${test.state}`" ?aria-pressed="`${test.name === current}`" @click="choose(test.name)">
+      <span class="icon" %%="{running: '…', pass: '✓', fail: '✗'}[test.state] ?? '○'"></span>
+      <span %%="test.title"></span>
+      <span *if="test.checks.length" class="count"
+        %%="`${test.checks.filter(([, passed]) => passed).length} / ${test.checks.length}`"></span>
+    </button>
+    <!-- Stays in the list while the next tests run. -->
+    <div class="fail failed" *each="[label] in test.checks.filter(([, passed]) => !passed)" %%label></div>
+  </template>
+</nav>
+
+<main>
+  <p *if="!shown">Choose a test, or run them all.</p>
+  <h3 *else %%="shown.title"></h3>
+
+  <ul *if="shown?.checks.length">
+    <li *each="[label, passed] in shown.checks" ?class="passed ? 'pass' : 'fail'">
+      <span class="icon" %%="passed ? '✓' : '✗'"></span>
+      <span class="label" %%label></span>
+    </li>
+  </ul>
+  <p *else-if="shown?.state === 'running'">Running…</p>
+
+  <template *use="current"></template>
+</main>
+
+<script>
+  const LIMIT = 15_000
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+  export default class extends HTMLElement {
+    // Changes when a run is stopped, so that an older one can see that it must not go on.
+    #run = 0
+
+    async connectedCallback() {
+      const {$data} = this
+      const sources = await this.$import(this.$querySelector('slot'))
+      $data.tests = sources.map(({ident, attributes}) =>
+        ({name: ident.name, title: attributes.title ?? ident.name, state: '', checks: []}))
+
+      if ($data.tests.some(({name}) => name === $data.selected)) {
+        this.choose($data.selected)
+      }
+    }
+
+    disconnectedCallback() {
+      this.#run++
+    }
+
+    choose(name) {
+      this.stop()
+      this.$data.selected = name
+      this.#runTests([name])
+    }
+
+    async runAll() {
+      const {$data} = this
+      this.stop()
+      $data.tests.forEach(({name}) => this.#update(name, {state: '', checks: []}))
+      $data.runningAll = true
+      await this.#runTests($data.tests.map(({name}) => name))
+    }
+
+    stop() {
+      const {$data} = this
+      this.#run++
+      $data.runningAll = false
+      $data.tests.forEach(({name, state}) => state === 'running' && this.#update(name, {state: ''}))
+    }
+
+    async #runTests(names) {
+      const {$data} = this
+      const run = this.#run
+
+      for (const name of names) {
+        this.#update(name, {state: 'running', checks: []})
+        // Removes the element of the last run, also when it is the same test.
+        $data.current = ''
+        await wait(20)
+        if (run === this.#run) {
+          $data.current = name
+          const checks = await Promise.race([
+            this.#runTest(name),
+            wait(LIMIT).then(() => [['The test did not finish', false]]),
+          ])
+          if (run === this.#run) {
+            this.#update(name, {checks, state: checks.every(([, passed]) => passed) ? 'pass' : 'fail'})
+          }
+        }
+        if (run !== this.#run) {
+          return
+        }
+      }
+      $data.runningAll = false
+    }
+
+    async #runTest(name) {
+      try {
+        // Its file is loaded when the element is added.
+        await customElements.whenDefined(name)
+        await wait(0)
+        return await this.$querySelector(name).run()
+      } catch (e) {
+        return [[`The test stopped with an error: ${e}`, false]]
+      }
+    }
+
+    #update(name, changes) {
+      const {$data} = this
+      $data.tests = $data.tests.map(test => test.name === name ? {...test, ...changes} : test)
+    }
+  }
+</script>
+
+<style>
+  :host {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+  slot {
+    display: none;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 0.8rem;
+    & > button {
+      width: 6rem;
+      padding: 0.4rem;
+      font-weight: bold;
+    }
+  }
+  .test {
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+    margin-top: 0.3rem;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    &:hover, &[aria-pressed="true"] {
+      background: azure;
+    }
+    &[aria-pressed="true"] {
+      border-color: blue;
+    }
+  }
+  .count {
+    margin-left: auto;
+  }
+  .icon {
+    width: 1em;
+  }
+  .pass > .icon, .pass > .count, b.pass {
+    color: green;
+  }
+  .fail > .icon, .fail > .count, .fail > .label, b.fail, .failed {
+    color: red;
+  }
+  .failed {
+    margin: 0.3rem 0 0.3rem 2.1rem;
+  }
+  main {
+    padding: 0.8rem 1rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    & > p {
+      margin: 0;
+    }
+    & > h3 {
+      margin: 0 0 0.6rem;
+    }
+    & > ul {
+      margin: 0 0 1.2rem;
+      padding: 0;
+      list-style: none;
+      & > li {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 0.3rem;
+      }
+    }
+  }
+</style>

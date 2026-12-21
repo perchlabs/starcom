@@ -1,9 +1,9 @@
 <param $name>
 
-<source src="@com/highlight-article.starcom">
-<source src="@com/raw-printer.html">
+<source src="@com/highlight-article/">
+<source src="@com/raw-printer">
 
-<template *as="name"></template>
+<template *use="name"></template>
 
 <highlight-article *if="name">
   <raw-printer ?name></raw-printer>

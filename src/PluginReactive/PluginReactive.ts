@@ -5,7 +5,6 @@ import type {
   WebComponentConstructor,
   Plugin,
   PluginDefineParams,
-  PluginCallbackBuilderParams,
   ComponentParams,
   // AttributeChangedCallback,
   // ConnectedCallback,
@@ -24,32 +23,38 @@ import {
 } from '../reference.ts'
 import {
   isFunction,
-  ArrayFrom,
   ObjectAssign,
   ObjectKeys,
   ObjectEntriesEach,
   isUserKey,
   uniqueArr,
   logWarn,
+  getAttr,
 } from '../common.ts'
 import {
-  computed as $computed,
-  signal as $signal,
+  createComputed,
+  createSignal as $signal,
   trigger as $trigger,
-} from './alien-signals'
+} from './store.ts'
 import {
   ObjectDefineProperty,
+  ObjectDescriptors,
 } from '../common.ts'
-import { createContext } from './context.ts'
+import { createRootContext } from './context.ts'
 import { evaluate } from './expression.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
 const FunctionsIndex = Symbol()
 const PropsIndex = Symbol()
+
+//////////////////////////
 // Instance constants.
-const ContextIndex = Symbol()
+//////////////////////////
 const DataIndex = '$data'
+const ContextIndex = Symbol()
+// Of one connection, for `$effect`, because `connectedCallback` runs again when the element is put back.
+const ConnectionIndex = Symbol()
 
 // const PROP_REFLECT_DEFAULT = true
 
@@ -61,16 +66,14 @@ export default {
 
     // From user custom prototype.
     const funcs: FunctionRecord = {}
-    Object.getOwnPropertyNames(rawProto)
-      .filter(isUserKey)
-      .forEach(k => {
-        const v = rawProto[k]
-        if (isFunction(v)) {
-          funcs[k] = v
-        }
-      })
+    // Descriptors are used because reading a getter here would run it without an element.
+    ObjectEntriesEach(ObjectDescriptors(rawProto), ([k, {value}]) => {
+      if (isUserKey(k) && isFunction(value)) {
+        funcs[k] = value
+      }
+    })
 
-    const propDefs = parseParams(funcs, params)
+    const propDefs = parseParams(params)
     ObjectAssign(Upgrade, {
       [FunctionsIndex]: funcs,
       [PropsIndex]: propDefs,
@@ -101,67 +104,78 @@ export default {
     })
 
     ObjectAssign(proto, {
-      $computed,
+      $computed: <T>(fn: (prev?: T) => T) => createComputed(fn, '$computed'),
       $signal,
       $trigger,
     })
   },
 
-  [ATTRIBUTE_CHANGED]({Com, el}: UpgradedPluginCallbackBuilderParams) {
-    const {[PropsIndex]: propDefs} = Com
+  [ATTRIBUTE_CHANGED](
+    {Com, el}: UpgradedPluginCallbackParams,
+    kebab: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ) {
+    const data = el[DataIndex]
+    // The component class may also observe attributes which are not a `<param>`.
+    const def = Com[PropsIndex][kebab]
 
-    return (kebab: string, _oldValue: string | null, newValue: string | null) => {
-      const data = (el as UpgradeComponent)[DataIndex]
-      const [camel, pipe] = propDefs[kebab]
-
-      if (data && camel) {
-        data[camel] = pipe(newValue)
-      }
+    if (data && def) {
+      const [camel, pipe] = def
+      data[camel] = pipe(newValue)
     }
   },
 
-  [CONNECTED]({Com, man, el, root}: UpgradedPluginCallbackBuilderParams) {
-    return () => {
-      const ctx = createContext(man, el, root, makeContextData(Com, el))
+  [CONNECTED]({Com, man, el, content}: UpgradedPluginCallbackParams) {
+    let ctx = el[ContextIndex]
+    if (ctx) {
+      // It was removed and put back.  The data and the elements are still there.
+      ctx.checkConnection()
+    } else {
+      ctx = createRootContext(man, el, makeContextData(Com, el))
       ObjectAssign(el, {
         [ContextIndex]: ctx,
-        get [DataIndex]() { return ctx.data },
-        $effect(fn: EffectFunc) { ctx.effect(fn) }
+        [DataIndex]: ctx.data,
+        $effect(fn: EffectFunc) { el[ConnectionIndex].effect(fn, '$effect') }
       })
-
-      walkChildren(ctx)
+      walkChildren(ctx, content)
     }
+    el[ConnectionIndex] = ctx.scope()
   },
 
-  [DISCONNECTED]({el}: PluginCallbackBuilderParams) {
-    return () => (el as UpgradeComponent)[ContextIndex]?.teardown()
+  [DISCONNECTED]({el}: UpgradedPluginCallbackParams) {
+    el[ConnectionIndex]?.teardown()
+    el[ContextIndex]?.checkConnection()
   },
 } as Plugin
 
-const parseParams = (funcs: FunctionRecord, params: ComponentParams): PropDefs => {
+const parseParams = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = {}
 
-  for (const dir of ArrayFrom(params)) {
-    const [exp, camel, mods, op, kebab] = dir
+  for (const dir of params) {
+    const [exp, camel, mods, op, kebab, full] = dir
 
-    if (op === '$' && kebab && camel) {
+    if (op === '$' && kebab) {
       params.delete(dir)
 
-      const eVal = exp ? evaluate(exp, {}, funcs) : undefined
+      // A default is a simple value, so it cannot use the data or the functions of the component.
       let pipe: (v: any) => any
 
-      if (mods.has('int')) {
-        pipe = v => Math.round(Number(v ?? eVal) || 0)
-      } else if (mods.has('bool')) {
+      if ('bool' in mods) {
         if (exp) {
-          logWarn(`bool parameter '${camel}' cannot have default value`)
+          logWarn(`<param> [${full}] bool default not allowed.`)
         }
-        pipe = v => v != null
+        // Like a boolean attribute: any value is true, even '' or 'false'.
+        // Only a missing attribute (null), or a property set to false, null or undefined, is false.
+        pipe = v => (v ?? false) !== false
       } else {
-        pipe = isFunction(eVal) ? eVal : v => v ?? eVal
-      }
+        const eVal = exp ? evaluate(exp, {}) : ''
+        pipe = 'int' in mods
+          ? v => Math.round(Number(v ?? eVal) || 0)
+          : v => v ?? `${eVal}`
+      } 
 
-      propDefs[kebab] = [camel, pipe]
+      propDefs[kebab] = [camel!, pipe]
     }
   }
 
@@ -177,7 +191,7 @@ const makeContextData = (
 ) => {
   const data: DataRecord = {...funcs}
   ObjectEntriesEach(propDefs, ([kebab, [camel, pipe]]) => {
-    data[camel] = pipe(el.getAttribute(kebab))
+    data[camel] = pipe(getAttr(el, kebab))
   })
   return data
 }
@@ -192,6 +206,7 @@ type PropDef = [
 
 interface UpgradeComponent extends WebComponent {
   [ContextIndex]: Context
+  [ConnectionIndex]: Context
   [DataIndex]: DataRecord
   $computed: () => any
   $effect: (fn: EffectFunc) => any
@@ -205,10 +220,11 @@ interface UpgradeComponentConstructor extends WebComponentConstructor {
   [PropsIndex]: PropDefs
 }
 
-type UpgradedPluginCallbackBuilderParams = {
+type UpgradedPluginCallbackParams = {
   Com: UpgradeComponentConstructor
   Raw: RawComponentConstructor
   el: UpgradeComponent
   root: ShadowRoot
+  content: DocumentFragment
   man: ComponentManager
 }

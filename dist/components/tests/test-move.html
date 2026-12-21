@@ -1,0 +1,97 @@
+<!--
+  Moving a component in one step, such as with `append`, must not stop it or reset its state.  To try
+  it by hand, click the counter and move it: the count must stay and the button must still work.
+-->
+<template *com="test-move-counter">
+  <meta $count=0>
+  <button @click="count++">Clicked: <b %%count></b></button>
+
+  <script>
+    export default class extends HTMLElement {
+      calls = []
+
+      connectedCallback() {
+        this.calls.push('connected')
+      }
+
+      connectedMoveCallback() {
+        this.calls.push('moved')
+      }
+
+      disconnectedCallback() {
+        this.calls.push('disconnected')
+      }
+    }
+  </script>
+</template>
+
+<h4>Try it</h4>
+<button @click="move()">Move</button>
+<div class="boxes">
+  <div class="box"><test-move-counter></test-move-counter></div>
+  <div class="box"></div>
+</div>
+
+<script>
+  const DELAY = 200
+
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+
+  // Moves the counter to the other box.
+  export function move() {
+    const el = this.$querySelector('test-move-counter')
+    this.$querySelectorAll('.box').find(box => !box.contains(el)).append(el)
+  }
+
+  export async function run() {
+    await wait()
+    const el = this.$querySelector('test-move-counter')
+    const [left, right] = this.$querySelectorAll('.box')
+
+    // Each click must add one to the count from before the move.
+    const countsTo = async count => {
+      el.$querySelector('button').click()
+      await wait()
+      return el.$querySelector('b').textContent === `${count}`
+    }
+
+    const initial = await countsTo(1)
+    right.append(el)
+    const moved = initial && await countsTo(2)
+    const calls = el.calls.join()
+
+    // The component is inside the box which moves.
+    left.before(right)
+    const movedInside = await countsTo(3)
+
+    // Put everything back as it was.
+    left.after(right)
+    left.append(el)
+
+    return [
+      ['A moved component keeps its state and still works', moved],
+      ['So does a component inside a moved element', movedInside],
+      ['Only connectedMoveCallback runs for a move', calls === 'connected,moved'],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .boxes {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 0.4rem;
+  }
+  .box {
+    flex: 1;
+    min-height: 2rem;
+    border: 1px dashed #ccc;
+    padding: 0.4rem;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

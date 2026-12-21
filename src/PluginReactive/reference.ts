@@ -16,20 +16,29 @@ export type EffectFunc =
 
 export interface Context {
   man: ComponentManager
-  ptr: ContextableNode
-  walkable: ContextableNode
-  start: Text | ContextableNode
   // Local receiver registry, shared by every context of one component.
   readonly registry: Registry
+  // The directive being set up, as it was written.  Set before each handler is called.
+  label?: string
 
-  mount(root: ContextableNode, anchor: Node): Context
-  scope(el: Element, data?: DataRecord): Context
+  // Only set for a receiver: the context of its content, which a pipe tears down when it replaces it.
+  content?: Context
+  // Mark the start and end of the mounted content.
+  start: Comment
+  end: Comment
+  // Insert a copy of `el` before `anchor`.  Later calls move that copy.
+  mount(anchor: ChildNode, el: Element): Context
+  scope(data?: DataRecord): Context
   teardown(): void
 
   onTeardown: (fn: () => void) => void
-  effect: (fn: EffectFunc, cleanup?: () => void) => void
-  eval: (exp: string | symbol, data?: DataRecord | null) => unknown
-  data: DataRecord
+  // Run `fn` after setup and whenever its data changes, while the component is in the page.
+  // Errors are logged with `label`, which is the current directive by default.
+  effect: (fn: EffectFunc, label?: string) => void
+  // Start or stop the effects in every context of the component.
+  checkConnection(): void
+  eval: (exp: string | symbol, dataExtra?: DataRecord | null) => unknown
+  readonly data: DataRecord
   var: StoreAdder
   calc: StoreAdder
   sync: StoreAdder
@@ -54,13 +63,19 @@ export const STORE_MOD_CALC = 'calc'
 export const STORE_MOD_SYNC = 'sync'
 export const STORE_MOD_SAVE = 'save'
 export type STORE_TYPE = typeof STORE_MOD_VAR | typeof STORE_MOD_CALC | typeof STORE_MOD_SYNC | typeof STORE_MOD_SAVE
-export const storeMods = new Set<STORE_TYPE>([STORE_MOD_VAR, STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE])
+// The first one which a directive has is used, and `var` when it has none.
+export const storeMods: STORE_TYPE[] = [STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE]
 
 
-// orientation
-export const TEXT_MOD_INNER = 'inner'
-export const TEXT_MOD_OUTER = 'outer'
+// Where content is placed in its element.  Text directives append by default.  Pipes replace by
+// default.
+export const TEXT_MOD_REPLACE = 'replace'
 export const TEXT_MOD_APPEND = 'append'
 export const TEXT_MOD_PREPEND = 'prepend'
+
+export const MOD_ONCE = 'once'
+// Only for events.  Both take the time to wait in milliseconds, such as `.debounce(300)`.
+export const MOD_DEBOUNCE = 'debounce'
+export const MOD_THROTTLE = 'throttle'
 
 export const STORE_DEFAULT_INDEX = Symbol()

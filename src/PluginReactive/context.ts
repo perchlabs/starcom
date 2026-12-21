@@ -6,7 +6,6 @@ import {
 } from '../reference.ts'
 import type {
   Context,
-  ContextableNode,
   DataRecord,
   StoreAdderEntry,
 } from './reference.ts'
@@ -17,313 +16,247 @@ import {
   STORE_MOD_SAVE,
 } from './reference.ts'
 import {
-  computed as createComputed,
-  effect as createEffect,
-  signal as createSignal,
-} from './alien-signals'
+  createComputed,
+  createEffect,
+  createSignal,
+  untracked,
+} from './store.ts'
 import {
   isSymbol,
-  isAsyncFunction,
   isFunction,
-  isShadowRoot,
   isTemplateElement,
-  ArrayFrom,
-  ObjectKeys,
   ObjectDefineProperty,
+  ObjectDescriptors,
+  ObjectCreate,
   safeNodeName,
-  uniqueArr,
   cloneTemplateContent,
-  deleteRange,
+  removeBetween,
   logWarn,
+  attempt,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
-import { walk, walkChildren } from './walk.ts'
+import { hasBranchDir, walkChildren } from './walk.ts'
 import type { Registry } from './registry.ts'
-import { createRegistry } from './registry.ts'
+import { createRegistry, RECEIVER_LOCAL } from './registry.ts'
 
-interface Frag {
-  start: Text
-  end: Text
-}
+// Reads a value when it is called without an argument, and writes it when it is called with one.
+type Accessor = (value?: any) => any
 
-const STORE_ITEM_TYPE_SYMBOL = 'symbol'
-const STORE_ITEM_TYPE_FUNCTION = 'function'
-const STORE_ITEM_TYPE_SIGNAL = 'signal'
-const STORE_ITEM_TYPE_COMPUTED = 'computed'
+// The data of `.sync` and `.save`, which every component of the same name shares.
+const syncMap: Record<string, Accessor> = {}
 
-type StoreItemType = typeof STORE_ITEM_TYPE_SYMBOL | typeof STORE_ITEM_TYPE_FUNCTION | typeof STORE_ITEM_TYPE_SIGNAL | typeof STORE_ITEM_TYPE_COMPUTED
-
-type StoreItem = [
-  camel: string | symbol,
-  value: (...args: any[]) => any,
-  type: StoreItemType,
-]
-type StoreItemRecord = Record<string, StoreItem>
-
-const syncMap: StoreItemRecord = {}
+// The end of every scope chain, which is only asked for names which no scope has.
+const noData: DataRecord = new Proxy({}, {
+  set(_target, camel) {
+    logWarn(`Property '${String(camel)}' undefined`)
+    return false
+  },
+})
 
 // Create the root context of a component.  This is the only place a local registry is created.
-export const createContext = (
+export const createRootContext = (
   man: ComponentManager,
   host: HTMLElement,
-  ptr: ContextableNode,
   dataRaw: DataRecord = {},
-): Context => makeContext(man, host, createRegistry('Local'), ptr, dataRaw)
+): Context => makeContext(man, host, createRegistry(RECEIVER_LOCAL), dataRaw)
+
+// What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
+interface Lifecycle {
+  teardown(): void
+  checkConnection?(): void
+}
 
 // Nested contexts are made by `scope`, which passes down the registry it captured.
 const makeContext = (
   man: ComponentManager,
   host: HTMLElement,
   registry: Registry,
-  ptr: ContextableNode,
 
   dataRaw: DataRecord = {},
-  dataParent: DataRecord = {},
-  teardownCallback: () => void = () => {},
+  dataParent: DataRecord = noData,
+  // The parent's `lifecycles`, which this context is in until it is torn down.
+  siblings?: Set<Lifecycle>,
 
 ): Context => {
-  const frag: Frag | null = isTemplateElement(ptr)
-    ? {start: new Text, end: new Text}
-    : null
-  const walkable: ContextableNode = frag
-    ? cloneTemplateContent(ptr as HTMLTemplateElement)
-    : isShadowRoot(ptr)
-      ? ptr
-      : ptr.cloneNode(true) as Element
+  // Mark the two ends of the mounted content.  Comments are used because `normalize` removes empty text.
+  const start = new Comment
+  const end = new Comment
 
-  let mounted = false
-  const children = new Set<Context>()
+  // Set once torn down, so that work which is still queued does not start.
+  let dead = false
+  // In the order they were set up, so an `*if` comes before its content.
+  const lifecycles = new Set<Lifecycle>()
 
-  const storeName = `${SYS_CODE}-${safeNodeName(host)}`
-  const data: DataRecord = {}
-  const proxy = createFallbackProxy(data, dataParent)
-  const teardowns: (() => void)[] = []
+  // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
+  // a getter and a setter, so setting an inherited variable changes the original.
+  const data: DataRecord = ObjectCreate(dataParent)
+
+  // What is added after the teardown, such as by an effect which tore down its own context, ends right
+  // away.  Otherwise it would never end.
+  const addLifecycle = (item: Lifecycle) => {
+    if (dead) {
+      item.teardown()
+    } else {
+      lifecycles.add(item)
+    }
+  }
 
   const ctx: Context = {
     man,
-    ptr,
     registry,
 
-    get start() {
-      return frag?.start ?? walkable
-    },
+    start,
+    end,
 
-    get walkable() {
-      return walkable
-    },
+    data,
 
-    get data() {
-      return proxy
-    },
-
-    scope(ptr: Element, dataNew: DataRecord = {}) {
-      const scoped = makeContext(
+    scope(dataNew: DataRecord = {}) {
+      const child = makeContext(
         man,
         host,
         registry,
-        ptr,
 
         dataNew,
-        proxy,
-        () => children.delete(scoped),
+        data,
+        lifecycles,
       )
-      children.add(scoped)
-
-      return scoped
+      addLifecycle(child)
+      return child
     },
 
-    mount(parent: ContextableNode, anchor: Node) {
-      if (frag) {
-        const {start, end} = frag
-        if (mounted) {
+    mount(anchor: ChildNode, el: Element) {
+      untracked(() => {
+        // The start mark only has a parent once the content is mounted.
+        const parent = start.parentNode
+        if (parent) {
+          // `moveBefore` keeps the focus of an input.  Safari does not have it yet.
+          const move = parent.moveBefore ?? parent.insertBefore
           let node: Node | null = start
           let next: Node | null
           while (node) {
             next = node.nextSibling
-            parent.insertBefore(node, anchor)
+            move.call(parent, node, anchor)
             if (node === end) {
               break
             }
             node = next
           }
-        } else {
-          walkChildren(ctx)
-          parent.insertBefore(end, anchor)
-          parent.insertBefore(start, end)
-          parent.insertBefore(walkable, end)
+        } else if (!dead) {
+          // The content is walked inside a fragment, so that a branch directive on the element itself
+          // has a parent to put its anchor in.
+          let content = new DocumentFragment
+          // A template with another branch directive is kept whole, so that the directive runs.
+          if (isTemplateElement(el) && !hasBranchDir(el)) {
+            content = cloneTemplateContent(el)
+          } else {
+            content.append(el.cloneNode(true))
+          }
+          walkChildren(ctx, content)
+          anchor.before(start, content, end)
         }
-      } else {
-        if (!mounted) {
-          walk(ctx, walkable as Element)
-        }
-
-        parent.insertBefore(walkable, anchor)
-      }
-
-      mounted = true
+      })
 
       return ctx
     },
 
     teardown() {
-      ArrayFrom(children).forEach(child => child.teardown())
-      teardowns.forEach(fn => fn())
-      teardownCallback()
+      if (!dead) {
+        dead = true
 
-      if (!mounted) {
-        return
-      }
+        untracked(() => {
+          lifecycles.forEach(item => attempt(item.teardown))
+          siblings?.delete(ctx)
 
-      if (frag) {
-        // if (!contextableParent(frag.start)) {
-        //   console.warn('DEBUG frag.start does not have a parent')
-        //   return
-        // }
-
-        deleteRange(frag.start, frag.end, true)
-
-        // const range = new Range
-        // range.setStartBefore(frag.start)
-        // range.setEndAfter(frag.end)
-        // range.deleteContents()
-      } else {
-        ;(walkable as Element).remove?.()
+          // Nothing happens here if the content was never mounted, as the marks have no siblings or parent.
+          removeBetween(start, end)
+          start.remove()
+          end.remove()
+        })
       }
     },
 
-    effect(fn, cleanup?) {
-      setTimeout(() => {
-        type EffectFuncNonAsync = (() => void) | (() => (() => void))
-
-        const fnFix: EffectFuncNonAsync = isAsyncFunction(fn)
-          ? () => { fn() } 
-          : fn as EffectFuncNonAsync
-
-        ctx.onTeardown(createEffect(fnFix))
-        if (cleanup) {
-          ctx.onTeardown(cleanup)
+    effect(fn, label = ctx.label) {
+      const toggle = createEffect(fn, label)
+      const checkConnection = () => {
+        if (host.isConnected) {
+          // Runs once the current code is done, but before timers and the next paint.  By then it may have been
+          // torn down or disconnected.
+          queueMicrotask(() => toggle(!dead && host.isConnected))
+        } else {
+          toggle(false)
         }
-      })
+      }
+      addLifecycle({checkConnection, teardown: () => toggle(false)})
+      checkConnection()
     },
 
-    onTeardown(fn: () => void) {
-      teardowns.push(fn)
+    // Called when the component is removed from the page or put back.  Stops or restarts the effects of all
+    // its contexts, and unlike `teardown` it keeps the data and the elements.
+    checkConnection() {
+      untracked(() => lifecycles.forEach(item => item.checkConnection?.()))
     },
 
-    eval(exp: string | symbol, data?: DataRecord | null): unknown {
+    onTeardown(teardown: () => void) {
+      addLifecycle({teardown})
+    },
+
+    // The extra data comes before the data of the context, as it does in a nested context.
+    eval(exp: string | symbol, dataExtra?: DataRecord | null): unknown {
       return isSymbol(exp)
-        ? ctx.data[exp]
-        : evaluate(exp, ctx.data, data ?? {})
+        ? data[exp]
+        : evaluate(exp, dataExtra ? ObjectCreate(data, ObjectDescriptors(dataExtra)) : data)
     },
 
     [STORE_MOD_VAR](entry) {
-      addItem(createSimpleItem(entry))
+      addValue(entry)
     },
 
-    [STORE_MOD_CALC](entry) {
-      addItem(createComputedItem(entry))
+    [STORE_MOD_CALC]([camel, getter]) {
+      addItem(camel, createComputed(getter, ctx.label))
     },
 
     [STORE_MOD_SYNC]([camel, value]) {
-      if (isSymbol(camel)) {
-        return
-      }
-
-      const keyId = `${storeName}-${camel}`
-      syncMap[keyId] ??= createSimpleItem([camel, value])
-      addItem(syncMap[keyId])
+      addShared(camel, () => createValue(value))
     },
 
     [STORE_MOD_SAVE]([camel, value]) {
-      if (isSymbol(camel)) {
-        return
-      }
-
-      const persistItem = (): StoreItem => {
-        if (isFunction(value)) {
-          return [camel, value, STORE_ITEM_TYPE_FUNCTION]
-        }
-
-        const json = localStorage.getItem(keyId)
+      addShared(camel, keyId => {
+        const isFunc = isFunction(value)
+        const json = !isFunc && localStorage.getItem(keyId)
         const signal = createSignal(json ? JSON.parse(json) : value)
-        // This effect should not be cleaned up with the context.
-        createEffect(() => {
-          localStorage.setItem(keyId, JSON.stringify(signal()))
-        })
-
-        return [camel, signal, STORE_ITEM_TYPE_SIGNAL]
-      }
-
-      const keyId = `${storeName}-${camel}`
-      syncMap[keyId] ??= persistItem()
-      addItem(syncMap[keyId])
+        if (!isFunc) {
+          // This effect should not be cleaned up with the context.  JSON has no `undefined`, and it would be
+          // stored as the text "undefined", which cannot be read again.  An empty text is stored instead, so
+          // that the default is used after a reload.
+          createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)(true)
+        }
+        return signal
+      })
     },
   }
 
-  const addItem = ([camel, val, type]: StoreItem) => {
-    switch (type) {
-      case STORE_ITEM_TYPE_SYMBOL:
-      case STORE_ITEM_TYPE_FUNCTION:
-        data[camel] = val
-        break
-      case STORE_ITEM_TYPE_SIGNAL:
-      case STORE_ITEM_TYPE_COMPUTED:
-        ObjectDefineProperty(data, camel, {
-          get() { return val() },
-          set(valNew) { val(valNew) },
-          enumerable: true,
-        })
+  const addShared = (camel: string | symbol, create: (keyId: string) => Accessor) => {
+    if (!isSymbol(camel)) {
+      const keyId = `${SYS_CODE}-${safeNodeName(host)}-${camel}`
+      addItem(camel, syncMap[keyId] ??= create(keyId))
     }
   }
 
-  const createSymbolItem = (entry: StoreAdderEntry): StoreItem =>
-    [...entry, STORE_ITEM_TYPE_SYMBOL]
-
-  const createFunctionItem = ([key, val]: StoreAdderEntry): StoreItem =>
-    [key, val.bind(host), STORE_ITEM_TYPE_FUNCTION]
-
-  const createSignalItem = ([key, val]: StoreAdderEntry): StoreItem =>
-    [key, createSignal(val), STORE_ITEM_TYPE_SIGNAL]
-
-  const createComputedItem = ([key, val]: StoreAdderEntry): StoreItem =>
-    [key, createComputed(val), STORE_ITEM_TYPE_SIGNAL]
-
-  const createSimpleItem = (entry: StoreAdderEntry): StoreItem => {
-    const [, val] = entry
-    return isSymbol(val) ? createSymbolItem(entry) : 
-      isFunction(val) ? createFunctionItem(entry) :
-      createSignalItem(entry)
+  const addItem = (camel: string | symbol, accessor: Accessor, configurable?: boolean) => {
+    ObjectDefineProperty(data, camel, {
+      get: accessor,
+      set: accessor,
+      enumerable: true,
+      configurable,
+    })
   }
 
-  Reflect.ownKeys(dataRaw).forEach((key => addItem(createSimpleItem([key, dataRaw[key]]))))
+  const createValue = (value: any) => createSignal(isFunction(value) ? value.bind(host) : value)
+
+  // A function, such as one of the component class, can be replaced by a variable of the same name.
+  const addValue = ([camel, value]: StoreAdderEntry) => addItem(camel, createValue(value), isFunction(value))
+
+  Reflect.ownKeys(dataRaw).forEach(camel => addValue([camel, dataRaw[camel]]))
 
   return ctx
 }
-
-const createFallbackProxy = (data: DataRecord, parent: DataRecord) =>
-  new Proxy(data, {
-    has(_target, camel) {
-      return camel in data || camel in parent
-    },
-    ownKeys(_target) {
-      return uniqueArr(ObjectKeys(data), ObjectKeys(parent))
-    },
-    get(_target, camel) {
-      if (camel === Symbol.unscopables) {
-        return
-      }
-      return data[camel] ?? parent[camel]
-    },
-    set(_target, camel, val) {
-      if (camel in data) {
-        return Reflect.set(data, camel, val)
-      }
-      if (camel in parent) {
-        return Reflect.set(parent, camel, val)
-      }
-
-      logWarn(`Property '${String(camel)}' undefined`)
-
-      return false
-    },
-  })

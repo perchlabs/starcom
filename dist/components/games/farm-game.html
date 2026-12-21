@@ -1,0 +1,2005 @@
+<!--
+  The farmer tends her garden: she waters tomatoes, mint, corn and a pear tree, and picks what is ripe
+  until the order of the level is complete.  Meanwhile chickens nibble on the plants, and two dogs come
+  in through a door which was left open to chase the chickens.  Geese honk at the dogs, and the farmer
+  can shout twice per level.  The dogs like the child, and the child loves pears.
+
+  The game is a plain object which `step` changes.  It is drawn on a canvas, and only the numbers around
+  it are reactive.
+-->
+<meta
+  $phase="'idle'"
+  $level=1
+  $score=0
+  $best.save=0
+  $sound.save=true
+  $shouts=0
+  $order="[]"
+  $total=0
+  $alive=0
+  $need=0
+  $eggs=0
+  $bonus="[]"
+  $news="''"
+>
+
+<header>
+  <span>Level <b class="level" %%level></b></span>
+  <span class="order">
+    <span *each="crop in order" :key="crop.kind" ?title="crop.name"
+      ?class="`crop ${crop.have >= crop.want ? 'done' : ''}`"
+      %%="`${crop.icon} ${Math.min(crop.have, crop.want)}/${crop.want}`"
+    ></span>
+  </span>
+  <span title="Chickens.  Do not lose more than half of them.">🐔 <b ?class="alive <= need ? 'low' : ''" %%="`${alive}/${total}`"></b></span>
+  <span>🥚 <b class="eggs" %%eggs></b></span>
+  <span>Score <b class="score" %%score></b></span>
+  <span>Best <b %%best></b></span>
+  <button class="sound" @click="sound = !sound" ?aria-pressed="`${sound}`" %%="sound ? '♪ on' : '♪ off'"></button>
+  <!-- The board must keep the focus, or the game would pause. -->
+  <button class="shout" ?disabled="!shouts || phase !== 'playing'"
+    @pointerdown="$event.preventDefault()"
+    @mousedown="$event.preventDefault()"
+    @click="shout()"
+    %%="shouts ? `📣 Shoo! ×${shouts} (space)` : 'Voice is gone'"
+  ></button>
+</header>
+
+<main ?class="phase" tabindex="0" aria-label="Farm.  Walk with the arrow keys, shout with space."
+  @keydown="press($event)"
+  @keyup="release($event)"
+  @blur="pause()"
+>
+  <canvas class="board" aria-hidden="true"
+    @pointerdown="walkTo($event, true)"
+    @pointermove="walkTo($event, false)"
+  ></canvas>
+
+  <div *if="phase === 'idle'" class="notice">
+    <h3>Farm Game</h3>
+    <p>Tend the garden and the pear tree: walk to a plant to water it when it shows a drop, and to pick it when it sparkles.  Fill the order to finish the level.</p>
+    <p>Chickens nibble on plants.  You can carry two of them at a time to the red chicken house.</p>
+    <p>The child cannot reach the pears.  After “Momi peras!” the next pear you pick is for them, so bring it over.</p>
+    <p>The neighbor's dogs got in and like to chase chickens.  The geese honk at them, and <b>you can shout twice per level</b>.</p>
+    <p><small>Arrow keys or WASD, or click where to go.  Space shouts, P pauses.</small></p>
+    <button @click="newGame()">Start</button>
+  </div>
+  <div *else-if="phase === 'paused'" class="notice">
+    <h3>Paused</h3>
+    <button @click="resume()">Continue</button>
+  </div>
+  <div *else-if="phase === 'won'" class="notice late">
+    <h3>The order is complete!</h3>
+    <p *each="line in bonus" %%line></p>
+    <button @click="nextLevel()">Next level</button>
+  </div>
+  <div *else-if="phase === 'over'" class="notice late">
+    <h3>The dogs ate too many chickens</h3>
+    <p %%="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
+    <button @click="newGame()">Play again</button>
+  </div>
+</main>
+
+<p class="news" role="status" %%news></p>
+
+<ul>
+  <li><canvas data-who="farmer"></canvas><span><b>You</b> tend the garden, and can shout twice</span></li>
+  <li><canvas data-who="tomato"></canvas><span><b>Tomatoes</b> grow at a normal pace</span></li>
+  <li><canvas data-who="mint"></canvas><span><b>Mint</b> grows fast</span></li>
+  <li><canvas data-who="corn"></canvas><span><b>Corn</b> takes the longest</span></li>
+  <li><canvas data-who="pear"></canvas><span><b>Pears</b> grow on a tall tree.  Only you can reach them</span></li>
+  <li><canvas data-who="child"></canvas><span><b>The child</b> loves pears, and plays with the dogs</span></li>
+  <li><canvas data-who="belki"></canvas><span><b>Belki</b> is fast</span></li>
+  <li><canvas data-who="blanki"></canvas><span><b>Blanki</b> has a good nose</span></li>
+  <li><canvas data-who="goose"></canvas><span><b>Geese</b> chase the dogs and honk</span></li>
+  <li><canvas data-who="chicken"></canvas><span><b>Chickens</b> nibble on the garden</span></li>
+  <li><canvas data-who="egg"></canvas><span><b>Eggs</b> are 25 points each</span></li>
+</ul>
+
+<script>
+  //////////////////////////
+  // THE FARM
+  //////////////////////////
+
+  const WIDTH = 1120
+  const HEIGHT = 700
+  const TAU = Math.PI * 2
+
+  // Both yards are between these, with the fence from top to bottom.
+  const TOP = 182
+  const BOTTOM = 676
+  const FENCE = 210
+  const DOOR = {top: 352, bottom: 442}
+  const DOOR_Y = (DOOR.top + DOOR.bottom) / 2
+  // Dogs go through the door by walking from one of these to the other.
+  const OUTSIDE = {x: 110, y: DOOR_Y}
+  const INSIDE = {x: 255, y: DOOR_Y}
+  // Animals and the child stay between these, away from the fence.
+  const LEFT = FENCE + 56
+  const RIGHT = WIDTH - 36
+
+  const HOUSE = {x: 640, y: 190}
+  const START = {x: 560, y: 330}
+  const POND = {x: 730, y: 560, rx: 96, ry: 48}
+
+  const GARDEN = {left: 292, top: 506, right: 530, bottom: 654}
+  // A tall tree on its own.  Only the farmer can reach the pears.
+  const TREE = {x: 975, y: 440}
+
+  // `grow` is how many seconds a plant needs while it has water.
+  const CROPS = {
+    tomato: {name: 'Tomatoes', icon: '🍅', grow: 19, y: 592},
+    mint: {name: 'Mint', icon: '🌿', grow: 14, y: 638},
+    corn: {name: 'Corn', icon: '🌽', grow: 24, y: 548},
+    pear: {name: 'Pears', icon: '🍐', grow: 20},
+  }
+  const WATER_SECONDS = 8
+
+  const SHOUTS = 2
+  const SHOUT_RADIUS = 175
+  const HONK_RADIUS = 105
+  const CARRY = 2
+
+  const random = (min, max) => min + Math.random() * (max - min)
+  const pick = list => list[Math.floor(Math.random() * list.length)]
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+  const nearest = (from, list, cost = () => 0) =>
+    list.reduce((best, item) => {
+      const d = distance(from, item) + cost(item)
+      return !best || d < best.d ? {item, d} : best
+    }, undefined)
+
+  const inPond = ({x, y}, margin = 0) =>
+    ((x - POND.x) / (POND.rx + margin)) ** 2 + ((y - POND.y) / (POND.ry + margin)) ** 2 < 1
+
+  const inGarden = ({x, y}, margin = 0) =>
+    x > GARDEN.left - margin && x < GARDEN.right + margin && y > GARDEN.top - margin && y < GARDEN.bottom + margin
+
+  const isBehindTree = ({x, y}) => Math.abs(x - TREE.x) < 115 && y < TREE.y && y > TREE.y - 255
+
+  // A random place on the farm which is dry, and not close to any of `others`.
+  const farmPlace = (others = [], gap = 0) => {
+    let place
+    let tries = 0
+    do {
+      place = {x: random(LEFT + 15, RIGHT), y: random(TOP + 35, BOTTOM - 12)}
+    } while (++tries < 60 && (inPond(place, 22) || isBehindTree(place) || others.some(other => distance(place, other) < gap)))
+    return place
+  }
+
+  // Walks towards a place.  True when it has arrived.
+  const move = (who, to, speed, dt) => {
+    const dx = to.x - who.x
+    const dy = to.y - who.y
+    const d = Math.hypot(dx, dy)
+    const length = Math.min(speed * dt, d)
+    if (d > 1) {
+      who.x += dx / d * length
+      who.y += dy / d * length
+      who.walk += length
+      who.speed = speed
+      if (Math.abs(dx) > 3) {
+        who.face = Math.sign(dx)
+      }
+    }
+    return d - length < 4
+  }
+
+  // Keeps everyone on dry land.  Who walks by themselves also gets pushed around the pond.
+  const keepDry = (who, dt, around = 45) => {
+    if (inPond(who, 10)) {
+      const x = (who.x - POND.x) / (POND.rx + 10)
+      const y = (who.y - POND.y) / (POND.ry + 10)
+      const d = Math.hypot(x, y) || 1
+      who.x = POND.x + x / d * (POND.rx + 10) - y / d * around * dt
+      who.y = POND.y + y / d * (POND.ry + 10) + x / d * around * dt
+    }
+  }
+
+  const keepOnFarm = (who, left = FENCE + 30) => {
+    who.x = clamp(who.x, left, WIDTH - 24)
+    who.y = clamp(who.y, TOP, BOTTOM)
+  }
+
+  //////////////////////////
+  // RULES
+  //////////////////////////
+
+  const createWorld = level => {
+    const total = Math.min(5 + Math.ceil(level / 2), 10)
+    const being = (kind, place, more) =>
+      ({kind, x: place.x, y: place.y, walk: random(0, 50), speed: 0, face: pick([-1, 1]), t: 0, ...more})
+
+    const placed = [HOUSE, TREE, START]
+    const scatter = gap => {
+      let place
+      do {
+        place = farmPlace(placed, gap)
+      } while (inGarden(place, 14))
+      placed.push(place)
+      return place
+    }
+    const plant = (kind, x, y, more) =>
+      ({kind, x, y, growth: Math.random() < 0.12 ? 1 : random(0.15, 0.65), water: random(0, 1), ...more})
+    const kinds = Object.keys(CROPS)
+    const order = kinds.map(kind => ({kind, ...CROPS[kind], want: kind === 'pear' ? 2 : 3, have: 0}))
+    for (let i = 0; i < Math.min(level - 1, 12) * 2; i++) {
+      // Fewer pears, because there is only one tree.
+      pick(order.filter(crop => crop.want < (crop.kind === 'pear' ? 6 : 10))).want++
+    }
+    return {
+      level,
+      time: 0,
+      total,
+      need: Math.ceil(total / 2),
+      saved: 0,
+      eaten: 0,
+      eggsFound: 0,
+      points: 0,
+      shouts: SHOUTS,
+      order,
+      plants: [
+        ...['corn', 'tomato', 'mint'].flatMap(kind => [324, 382, 440, 498].map(x => plant(kind, x, CROPS[kind].y))),
+        ...[0, -20, 20, -38, 38].map((dx, i) => plant('pear', TREE.x + dx, TREE.y + 6, {fruit: i, water: 0.5})),
+      ],
+      farmer: being('farmer', START, {face: -1, held: [], shout: 0, stuck: 0, work: 0}),
+      child: being('child', {x: 800, y: 420}, {to: null, hunger: 9, energy: 0, say: null}),
+      dogs: [
+        being('dog', {x: 80, y: 290}, {
+          id: 'belki', name: 'Belki', state: 'rest', t: Math.max(3, 8 - level * 0.5), face: 1, full: 0, fond: 0,
+          run: Math.min(100 + level * 3, 145), sight: Math.min(100 + level * 5, 170),
+        }),
+        being('dog', {x: 70, y: 500}, {
+          id: 'blanki', name: 'Blanki', state: 'rest', t: Math.max(8, 18 - level), face: 1, full: 0, fond: 0,
+          run: Math.min(88 + level * 3, 130), sight: Math.min(140 + level * 6, 220),
+        }),
+      ],
+      geese: [
+        being('goose', {x: 690, y: 545}, {id: 'white', breath: 0, honk: 0, to: null}),
+        being('goose', {x: 800, y: 575}, {id: 'grey', breath: 2, honk: 0, to: null}),
+      ],
+      chickens: Array.from({length: total}, (_, i) =>
+        being('chicken', scatter(62), {id: i, color: i % 3, state: 'loose', to: null, panic: 0, t: random(0, 4)})),
+      eggs: Array.from({length: 3 + Math.floor(random(0, 3))}, () => ({kind: 'egg', ...scatter(48)})),
+      effects: [],
+      // What happened in a step, for sounds and news.
+      events: [],
+    }
+  }
+
+  const tell = (world, type, who) => world.events.push({type, who})
+  const addText = (world, {x, y, kind}, text, color = '#fff', size = 17) =>
+    world.effects.push({type: 'text', x, y: y - (kind === 'farmer' ? 92 : 48), text, color, size, t: 0, life: 1.2})
+  const addPoints = (world, where, points) => {
+    world.points += points
+    addText(world, where, `+${points}`, '#fff3a6')
+  }
+
+  const loose = world => world.chickens.filter(chicken => chicken.state === 'loose')
+  const isOnFarm = dog => dog.x > FENCE
+
+  // Small things which fly around.
+  const scatterBits = (world, {x, y}, colors, count) => {
+    for (let i = 0; i < count; i++) {
+      world.effects.push({type: 'bit', x, y: y - 12, dx: random(-60, 60), dy: random(-70, -10),
+        color: pick(colors), t: 0, life: random(0.6, 1.4)})
+    }
+  }
+
+  // The same for the geese and the farmer: every dog which is close enough runs away.
+  const makeNoise = (world, from, radius, text) => {
+    world.effects.push({type: 'ring', x: from.x, y: from.y, radius, t: 0, life: 0.7})
+    addText(world, from, text, '#fff', text.length > 5 ? 25 : 19)
+    const scared = world.dogs.filter(dog => distance(dog, from) < radius)
+    scared.forEach(dog => scare(dog, from))
+    return scared.length
+  }
+
+  const scare = (dog, from) => {
+    const away = place => distance(place, from) - distance(place, dog) * 0.35
+    // The way home is the best one, unless the noise comes from there.
+    const isHomeFree = !isOnFarm(dog)
+      || (INSIDE.x - dog.x) * (from.x - dog.x) + (INSIDE.y - dog.y) * (from.y - dog.y) < 0
+      || distance(dog, INSIDE) < distance(from, INSIDE) - 30
+    dog.to = isHomeFree
+      ? {x: random(40, 104), y: random(230, 545)}
+      : Array.from({length: 14}, () => farmPlace()).sort((a, b) => away(b) - away(a))[0]
+    Object.assign(dog, {state: 'flee', t: isHomeFree ? 6 : 2.6, prey: null})
+  }
+
+  const shout = world => {
+    if (world.shouts) {
+      world.shouts--
+      world.farmer.shout = 0.8
+      const scared = makeNoise(world, world.farmer, SHOUT_RADIUS, 'SHOO!')
+      tell(world, scared ? 'shout' : 'missed', world.farmer)
+    }
+  }
+
+  // The next place on the way, which goes through the door to get to the other yard.
+  const throughDoor = (dog, to) => {
+    const inDoorway = dog.x > OUTSIDE.x + 5 && dog.x < INSIDE.x - 5
+    if (to.x > FENCE) {
+      return inDoorway ? INSIDE :
+        dog.x > FENCE ? to :
+        distance(dog, OUTSIDE) < 10 ? INSIDE : OUTSIDE
+    }
+    return inDoorway ? OUTSIDE :
+      dog.x < FENCE ? to :
+      distance(dog, INSIDE) < 10 ? OUTSIDE : INSIDE
+  }
+
+  const dogStep = (world, dog, dt) => {
+    const {child} = world
+    const go = (to, speed) => {
+      const next = throughDoor(dog, to)
+      return move(dog, next, speed, dt) && next === to
+    }
+    const start = (state, t) => Object.assign(dog, {state, t, prey: null})
+    const wander = () => {
+      // Dogs follow their nose, which is roughly where the chickens are.
+      const prey = Math.random() < 0.4 && pick(loose(world))
+      dog.to = prey ? {
+        x: clamp(prey.x + random(-110, 110), LEFT, RIGHT),
+        y: clamp(prey.y + random(-90, 90), TOP, BOTTOM),
+      } : farmPlace()
+      start('wander', 6)
+    }
+
+    dog.t -= dt
+    dog.full = Math.max(0, dog.full - dt)
+    dog.fond = Math.max(0, dog.fond - dt)
+
+    const isFree = dog.state === 'wander' || dog.state === 'hunt' || (dog.state === 'rest' && isOnFarm(dog))
+    if (isFree && isOnFarm(dog) && !dog.fond && distance(dog, child) < (child.energy ? 190 : 100)) {
+      start('play', child.energy ? 8 : 4.5)
+      tell(world, 'play', dog)
+    } else if ((dog.state === 'wander' || dog.state === 'rest' && isOnFarm(dog)) && !dog.full && dog.x > INSIDE.x - 5) {
+      const prey = nearest(dog, loose(world))
+      if (prey && prey.d < dog.sight) {
+        start('hunt', 6)
+        dog.prey = prey.item
+        tell(world, 'hunt', dog)
+      }
+    }
+
+    if (dog.state === 'rest') {
+      if (dog.t <= 0) {
+        wander()
+      }
+    } else if (dog.state === 'wander') {
+      if (go(dog.to, 62) || (dog.t <= 0 && dog.x > INSIDE.x)) {
+        start('rest', random(1, 2.5))
+      }
+    } else if (dog.state === 'flee') {
+      const isThere = go(dog.to, 205)
+      if (isThere || (dog.t <= 0 && isOnFarm(dog) && dog.x > INSIDE.x)) {
+        start('rest', isOnFarm(dog) ? 1 : Math.max(4, 8 - world.level * 0.3))
+      }
+    } else if (dog.state === 'hunt') {
+      const {prey} = dog
+      if (prey.state !== 'loose' || dog.t <= 0 || distance(dog, prey) > dog.sight * 1.5) {
+        dog.full = prey.state === 'loose' ? 4 : 2
+        start('rest', 0.7)
+      } else {
+        go(prey, dog.run)
+        if (distance(dog, prey) < 17) {
+          scatterBits(world, prey, CHICKEN_COLORS[prey.color], 14)
+          if (prey.isRuffled) {
+            prey.state = 'eaten'
+            world.eaten++
+            tell(world, 'eat', dog)
+            start('eat', 2.6)
+            dog.full = Math.max(7, 14 - world.level * 0.5)
+          } else {
+            // Every chicken gets away once, and runs.
+            prey.isRuffled = true
+            prey.dash = 2
+            addText(world, prey, 'Got away!')
+            tell(world, 'escape', dog)
+            start('rest', 1.6)
+            dog.full = 5
+          }
+        }
+      }
+    } else if (dog.state === 'eat') {
+      if (dog.t <= 0) {
+        wander()
+      }
+    } else if (dog.state === 'play') {
+      // There is no room between the child and the fence.
+      const side = {x: child.x + (dog.x < child.x && child.x > LEFT + 46 ? -44 : 44), y: child.y + 2}
+      if (go(side, 120)) {
+        dog.face = Math.sign(child.x - dog.x)
+        dog.isHappy = true
+        if (Math.random() < dt * 2.5) {
+          world.effects.push({type: 'heart', x: dog.x + random(-8, 8), y: dog.y - 34, t: 0, life: 1.1})
+        }
+      }
+      if (dog.t <= 0) {
+        dog.fond = 9
+        wander()
+      }
+    }
+    dog.isHappy &&= dog.state === 'play'
+
+    if (isOnFarm(dog)) {
+      keepDry(dog, dt)
+    }
+    dog.y = clamp(dog.y, TOP, BOTTOM)
+    dog.x = clamp(dog.x, 34, WIDTH - 30)
+  }
+
+  const gooseStep = (world, goose, dt) => {
+    const [other] = world.geese.filter(item => item !== goose)
+    goose.breath = Math.max(0, goose.breath - dt)
+    goose.honk = Math.max(0, goose.honk - dt)
+    goose.t -= dt
+
+    const dogs = world.dogs.filter(dog =>
+      isOnFarm(dog) && dog.state !== 'flee' && dog.state !== 'play' && distance(dog, goose) < 330)
+    // They rather go after one dog each.
+    const target = goose.breath < 1.5 && nearest(goose, dogs, dog => other.target === dog ? 120 : 0)
+    goose.target = target ? target.item : null
+
+    if (target) {
+      const dog = target.item
+      if (distance(goose, dog) < HONK_RADIUS * 0.7) {
+        goose.face = Math.sign(dog.x - goose.x) || 1
+        if (!goose.breath) {
+          goose.honk = 0.7
+          goose.breath = Math.min(6 + world.level * 0.5, 11)
+          goose.target = null
+          makeNoise(world, goose, HONK_RADIUS, 'HONK!')
+          tell(world, 'honk', goose)
+        }
+      } else {
+        move(goose, dog, 88, dt)
+      }
+    } else if (goose.t > 0 && goose.to) {
+      if (move(goose, goose.to, 30, dt)) {
+        goose.to = null
+      }
+    } else if (goose.t <= 0) {
+      goose.to = {x: clamp(goose.x + random(-130, 130), LEFT, RIGHT), y: clamp(goose.y + random(-90, 90), TOP + 20, BOTTOM)}
+      goose.t = random(3, 5)
+    }
+    // Geese can swim.
+    keepOnFarm(goose, LEFT)
+  }
+
+  const chickenStep = (world, chicken, dt) => {
+    const danger = nearest(chicken, world.dogs.filter(dog => isOnFarm(dog) && ['hunt', 'wander', 'flee'].includes(dog.state)))
+    chicken.panic = Math.max(0, chicken.panic - dt)
+    chicken.t -= dt
+    chicken.dash = Math.max(0, (chicken.dash ?? 0) - dt)
+    if (danger && danger.d < (chicken.dash ? 170 : 72)) {
+      const dog = danger.item
+      const d = danger.d || 1
+      chicken.panic = 0.5
+      chicken.to = chicken.snack = null
+      // Not quite straight, like a real one.
+      const sway = Math.sin(world.time * 7 + chicken.id) * 45
+      move(chicken, {
+        x: chicken.x + (chicken.x - dog.x) / d * 60 - (chicken.y - dog.y) / d * sway,
+        y: chicken.y + (chicken.y - dog.y) / d * 60 + (chicken.x - dog.x) / d * sway,
+      }, chicken.dash ? 130 : 78, dt)
+    } else if (distance(chicken, world.farmer) < 58) {
+      // Chickens do not like to be picked up either, but are easy to catch.
+      const {farmer} = world
+      const d = distance(chicken, farmer) || 1
+      move(chicken, {x: chicken.x + (chicken.x - farmer.x) / d * 40, y: chicken.y + (chicken.y - farmer.y) / d * 40}, 58, dt)
+      chicken.to = chicken.snack = null
+    } else if (chicken.to) {
+      if (move(chicken, chicken.to, 24, dt) || chicken.t <= 0) {
+        chicken.to = null
+        chicken.t = chicken.snack ? 3.5 : random(1, 3.5)
+      }
+    } else if (chicken.t <= 0) {
+      // Sometimes a plant looks tasty.  They cannot reach the pears.
+      chicken.snack = Math.random() < 0.3 && pick(world.plants.filter(plant => plant.kind !== 'pear'))
+      chicken.to = chicken.snack ? {x: chicken.snack.x + pick([-13, 13]), y: chicken.snack.y + 5} :
+        {x: clamp(chicken.x + random(-70, 70), LEFT, RIGHT), y: clamp(chicken.y + random(-50, 50), TOP + 25, BOTTOM)}
+      if (isBehindTree(chicken.to)) {
+        chicken.to.y = TREE.y + 20
+      }
+      chicken.t = chicken.snack ? 16 : 4
+      chicken.isNibbling = false
+    } else if (chicken.snack && distance(chicken, chicken.snack) < 24) {
+      const {snack} = chicken
+      chicken.face = Math.sign(snack.x - chicken.x) || 1
+      // Only a setback: the plant keeps growing afterwards.
+      snack.growth = Math.max(0.1, snack.growth - 0.09 * dt)
+      if (Math.random() < dt * 3) {
+        scatterBits(world, snack, ['#7cb342', '#558b2f'], 1)
+      }
+      if (!chicken.isNibbling) {
+        chicken.isNibbling = true
+        tell(world, 'nibble', {name: CROPS[snack.kind].name.toLowerCase()})
+      }
+    }
+    keepDry(chicken, dt)
+    keepOnFarm(chicken, LEFT)
+  }
+
+  const wantsPear = child => !child.hunger
+
+  const childStep = (world, child, dt) => {
+    const friends = world.dogs.filter(dog => dog.state === 'play')
+    const visitor = nearest(child, world.dogs.filter(dog => isOnFarm(dog) && !dog.fond && dog.state !== 'flee' && dog.state !== 'eat'))
+    child.t -= dt
+    child.hunger = Math.max(0, child.hunger - dt)
+    child.energy = Math.max(0, child.energy - dt)
+    if (child.say && (child.say.t -= dt) <= 0) {
+      child.say = null
+    }
+    // The pears are too high, so the child asks for one now and then until the farmer brings it.
+    child.askIn = Math.max(0, (child.askIn ?? 0) - dt)
+    if (wantsPear(child) && !child.askIn) {
+      child.askIn = random(7, 12)
+      child.say = {text: 'Momi peras!', t: 3.6}
+      tell(world, 'ask', child)
+    }
+    child.isHappy = friends.some(dog => dog.isHappy)
+    if (friends.length) {
+      child.face = Math.sign(friends[0].x - child.x) || 1
+      child.to = null
+      child.t = 1
+    } else if (visitor && visitor.d < 230) {
+      // The child likes the dogs too.
+      move(child, visitor.item, 52, dt)
+    } else if (child.to) {
+      if (move(child, child.to, 42, dt) || child.t <= 0) {
+        child.to = null
+        child.t = random(1, 3)
+      }
+    } else if (child.t <= 0) {
+      // Looking up at the pears is also nice.
+      child.to = wantsPear(child) && Math.random() < 0.5 ? {x: TREE.x + random(-90, 90), y: TREE.y + random(25, 60)} : farmPlace()
+      child.t = 7
+    }
+    keepDry(child, dt)
+    keepOnFarm(child, LEFT)
+  }
+
+  const isPear = item => item.kind === 'pear'
+  const isRipe = plant => plant.growth >= 1
+  const isThirsty = plant => !isRipe(plant) && plant.water < 0.2
+
+  const plantStep = (plant, dt) => {
+    if (plant.water > 0 && !isRipe(plant)) {
+      plant.growth = Math.min(1, plant.growth + dt / CROPS[plant.kind].grow)
+      plant.water = Math.max(0, plant.water - dt / WATER_SECONDS)
+    }
+  }
+
+  // Waters or picks one plant at a time.  It needs a free hand.
+  const tend = (world, farmer, dt) => {
+    farmer.work = Math.max(0, farmer.work - dt)
+    if (!farmer.work && farmer.held.length < CARRY) {
+      const reach = plant => distance(farmer, plant) < (plant.kind === 'pear' ? 48 : 33)
+      const found = nearest(farmer, world.plants.filter(plant => reach(plant) && (isRipe(plant) || isThirsty(plant))))
+      if (found) {
+        const plant = found.item
+        const crop = world.order.find(({kind}) => kind === plant.kind)
+        farmer.isWatering = !isRipe(plant)
+        if (farmer.isWatering) {
+          farmer.work = 0.35
+          // The tree is watered as a whole.
+          world.plants.filter(item => item === plant || (item.kind === 'pear' && plant.kind === 'pear'))
+            .forEach(item => item.water = 1)
+          tell(world, 'water', plant)
+        } else {
+          farmer.work = 0.22
+          plant.growth = 0
+          farmer.isReaching = isPear(plant)
+          if (isPear(plant) && wantsPear(world.child) && !farmer.held.some(isPear)) {
+            // This one is for the child.
+            farmer.held.push({kind: 'pear'})
+            tell(world, 'gift', plant)
+          } else {
+            addPoints(world, plant, crop.have < crop.want ? 20 : 10)
+            crop.have++
+            tell(world, 'pick', plant)
+          }
+        }
+        if (Math.abs(plant.x - farmer.x) > 4) {
+          farmer.face = Math.sign(plant.x - farmer.x)
+        }
+      }
+    }
+  }
+
+  // `input` has the direction of the keys in `x` and `y`, or a place to go in `to`.
+  const farmerStep = (world, farmer, input, dt) => {
+    const speed = [150, 128, 104][farmer.held.length]
+    if (input.x || input.y) {
+      const d = Math.hypot(input.x, input.y)
+      move(farmer, {x: farmer.x + input.x / d * 50, y: farmer.y + input.y / d * 50}, speed, dt)
+    } else if (input.to && move(farmer, input.to, speed, dt)) {
+      input.to = null
+    }
+    keepDry(farmer, dt, input.to ? 45 : 0)
+    keepOnFarm(farmer)
+    farmer.shout = Math.max(0, farmer.shout - dt)
+    farmer.stuck = Math.max(0, farmer.stuck - dt)
+
+    if (!farmer.stuck && distance(farmer, {x: FENCE + 30, y: DOOR_Y}) < 32) {
+      farmer.stuck = 6
+      addText(world, farmer, 'The door is stuck!')
+    }
+    for (const chicken of loose(world)) {
+      if (farmer.held.length < CARRY && distance(farmer, chicken) < 27) {
+        chicken.state = 'held'
+        farmer.held.push(chicken)
+        tell(world, 'lift', chicken)
+      }
+    }
+    tend(world, farmer, dt)
+    const egg = world.eggs.find(item => distance(farmer, item) < 25)
+    if (egg) {
+      world.eggs = world.eggs.filter(item => item !== egg)
+      world.eggsFound++
+      addPoints(world, egg, 25)
+      tell(world, 'egg', egg)
+    }
+    const chickens = farmer.held.filter(item => !isPear(item))
+    if (chickens.length && distance(farmer, HOUSE) < 44) {
+      chickens.forEach(chicken => chicken.state = 'safe')
+      farmer.held = farmer.held.filter(isPear)
+      world.saved += chickens.length
+      addPoints(world, HOUSE, chickens.length * 100)
+      tell(world, 'save', farmer)
+    }
+    const {child} = world
+    if (farmer.held.some(isPear) && distance(farmer, child) < 40) {
+      farmer.held = farmer.held.filter(item => !isPear(item))
+      Object.assign(child, {hunger: 28, energy: 15, askIn: 0, say: {text: 'Gracias', t: 3.6}})
+      addPoints(world, farmer, 50)
+      for (const dx of [-9, 0, 9]) {
+        world.effects.push({type: 'heart', x: child.x + dx, y: child.y - 30, t: 0, life: 1.1})
+      }
+      tell(world, 'pear', child)
+    }
+  }
+
+  // Returns 'won' or 'over' when the level has ended.
+  const step = (world, input, dt) => {
+    world.time += dt
+    for (const who of [world.farmer, world.child, ...world.dogs, ...world.geese, ...world.chickens]) {
+      who.speed = 0
+    }
+    farmerStep(world, world.farmer, input, dt)
+    world.plants.forEach(plant => plantStep(plant, dt))
+    childStep(world, world.child, dt)
+    world.geese.forEach(goose => gooseStep(world, goose, dt))
+    loose(world).forEach(chicken => chickenStep(world, chicken, dt))
+    world.dogs.forEach(dog => dogStep(world, dog, dt))
+
+    for (const effect of world.effects) {
+      effect.t += dt
+      if (effect.type === 'bit') {
+        effect.x += effect.dx * dt
+        effect.y += effect.dy * dt
+        effect.dy += 90 * dt
+        effect.dx *= 1 - dt
+      }
+    }
+    world.effects = world.effects.filter(effect => effect.t < effect.life)
+
+    if (world.eaten > world.total - world.need) {
+      return 'over'
+    }
+    if (world.order.every(crop => crop.have >= crop.want)) {
+      return 'won'
+    }
+  }
+
+  //////////////////////////
+  // DRAWING
+  //////////////////////////
+
+  // Everyone is drawn with their feet at 0,0 and facing right.
+
+  const oval = (c, x, y, rx, ry, fill, turn = 0) => {
+    c.fillStyle = fill
+    c.beginPath()
+    c.ellipse(x, y, rx, ry, turn, 0, TAU)
+    c.fill()
+  }
+  const box = (c, x, y, w, h, r, fill) => {
+    c.fillStyle = fill
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+  }
+  const stroke = (c, color, width, ...points) => {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.lineCap = c.lineJoin = 'round'
+    c.beginPath()
+    points.forEach(([x, y]) => c.lineTo(x, y))
+    c.stroke()
+  }
+  const arc = (c, color, width, x, y, r, from, to) => {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.lineCap = 'round'
+    c.beginPath()
+    c.arc(x, y, r, from, to)
+    c.stroke()
+  }
+  const shape = (c, fill, d) => {
+    c.fillStyle = fill
+    c.fill(new Path2D(d))
+  }
+  const at = (c, {x, y, face = 1, size = 1}, draw) => {
+    c.save()
+    c.translate(x, y)
+    c.scale(face * size, size)
+    draw()
+    c.restore()
+  }
+  const shadow = (c, r) => oval(c, 0, 0, r, r * 0.32, '#1b3a1b40')
+  const swing = (who, pace) => who.speed ? Math.sin(who.walk * pace) : 0
+
+  const drawFarmer = (c, who) => {
+    const SKIN = '#6f4327'
+    const SHADE = '#5a341d'
+    const HAIR = '#1c1210'
+    const SHIRT = '#f2643d'
+    const DENIM = '#2f5d8c'
+    const s = swing(who, 0.13)
+    const held = who.held ?? []
+    const isShouting = who.shout > 0
+    shadow(c, 17)
+    // Legs and boots
+    for (const side of [-1, 1]) {
+      const foot = side * 5 + s * side * 8
+      stroke(c, side < 0 ? '#274d75' : DENIM, 9, [side * 5, -24], [foot, -7])
+      box(c, foot - 5, -8, 13, 8, [3, 5, 2, 2], '#7a3d1c')
+    }
+    c.translate(0, -Math.abs(s) * 1.5)
+    // The arm behind
+    if (!held.length && !isShouting) {
+      stroke(c, SHADE, 6, [-9, -44], [-12 + s * 5, -34], [-11 + s * 9, -26])
+      stroke(c, '#d4532f', 8, [-9, -45], [-11 + s * 3, -39])
+    }
+    // Shirt and dungarees
+    box(c, -11, -50, 22, 22, 7, SHIRT)
+    box(c, -11, -36, 22, 16, [2, 2, 6, 6], DENIM)
+    box(c, -7, -44, 15, 12, 2, DENIM)
+    stroke(c, DENIM, 3, [-6, -43], [-8, -49])
+    stroke(c, DENIM, 3, [7, -43], [8, -49])
+    oval(c, -5, -42, 1.4, 1.4, '#ffd54f')
+    oval(c, 6, -42, 1.4, 1.4, '#ffd54f')
+    box(c, -2, -39, 7, 6, 1.5, '#264c73')
+    // A round afro with a scarf
+    oval(c, -3, -67, 17.5, 16, HAIR)
+    oval(c, -13, -61, 7, 8, HAIR)
+    oval(c, 9, -71, 8, 8, HAIR)
+    oval(c, -8, -76, 8, 6, '#2b1c18')
+    box(c, -3, -55, 7, 8, 2, SHADE)
+    oval(c, 2, -62, 10, 11, SKIN)
+    oval(c, -8, -61, 2.5, 3.5, SKIN)
+    c.strokeStyle = '#ffc93c'
+    c.lineWidth = 5
+    c.lineCap = 'butt'
+    c.beginPath()
+    c.ellipse(0, -62, 13.5, 11.5, 0, Math.PI * 1.05, Math.PI * 1.93)
+    c.stroke()
+    oval(c, -14, -66, 4.5, 2.8, '#ffc93c', 0.7)
+    oval(c, -14, -62, 4, 2.4, '#f0b429', -0.5)
+    arc(c, '#ffd54f', 1.4, -8, -55.5, 2.6, 0, TAU)
+    // Face
+    oval(c, 2.5, -62, 1.6, 2.1, '#1a0f0a')
+    oval(c, 8.5, -62, 1.5, 2.1, '#1a0f0a')
+    oval(c, 3, -62.8, 0.6, 0.6, '#fff')
+    oval(c, 9, -62.8, 0.6, 0.6, '#fff')
+    stroke(c, HAIR, 1.2, [0.5, -66], [4, -66.6])
+    stroke(c, HAIR, 1.2, [7.5, -66.6], [10, -66])
+    oval(c, 0, -58, 2.2, 1.4, '#8d4a32')
+    if (isShouting) {
+      oval(c, 6.5, -56, 3, 3.6, '#4a1010')
+    } else {
+      arc(c, '#3a1a10', 1.4, 5.5, -58.5, 3, 0.25, Math.PI - 0.5)
+    }
+    // The arms in front, also around chickens
+    if (held.length) {
+      held.forEach((chicken, i) =>
+        at(c, {x: i ? -13 : 14, y: -26, face: i ? -1 : 1, size: 0.82}, () => isPear(chicken)
+          ? drawPear(c, 1.35, true)
+          : drawChicken(c, {...chicken, speed: 0, panic: 0}, true)))
+      stroke(c, SHIRT, 8, [9, -45], [12, -39])
+      stroke(c, SKIN, 6, [12, -38], [18, -31])
+      if (held.length > 1) {
+        stroke(c, SHIRT, 8, [-9, -45], [-11, -39])
+        stroke(c, SHADE, 6, [-11, -38], [-17, -31])
+      }
+    } else if (isShouting) {
+      stroke(c, SHIRT, 8, [9, -45], [15, -43])
+      stroke(c, SKIN, 6, [15, -43], [13, -54])
+      stroke(c, SHIRT, 8, [-9, -45], [-13, -42])
+      stroke(c, SKIN, 6, [-13, -42], [-4, -49], [2, -53])
+    } else if (who.work > 0) {
+      if (who.isWatering) {
+        for (let i = 0; i < 5; i++) {
+          oval(c, 37 + i * 2.4, -20 + (who.time * 60 + i * 7) % 18, 1.3, 2.4, '#5ab8ea')
+        }
+        at(c, {x: 23, y: -30}, () => {
+          c.rotate(0.45)
+          arc(c, '#78909c', 2.5, -5, -5, 6, Math.PI * 0.6, Math.PI * 1.9)
+          stroke(c, '#78909c', 3.5, [5, 2], [15, -6])
+          box(c, -7, -6, 14, 13, 2, '#90a4ae')
+        })
+      }
+      if (who.isReaching && !who.isWatering) {
+        stroke(c, SKIN, 6, [11, -46], [18, -60], [20, -78])
+        stroke(c, SHIRT, 8, [9, -45], [14, -52])
+      } else {
+        stroke(c, SKIN, 6, [10, -43], [17, -36], [22, who.isWatering ? -34 : -25])
+        stroke(c, SHIRT, 8, [9, -45], [13, -40])
+      }
+    } else {
+      stroke(c, SKIN, 6, [9, -44], [12 - s * 5, -34], [13 - s * 10, -27])
+      stroke(c, SHIRT, 8, [9, -45], [11 - s * 3, -39])
+      // A basket for what she picks
+      at(c, {x: 14 - s * 10, y: -19}, () => {
+        arc(c, '#8d6132', 2, 0, 0, 7.5, Math.PI, TAU)
+        oval(c, -3, -1, 3.2, 3, '#e53935')
+        oval(c, 3, -1, 3, 3, '#f5cf3d')
+        shape(c, '#b98548', 'M-9 0H9L6.5 9H-6.5Z')
+        stroke(c, '#946432', 1.3, [-8, 4], [8, 4])
+      })
+    }
+  }
+
+  // A toddler: a big head, short legs and a waddle.
+  const drawChild = (c, who) => {
+    const SKIN = '#c98d62'
+    const HAIR = '#4a2a18'
+    const s = swing(who, 0.26)
+    const hop = who.isHappy ? Math.abs(Math.sin(who.time * 9)) * 3 : 0
+    shadow(c, 10)
+    c.translate(0, -hop)
+    c.rotate(s * 0.07)
+    for (const side of [-1, 1]) {
+      const foot = side * 3.5 + s * side * 3
+      stroke(c, SKIN, 5, [side * 3.5, -8], [foot, -4])
+      box(c, foot - 3, -4, 7.5, 4, [2, 3, 1, 1], '#e53950')
+    }
+    const hand = who.isHappy ? -25 : -12
+    stroke(c, '#b67b52', 4, [-6, -17], [-10 - s * 2, hand])
+    // Striped shirt under round shorts
+    box(c, -7, -20, 14, 11, 5, '#fffdf5')
+    box(c, -7, -17.5, 14, 2.4, 0, '#26a69a')
+    box(c, -7.5, -13, 15, 8, [2, 2, 5, 5], '#3f51b5')
+    // Two tiny tufts of hair
+    oval(c, -6.5, -37.5, 3.8, 3.8, HAIR)
+    oval(c, 7, -38, 3.5, 3.5, HAIR)
+    oval(c, 0, -29, 10.5, 10, HAIR)
+    oval(c, 1.5, -27, 9.2, 8.6, SKIN)
+    oval(c, 1.5, -34.5, 7, 2.6, HAIR)
+    oval(c, -5, -35.5, 1.6, 1.6, '#ff7bac')
+    oval(c, 5.8, -36, 1.6, 1.6, '#ff7bac')
+    oval(c, 1.8, -27, 1.5, 2, '#2a160d')
+    oval(c, 7.6, -27, 1.4, 2, '#2a160d')
+    oval(c, 2.3, -27.8, 0.6, 0.6, '#fff')
+    oval(c, 8, -27.8, 0.6, 0.6, '#fff')
+    oval(c, -1.5, -23.2, 2.3, 1.6, '#e08a6d')
+    oval(c, 9, -23.2, 1.4, 1.4, '#e08a6d')
+    arc(c, '#7a3520', 1.2, 4.6, -24.3, 2, 0.2, Math.PI - 0.4)
+    stroke(c, SKIN, 4, [6, -17], [10.5 + s * 2, hand])
+  }
+
+  const drawDog = (c, who) => {
+    const isBelki = who.id === 'belki'
+    const FUR = isBelki ? '#c98339' : '#fbfaf6'
+    const BACK = isBelki ? '#a9672a' : '#dcd9d0'
+    const DARK = isBelki ? '#7c4518' : '#e6bda6'
+    const isRunning = who.state === 'hunt' || who.state === 'flee'
+    const isEating = who.state === 'eat'
+    const s = swing(who, isRunning ? 0.11 : 0.18)
+    const reach = isRunning ? 9 : 6
+    // Belki is tall and slim, and Blanki is low and wide.
+    const leg = isBelki ? 15 : 10
+    const wag = Math.sin(who.time * (who.isHappy ? 22 : 6)) * (who.isHappy ? 0.5 : 0.2)
+    const nod = isEating ? 13 + Math.sin(who.time * 14) * 2 : who.state === 'rest' ? Math.sin(who.time * 2.5) * 1.2 : 0
+    shadow(c, 24)
+    const legs = (color, offset) => {
+      stroke(c, color, 6, [-14 + offset, -leg - 3], [-14 + offset - s * reach, -3])
+      stroke(c, color, 6, [12 + offset, -leg - 3], [12 + offset + s * reach, -3])
+    }
+    legs(BACK, 4)
+    c.translate(0, isRunning && who.speed ? -Math.abs(s) * 4 : 0)
+    // Tail, between the legs when scared
+    c.save()
+    c.translate(-19, -leg - 10)
+    c.rotate(who.state === 'flee' ? -1.5 : wag)
+    if (isBelki) {
+      stroke(c, FUR, 5, [0, 0], [-9, -6], [-13, -15])
+    } else {
+      arc(c, DARK, 5, -5, -6, 6, Math.PI * 0.5, Math.PI * 1.7)
+    }
+    c.restore()
+    // Body
+    if (isBelki) {
+      oval(c, -2, -leg - 8, 21, 9, FUR)
+      oval(c, 11, -leg - 8, 9, 10, FUR)
+      oval(c, -5, -leg - 13, 14, 3.5, BACK)
+      oval(c, 10, -leg - 2, 6, 4, '#f0d2a4')
+    } else {
+      oval(c, -1, -leg - 9, 22, 12, FUR)
+      oval(c, -10, -leg - 14, 9, 6.5, DARK, 0.2)
+      oval(c, 5, -leg - 6, 5, 4, DARK)
+      oval(c, 1, -leg - 17, 2.5, 2, DARK)
+    }
+    legs(FUR, -1)
+    // Head
+    c.translate(0, nod)
+    if (isBelki) {
+      stroke(c, FUR, 11, [13, -leg - 12], [19, -leg - 20])
+      stroke(c, '#d32f2f', 4, [12, -leg - 18], [21, -leg - 13])
+      oval(c, 21, -leg - 25, 9.5, 8.5, FUR)
+      oval(c, 30, -leg - 22, 8, 5, '#e3b273', 0.1)
+      oval(c, 37, -leg - 24, 2.8, 2.4, '#7b4526')
+      oval(c, 15, -leg - 21, 4.5, 10, DARK, 0.15)
+      oval(c, 24, -leg - 27, 1.7, 2, '#1d120a')
+    } else {
+      oval(c, 20, -leg - 18, 12, 11, FUR)
+      shape(c, DARK, `M10 ${-leg - 24}L10 ${-leg - 39}L20 ${-leg - 28}Z`)
+      shape(c, DARK, `M20 ${-leg - 28}L26 ${-leg - 38}L29 ${-leg - 24}Z`)
+      oval(c, 17, -leg - 21, 6, 6.5, DARK)
+      oval(c, 29, -leg - 14, 7.5, 5.5, FUR)
+      oval(c, 35, -leg - 16, 3, 2.5, '#1d1d20')
+      oval(c, 19, -leg - 21, 2, 2.2, '#fff')
+      oval(c, 19.6, -leg - 21, 1.3, 1.5, '#111')
+      oval(c, 27, -leg - 21, 1.6, 1.9, '#111')
+      stroke(c, '#1e88e5', 4, [10, -leg - 13], [17, -leg - 7])
+    }
+    const mouth = isBelki ? -leg - 19 : -leg - 10
+    if (who.state === 'hunt') {
+      stroke(c, '#fff', 2, [27, mouth], [33, mouth])
+    } else if (!isEating) {
+      oval(c, 29, mouth + 2, 2.6, 4 + (who.isHappy ? 1.5 : 0), '#f0708a')
+    }
+  }
+
+  const drawGoose = (c, who) => {
+    const isWhite = who.id === 'white'
+    const BODY = isWhite ? '#ffffff' : '#9a9388'
+    const WING = isWhite ? '#e3e7ea' : '#746d63'
+    const NECK = isWhite ? '#ffffff' : '#5d564d'
+    const isHonking = who.honk > 0
+    const isCross = isHonking || who.target
+    const s = swing(who, 0.25)
+    if (who.isSwimming) {
+      c.strokeStyle = '#ffffffa0'
+      c.lineWidth = 1.5
+      c.beginPath()
+      c.ellipse(0, -2, 21, 5, 0, 0, TAU)
+      c.stroke()
+      c.translate(0, 7)
+      c.beginPath()
+      c.rect(-40, -80, 90, 73)
+      c.clip()
+    } else {
+      shadow(c, 16)
+      for (const side of [-1, 1]) {
+        const foot = side * 4 + s * side * 5
+        stroke(c, '#f08a24', 3, [side * 4, -10], [foot, -2], [foot + 4, -1])
+      }
+    }
+    c.rotate(s * 0.05)
+    shape(c, BODY, 'M-25 -22Q-15 -18 -8 -24Q6 -30 14 -20Q18 -8 2 -6Q-16 -5 -25 -22')
+    // Open wings make it look bigger.
+    if (isCross) {
+      const flap = isHonking ? Math.sin(who.time * 30) * 5 : 0
+      shape(c, WING, `M6 -17Q-4 -20 -10 ${-40 + flap}Q-20 ${-36 + flap} -23 ${-28 + flap}Q-17 -12 4 -11Z`)
+    } else {
+      shape(c, WING, 'M6 -18Q-6 -25 -20 -19Q-10 -9 4 -11Z')
+    }
+    const head = isCross ? [27, -34] : [17, -44]
+    c.strokeStyle = NECK
+    c.lineWidth = 7
+    c.lineCap = 'round'
+    c.beginPath()
+    c.moveTo(9, -18)
+    c.quadraticCurveTo(isCross ? 18 : 18, isCross ? -30 : -28, head[0] - 3, head[1] + 1)
+    c.stroke()
+    oval(c, head[0], head[1], 6, 5, NECK)
+    if (isHonking) {
+      shape(c, '#f08a24', `M${head[0] + 4} ${head[1] - 3}l13 -5l-11 7ZM${head[0] + 4} ${head[1] + 1}l12 6l-12 -2Z`)
+    } else {
+      shape(c, '#f08a24', `M${head[0] + 4} ${head[1] - 3}l10 4l-10 2Z`)
+    }
+    oval(c, head[0] + 2, head[1] - 1.5, 1.3, 1.3, '#111')
+  }
+
+  const CHICKEN_COLORS = [['#fffaf0', '#e8dcc6'], ['#b5551f', '#8a3c12'], ['#e0a94a', '#bd8428']]
+  const drawChicken = (c, who, isHeld) => {
+    const [BODY, WING] = CHICKEN_COLORS[who.color]
+    const s = swing(who, 0.45)
+    const isPecking = !isHeld && !who.speed && !who.panic && Math.sin(who.time * 1.7 + who.id * 2) > 0.45
+    const flap = who.panic ? Math.sin(who.time * 34) * 6 : 0
+    if (!isHeld) {
+      shadow(c, 10)
+      for (const side of [-1, 1]) {
+        stroke(c, '#e8912d', 2, [side * 2.5, -7], [side * 2.5 + s * side * 4, -1], [side * 2.5 + s * side * 4 + 3, 0])
+      }
+      c.translate(0, -Math.abs(s) * 2)
+    }
+    shape(c, WING, 'M-9 -14L-18 -24L-16 -13L-10 -8Z')
+    shape(c, BODY, 'M-13 -17Q-6 -12 2 -16Q6 -19 9 -15Q12 -5 1 -4Q-11 -4 -13 -17')
+    c.save()
+    if (isPecking) {
+      c.translate(7, -13)
+      c.rotate(1.25 + Math.sin(who.time * 12) * 0.2)
+      c.translate(-7, 13)
+    }
+    stroke(c, BODY, 7, [5, -13], [7, -21])
+    oval(c, 5, -28, 2.2, 2.6, '#e02b2b')
+    oval(c, 8.5, -28.5, 2.2, 2.6, '#e02b2b')
+    oval(c, 7.5, -23, 5, 4.8, BODY)
+    shape(c, '#f4a62a', 'M11 -25L17 -22.5L11 -21Z')
+    oval(c, 11, -18.5, 1.6, 2.4, '#e02b2b')
+    oval(c, 9, -24, 1.1, 1.2, '#111')
+    c.restore()
+    shape(c, WING, `M3 -12Q-4 -16 -9 ${-13 - Math.max(0, flap * 2)}Q-6 ${-6 - flap} 1 -8Z`)
+  }
+
+  const drawEgg = (c, {x = 0}) => {
+    oval(c, 0, -1, 12, 4.5, '#b98a3a')
+    for (let i = -3; i < 4; i++) {
+      stroke(c, i % 2 ? '#e6c063' : '#cfa348', 1.5, [i * 3 - 3, 0], [i * 3.6 + 2, -4])
+    }
+    oval(c, 0, -8, 5.6, 7.2, (x | 0) % 2 ? '#fdf1dc' : '#f0cda6')
+    oval(c, -1.8, -10.5, 1.5, 2.2, '#ffffffb0')
+  }
+
+  const drawTomato = (c, size, isRipe) => {
+    stroke(c, '#a9825a', 2, [0, 0], [0, -8 - size * 26])
+    for (const [x, y, r] of [[-6, -7, 8], [6, -8, 8], [0, -17, 9], [-4, -24, 6], [5, -22, 6]]) {
+      oval(c, x * size, y * size, r * size, r * size * 0.8, y < -15 ? '#5aa63f' : '#438c33')
+    }
+    if (size > 0.55) {
+      for (const [x, y] of [[-8, -8], [7, -12], [-3, -19], [2, -5]]) {
+        oval(c, x * size, y * size, 4 * size, 4 * size, isRipe ? '#e5342b' : '#a9c84c')
+        oval(c, x * size - 1, y * size - 1.4, 1.1, 1, '#ffffff90')
+      }
+    }
+  }
+  const drawMint = (c, size, isRipe) => {
+    for (const [x, height] of [[-9, 10], [9, 10], [-5, 15], [5, 15], [0, 19]]) {
+      stroke(c, '#2f8f5b', 1.6, [x * 0.4 * size, 0], [x * size, -height * size])
+      for (let i = 1; i < 4; i++) {
+        const y = -height * size * i / 3
+        const at = x * size * (0.4 + i * 0.2)
+        oval(c, at - 3.2 * size, y, 3.8 * size, 2.1 * size, '#4fc487', 0.5)
+        oval(c, at + 3.2 * size, y, 3.8 * size, 2.1 * size, '#37a86e', -0.5)
+      }
+      if (isRipe) {
+        oval(c, x * size, -height * size - 2, 2, 3, '#c9a7f0')
+      }
+    }
+  }
+  const drawCorn = (c, size, isRipe) => {
+    const top = -46 * size
+    stroke(c, '#5d9b36', 3.5 * size + 0.5, [0, 0], [0, top])
+    for (const [y, side] of [[-8, 1], [-15, -1], [-24, 1], [-31, -1]]) {
+      shape(c, side > 0 ? '#6fb143' : '#5a9c38',
+        `M0 ${y * size}Q${side * 9 * size} ${(y - 13) * size} ${side * 17 * size} ${(y + 1) * size}Q${side * 8 * size} ${(y - 5) * size} 0 ${(y + 4) * size}Z`)
+    }
+    for (const x of [-4, 0, 4]) {
+      stroke(c, '#d9b85a', 1.4, [0, top], [x * size, top - 7 * size])
+    }
+    if (size > 0.6) {
+      oval(c, 4.5 * size, -22 * size, 4 * size, 8 * size, isRipe ? '#ffd02e' : '#9cc65a', 0.25)
+      if (isRipe) {
+        for (let i = 0; i < 4; i++) {
+          stroke(c, '#e0a818', 1, [2, -17 - i * 3.5], [7.5, -16 - i * 3.5])
+        }
+      }
+      oval(c, 3 * size, -17 * size, 3.6 * size, 5 * size, '#6fb143', 0.3)
+    }
+  }
+  const drawPear = (c, size, isRipe) => {
+    stroke(c, '#6d4a2a', 1.8, [0, -14 * size], [1, -18 * size])
+    oval(c, 0, -5 * size, 5.6 * size, 5.6 * size, isRipe ? '#d8dc3f' : '#86ad45')
+    oval(c, 0, -11 * size, 3.4 * size, 4.4 * size, isRipe ? '#d8dc3f' : '#86ad45')
+    if (isRipe) {
+      oval(c, 2.2 * size, -5 * size, 2.4 * size, 3.2 * size, '#e8a94a90')
+    }
+    oval(c, -2 * size, -7 * size, 1.1 * size, 2 * size, '#ffffff90')
+    oval(c, 4, -17 * size, 3.5, 1.6, '#4c9c45', -0.4)
+  }
+  const cropDrawing = {tomato: drawTomato, mint: drawMint, corn: drawCorn, pear: drawPear}
+
+  const PEAR_PLACES = [[-6, -104], [-42, -98], [38, -100], [-74, -116], [72, -118]]
+  const placeOf = plant => plant.kind === 'pear'
+    ? {x: TREE.x + PEAR_PLACES[plant.fruit][0], y: TREE.y + PEAR_PLACES[plant.fruit][1]}
+    : plant
+
+  const drawPlant = (c, plant, time) => at(c, placeOf(plant), () => {
+    const size = 0.25 + plant.growth * 0.75
+    if (plant.kind !== 'pear') {
+      oval(c, 0, 1, 17, 6, plant.water > 0.2 || isRipe(plant) ? '#54351f' : '#9a7148')
+    }
+    if (isRipe(plant)) {
+      c.rotate(Math.sin(time * 4 + plant.x) * 0.05)
+    }
+    cropDrawing[plant.kind](c, isPear(plant) ? size * 1.4 : size, isRipe(plant))
+  })
+
+  // What a plant needs, in front of everything else.
+  const drawSign = (c, plant, time) => {
+    const {x, y} = placeOf(plant)
+    const height = {corn: 52, tomato: 32, mint: 24, pear: 14}[plant.kind]
+    if (isRipe(plant)) {
+      const t = (time * 1.3 + plant.x * 0.37) % 1.6
+      if (t < 1) {
+        const size = Math.sin(t * Math.PI) * 7
+        at(c, {x: x + 9, y: y - height + 3}, () =>
+          shape(c, '#fffbd0', `M0 ${-size}L${size * 0.25} ${-size * 0.25}L${size} 0L${size * 0.25} ${size * 0.25}L0 ${size}L${-size * 0.25} ${size * 0.25}L${-size} 0L${-size * 0.25} ${-size * 0.25}Z`))
+      }
+    } else if (isThirsty(plant) && !plant.fruit) {
+      at(c, {x: plant.x, y: plant.y - 10 - height * (0.25 + plant.growth * 0.75) + Math.sin(time * 4 + plant.x) * 2}, () => {
+        shape(c, '#ffffff', 'M0 -13C8 -4 7 4 0 4C-7 4 -8 -4 0 -13Z')
+        shape(c, '#2f9be0', 'M0 -9.5C5.5 -3 5 2 0 2C-5 2 -5.5 -3 0 -9.5Z')
+      })
+    }
+  }
+
+  const drawPearTree = (c, world) => {
+    const {farmer, child, dogs, geese, time} = world
+    at(c, TREE, () => {
+      oval(c, 8, 0, 92, 22, '#1b3a1b38')
+      shape(c, '#76502f', 'M-24 4Q-12 -4 -11 -40L-9 -120H10L12 -40Q13 -4 27 4Q10 0 2 6Q-8 0 -24 4Z')
+      shape(c, '#8d6440', 'M-12 -2Q-7 -14 -7 -40L-6 -120H-1L-2 -40Q-2 -10 -12 -2Z')
+      stroke(c, '#76502f', 9, [0, -84], [-34, -124])
+      stroke(c, '#76502f', 9, [2, -78], [38, -122])
+      // Nobody can hide behind it.
+      c.globalAlpha = [farmer, child, ...dogs, ...geese, ...loose(world), ...world.eggs].some(isBehindTree) ? 0.6 : 1
+      // One shape, so that nothing shows through where the parts overlap.
+      c.fillStyle = '#4a8a33'
+      c.beginPath()
+      for (const [x, y, rx, ry] of [[-62, -142, 46, 36], [62, -144, 46, 36], [0, -138, 54, 34], [-40, -186, 48, 40], [42, -188, 47, 40], [0, -214, 46, 34]]) {
+        c.moveTo(x + rx, y)
+        c.ellipse(x, y, rx, ry, 0, 0, TAU)
+      }
+      c.fill()
+      for (const [x, y, rx, ry, color] of [
+        [-44, -190, 36, 28, '#5da23f'], [38, -194, 35, 28, '#5da23f'], [0, -216, 35, 23, '#6db34a'], [-2, -168, 40, 22, '#559a3a'],
+        [-58, -202, 15, 9, '#86c561'], [-8, -226, 18, 8, '#8fcd68'], [46, -206, 14, 8, '#86c561'],
+      ]) {
+        oval(c, x, y, rx, ry, color)
+      }
+    })
+    for (const plant of world.plants.filter(isPear)) {
+      const {x, y} = placeOf(plant)
+      stroke(c, '#5d7a2c', 1.6, [x, y - 16], [x, y - 26])
+      drawPlant(c, plant, time)
+    }
+  }
+
+  const drawing = {farmer: drawFarmer, child: drawChild, dog: drawDog, goose: drawGoose, chicken: drawChicken, egg: drawEgg}
+
+  const drawPicket = (c, y, isLast) => {
+    if (!isLast) {
+      stroke(c, '#cfc4ae', 5, [FENCE, y - 8], [FENCE, y + 22])
+    }
+    oval(c, FENCE + 4, y, 8, 3, '#1b3a1b30')
+    shape(c, '#c9bfa9', `M${FENCE - 4} ${y}V${y - 22}L${FENCE + 1} ${y - 29}L${FENCE + 8} ${y - 22}V${y}Z`)
+    shape(c, '#fffdf6', `M${FENCE - 7} ${y}V${y - 22}L${FENCE - 1} ${y - 29}L${FENCE + 5} ${y - 22}V${y}Z`)
+  }
+  const drawPost = (c, y) => {
+    oval(c, FENCE + 3, y, 11, 4, '#1b3a1b30')
+    box(c, FENCE - 7, y - 54, 14, 54, 2, '#8a5a34')
+    box(c, FENCE - 7, y - 54, 5, 54, 2, '#a36e43')
+    box(c, FENCE - 9, y - 58, 18, 6, 2, '#6f4526')
+  }
+  // Wide open, so it is seen from the front.
+  const drawDoor = c => {
+    c.save()
+    c.translate(FENCE - 6, DOOR.top + 2)
+    c.transform(1, -0.08, 0, 1, 0, 0)
+    box(c, -76, -4, 76, 6, 3, '#1b3a1b30')
+    for (let i = 0; i < 6; i++) {
+      box(c, -75 + i * 12.5, -50, 11.5, 48, 2, i % 2 ? '#c8452f' : '#d65540')
+    }
+    box(c, -75, -43, 74, 6, 1, '#fff3e0')
+    box(c, -75, -14, 74, 6, 1, '#fff3e0')
+    stroke(c, '#fff3e0', 5, [-71, -12], [-5, -39])
+    oval(c, -68, -26, 3, 3, '#ffd54f')
+    c.restore()
+  }
+
+  const drawTree = (c, x, y, size) => at(c, {x, y, size}, () => {
+    oval(c, 4, 0, 30, 8, '#1b3a1b38')
+    box(c, -6, -36, 12, 36, 3, '#7b5434')
+    oval(c, -16, -50, 22, 19, '#3f8a3c')
+    oval(c, 16, -48, 21, 18, '#37803a')
+    oval(c, 0, -66, 25, 22, '#4c9c45')
+    oval(c, -8, -72, 11, 8, '#62b257')
+  })
+
+  const drawKennel = (c, x, y, color, name) => at(c, {x, y, size: 1.6}, () => {
+    oval(c, 4, 0, 42, 8, '#1b3a1b38')
+    box(c, -32, -38, 64, 38, 2, color)
+    for (let i = 1; i < 4; i++) {
+      stroke(c, '#00000018', 1.5, [-31, -38 + i * 10], [31, -38 + i * 10])
+    }
+    shape(c, '#5d4037', 'M-42 -34L0 -66L42 -34L36 -29L0 -56L-36 -29Z')
+    shape(c, color, 'M-32 -36L0 -58L32 -36Z')
+    shape(c, '#2c1d16', 'M-14 0V-18Q-14 -30 0 -30Q14 -30 14 -18V0Z')
+    box(c, -25, -46, 50, 14, 2, '#5d4037')
+    box(c, -24, -45, 48, 12, 1.5, '#fff3e0')
+    c.fillStyle = '#3e2417'
+    c.font = 'bold 12px monospace'
+    c.textAlign = 'center'
+    c.fillText(name, 0, -35)
+  })
+
+  const drawBone = (c, x, y, turn) => {
+    c.save()
+    c.translate(x, y)
+    c.rotate(turn)
+    box(c, -8, -2, 16, 4, 2, '#f6efdd')
+    for (const [bx, by] of [[-8, -2], [-8, 2], [8, -2], [8, 2]]) {
+      oval(c, bx, by, 3, 3, '#f6efdd')
+    }
+    c.restore()
+  }
+
+  const drawHouse = (c, count) => at(c, {x: HOUSE.x, y: 176}, () => {
+    oval(c, 6, 0, 84, 12, '#1b3a1b38')
+    for (const x of [-64, 56]) {
+      box(c, x, -14, 8, 14, 1, '#5d4037')
+    }
+    box(c, -70, -74, 140, 64, 3, '#c43d2c')
+    for (let i = 1; i < 12; i++) {
+      stroke(c, '#00000016', 1.5, [-70 + i * 11.7, -73], [-70 + i * 11.7, -11])
+    }
+    shape(c, '#c43d2c', 'M-70 -72L0 -118L70 -72Z')
+    shape(c, '#5b3a2a', 'M-84 -66L0 -124L84 -66L77 -59L0 -112L-77 -59Z')
+    stroke(c, '#fff3e0', 4, [-69, -12], [69, -12])
+    // The window fills up with chickens.
+    box(c, -60, -56, 34, 30, 3, '#fff3e0')
+    box(c, -57, -53, 28, 24, 2, '#3d2317')
+    c.save()
+    c.beginPath()
+    c.rect(-57, -53, 28, 24)
+    c.clip()
+    for (let i = 0; i < Math.min(count, 2); i++) {
+      at(c, {x: -54 + i * 13, y: -24, size: 0.95}, () => drawChicken(c, {color: i, speed: 0, panic: 0, time: 0, id: 0}, true))
+    }
+    c.restore()
+    // Door and ramp
+    shape(c, '#fff3e0', 'M-20 -8V-38Q-20 -56 0 -56Q20 -56 20 -38V-8Z')
+    shape(c, '#2c1810', 'M-16 -8V-37Q-16 -52 0 -52Q16 -52 16 -37V-8Z')
+    shape(c, '#c99a5b', 'M-16 -9H16L21 13H-21Z')
+    for (let i = 0; i < 3; i++) {
+      stroke(c, '#94672f', 2, [-17 - i, -4 + i * 6], [17 + i, -4 + i * 6])
+    }
+    oval(c, 44, -41, 15, 15, '#fff3e0')
+    c.fillStyle = '#7a2417'
+    c.font = 'bold 18px monospace'
+    c.textAlign = 'center'
+    c.fillText(count, 44, -35)
+  })
+
+  // Everything which never moves.
+  const drawFarm = (c, level) => {
+    // The same for every frame of a level, but different in the next one.
+    let seed = level * 7919
+    const noise = (min, max) => {
+      seed = (seed * 16807 + 11) % 2147483647
+      return min + seed / 2147483647 * (max - min)
+    }
+    const sky = c.createLinearGradient(0, 0, 0, 120)
+    sky.addColorStop(0, '#8fd0f5')
+    sky.addColorStop(1, '#e8f6fb')
+    c.fillStyle = sky
+    c.fillRect(0, 0, WIDTH, 160)
+    oval(c, 480, 34, 20, 20, '#ffe27a')
+    for (const [x, y] of [[100, 34], [400, 50], [850, 30], [1040, 56]]) {
+      oval(c, x, y, 30, 10, '#ffffffd0')
+      oval(c, x - 12, y - 7, 16, 11, '#ffffffd0')
+      oval(c, x + 12, y - 5, 14, 9, '#ffffffd0')
+    }
+    oval(c, 160, 150, 300, 70, '#a6d08d')
+    oval(c, 600, 155, 360, 90, '#93c57c')
+    oval(c, 1030, 150, 280, 74, '#a9d48f')
+
+    // The neighbor's yard is dry, and the farm is green.
+    const ground = (x, width, from, to) => {
+      const fill = c.createLinearGradient(0, 130, 0, HEIGHT)
+      fill.addColorStop(0, from)
+      fill.addColorStop(1, to)
+      c.fillStyle = fill
+      c.fillRect(x, 130, width, HEIGHT)
+    }
+    ground(0, FENCE, '#c9c272', '#b3a95a')
+    ground(FENCE, WIDTH, '#8fce62', '#6bb04c')
+    for (let i = 0; i < 26; i++) {
+      oval(c, noise(FENCE + 30, WIDTH), noise(180, HEIGHT), noise(25, 70), noise(8, 20), '#ffffff10')
+      oval(c, noise(0, FENCE - 15), noise(180, HEIGHT), noise(15, 45), noise(6, 14), '#8a6d3022')
+    }
+    // Path from the door to the chicken house
+    c.strokeStyle = '#d9bd84'
+    c.lineWidth = 34
+    c.lineCap = 'round'
+    c.beginPath()
+    c.moveTo(90, DOOR_Y + 6)
+    c.lineTo(255, DOOR_Y)
+    c.bezierCurveTo(440, DOOR_Y - 5, 630, 350, HOUSE.x, HOUSE.y + 8)
+    c.stroke()
+    for (let i = 0; i < 40; i++) {
+      oval(c, noise(95, 340), DOOR_Y + noise(-13, 15), 2, 1.3, '#b8965c')
+    }
+    // The garden
+    box(c, GARDEN.left - 5, GARDEN.top - 5, GARDEN.right - GARDEN.left + 10, GARDEN.bottom - GARDEN.top + 14, 6, '#8a5a34')
+    box(c, GARDEN.left, GARDEN.top, GARDEN.right - GARDEN.left, GARDEN.bottom - GARDEN.top + 4, 4, '#7d5230')
+    for (const {y} of Object.values(CROPS)) {
+      if (y) {
+        box(c, GARDEN.left + 6, y - 9, GARDEN.right - GARDEN.left - 12, 19, 9, '#6b4426')
+      }
+    }
+
+    // Grass and flowers
+    for (let i = 0; i < 210; i++) {
+      const x = noise(8, WIDTH - 8)
+      const y = noise(175, HEIGHT - 5)
+      const color = x < FENCE ? '#948b3f' : '#4f9438'
+      if (inGarden({x, y}, 16)) {
+        continue
+      }
+      stroke(c, color, 1.5, [x - 3, y - 5], [x, y], [x, y - 7], [x, y], [x + 3, y - 5])
+    }
+    for (let i = 0; i < 46; i++) {
+      const x = noise(FENCE + 30, WIDTH - 10)
+      const y = noise(200, HEIGHT - 5)
+      const color = ['#fff', '#ffd54f', '#f48fb1'][Math.floor(noise(0, 3))]
+      if (inGarden({x, y}, 16)) {
+        continue
+      }
+      for (let petal = 0; petal < 5; petal++) {
+        oval(c, x + Math.cos(petal * 1.257) * 2.4, y + Math.sin(petal * 1.257) * 2, 1.6, 1.4, color)
+      }
+      oval(c, x, y, 1.3, 1.2, '#f9a825')
+    }
+
+    // Pond
+    oval(c, POND.x, POND.y, POND.rx + 8, POND.ry + 7, '#c9b27a')
+    oval(c, POND.x, POND.y, POND.rx, POND.ry, '#4aa3cf')
+    oval(c, POND.x - 6, POND.y - 5, POND.rx - 14, POND.ry - 11, '#62b8e0')
+    for (const [x, y] of [[-40, -8], [20, 12], [38, -14]]) {
+      stroke(c, '#ffffff90', 2, [POND.x + x - 9, POND.y + y], [POND.x + x + 9, POND.y + y])
+    }
+    for (const [x, y] of [[-30, 20], [52, 14]]) {
+      oval(c, POND.x + x, POND.y + y, 9, 5, '#3c8f4a')
+    }
+    for (let i = 0; i < 6; i++) {
+      const x = POND.x + 62 + i * 5
+      stroke(c, '#4c8a35', 2, [x, POND.y - 22 + i * 4], [x + 2, POND.y - 52 + i * 5])
+      oval(c, x + 2, POND.y - 50 + i * 5, 2.3, 5.5, '#7a4a25')
+    }
+
+    // The fence at the back
+    for (const [x, y, size] of [[176, 158, 0.9], [300, 158, 1.1], [410, 154, 0.85], [800, 156, 0.9], [905, 160, 1.1], [1085, 157, 0.95]]) {
+      drawTree(c, x, y, size)
+    }
+    for (const y of [144, 157]) {
+      box(c, 0, y, FENCE, 5, 0, '#9b7348')
+      box(c, FENCE, y, WIDTH, 5, 0, '#ded6c6')
+    }
+    for (let x = 8; x < WIDTH; x += 22) {
+      const isFarm = x > FENCE - 4
+      shape(c, isFarm ? '#fffdf6' : '#b08656', `M${x - 5} 172V${isFarm ? 138 : 140}L${x} 132L${x + 5} ${isFarm ? 138 : 140}V172Z`)
+    }
+    // Hay
+    for (const [x, y] of [[525, 172], [500, 176]]) {
+      box(c, x - 20, y - 24, 40, 24, 4, '#e3b94e')
+      stroke(c, '#b98d2c', 2, [x - 8, y - 23], [x - 8, y - 1])
+      stroke(c, '#b98d2c', 2, [x + 8, y - 23], [x + 8, y - 1])
+    }
+    drawKennel(c, 78, 180, '#c98a4b', 'BELKI')
+    drawKennel(c, 78, HEIGHT - 12, '#5f86a6', 'BLANKI')
+    drawBone(c, 50, 345, 0.5)
+    drawBone(c, 165, 520, -0.4)
+    drawBone(c, 172, 245, 1.2)
+    oval(c, 168, 200, 12, 5, '#8e2b2b')
+    oval(c, 168, 198, 9, 3, '#5b3a24')
+  }
+
+  const label = (c, text, x, y, textSize, color) => {
+    const size = textSize * 1.15
+    c.font = `bold ${size}px monospace`
+    c.textAlign = 'center'
+    c.lineJoin = 'round'
+    c.lineWidth = size / 4
+    c.strokeStyle = '#2b1a10'
+    c.strokeText(text, x, y)
+    c.fillStyle = color
+    c.fillText(text, x, y)
+  }
+
+  const drawSpeech = (c, {x, y, say}) => {
+    c.font = 'bold 17px monospace'
+    c.textAlign = 'center'
+    const width = c.measureText(say.text).width + 22
+    const left = clamp(x - width / 2, 6, WIDTH - width - 6)
+    const top = y - 82
+    box(c, left, top, width, 27, 11, '#ffffff')
+    shape(c, '#ffffff', `M${x - 6} ${top + 25}L${x + 2} ${top + 37}L${x + 8} ${top + 25}Z`)
+    c.fillStyle = '#33231a'
+    c.fillText(say.text, left + width / 2, top + 19)
+  }
+
+  const effectDrawing = {
+    ring(c, {x, y, radius, t, life}) {
+      const part = t / life
+      c.globalAlpha = (1 - part) * 0.35
+      oval(c, x, y, radius, radius, '#fff6c2')
+      c.globalAlpha = 1 - part
+      for (const delay of [0, 0.22, 0.44]) {
+        const size = clamp((part - delay) * 2.2, 0, 1)
+        if (size) {
+          arc(c, '#fff', 4, x, y, radius * size, 0, TAU)
+        }
+      }
+    },
+    text(c, {x, y, text, color, size, t, life}) {
+      c.globalAlpha = Math.min(1, (life - t) * 3)
+      label(c, text, clamp(x, 60, WIDTH - 60), y - t * 22, size, color)
+    },
+    bit(c, {x, y, color, t, life}) {
+      c.globalAlpha = 1 - t / life
+      oval(c, x, y, 5, 2, color, t * 6)
+    },
+    heart(c, {x, y, t, life}) {
+      c.globalAlpha = 1 - t / life
+      at(c, {x: x + Math.sin(t * 6) * 4, y: y - t * 28}, () =>
+        shape(c, '#ff4f7b', 'M0 5C-12 -4 -5 -11 0 -5C5 -11 12 -4 0 5'))
+    },
+  }
+
+  const drawWorld = (c, world, farm) => {
+    const {time, farmer} = world
+    c.drawImage(farm, 0, 0, WIDTH, HEIGHT)
+    drawHouse(c, world.saved)
+
+    if (farmer.held.some(item => !isPear(item))) {
+      // Shows the way.
+      at(c, {x: HOUSE.x, y: 232 + Math.sin(time * 6) * 4}, () =>
+        shape(c, '#fff3a6', 'M0 -20L13 -4H5V10H-5V-4H-13Z'))
+    }
+    if (world.shouts) {
+      const canScare = world.dogs.some(dog => isOnFarm(dog) && distance(dog, farmer) < SHOUT_RADIUS)
+      c.setLineDash([7, 9])
+      c.lineDashOffset = -time * 12
+      arc(c, canScare ? '#ffffffd0' : '#ffffff48', canScare ? 2.5 : 1.5, farmer.x, farmer.y, SHOUT_RADIUS, 0, TAU)
+      c.setLineDash([])
+    }
+
+    // Who is further down is in front.
+    const things = [farmer, world.child, ...world.dogs, ...world.geese, ...loose(world), ...world.eggs].map(who => ({
+      y: who.y,
+      draw: () => at(c, {...who, face: who.kind === 'egg' ? 1 : who.face}, () =>
+        drawing[who.kind](c, {...who, time, isSwimming: inPond(who, -4)})),
+    }))
+    for (let y = 192; y < DOOR.top - 8; y += 27) {
+      things.push({y, draw: () => drawPicket(c, y)})
+    }
+    for (let y = DOOR.bottom + 18; y < HEIGHT + 30; y += 27) {
+      things.push({y, draw: () => drawPicket(c, y)})
+    }
+    for (const plant of world.plants) {
+      if (plant.kind !== 'pear') {
+        things.push({y: plant.y, draw: () => drawPlant(c, plant, time)})
+      }
+    }
+    things.push(
+      {y: TREE.y, draw: () => drawPearTree(c, world)},
+      {y: DOOR.top - 1, draw: () => drawDoor(c)},
+      {y: DOOR.top, draw: () => drawPost(c, DOOR.top)},
+      {y: DOOR.bottom, draw: () => drawPost(c, DOOR.bottom)},
+    )
+    things.sort((a, b) => a.y - b.y).forEach(thing => thing.draw())
+
+    world.plants.forEach(plant => drawSign(c, plant, time))
+    const {child} = world
+    if (child.say) {
+      drawSpeech(c, child)
+    } else if (farmer.held.some(isPear)) {
+      at(c, {x: child.x, y: child.y - 64 + Math.sin(time * 6) * 4, face: -1}, () => {
+        c.scale(1, -1)
+        shape(c, '#fff3a6', 'M0 -20L13 -4H5V10H-5V-4H-13Z')
+      })
+    }
+    for (const dog of world.dogs) {
+      if (dog.state === 'hunt') {
+        label(c, '!', dog.x, dog.y - 58 + Math.sin(time * 16) * 2, 26, '#ff5a43')
+      }
+    }
+    for (const effect of world.effects) {
+      c.save()
+      effectDrawing[effect.type](c, effect)
+      c.restore()
+    }
+    if (world.time && world.time < 2) {
+      c.globalAlpha = clamp(2 - world.time, 0, 1)
+      label(c, `Level ${world.level}`, WIDTH / 2, 62, 44, '#fff')
+      c.globalAlpha = 1
+    }
+  }
+
+  const PORTRAITS = {
+    farmer: [drawFarmer, {}, 0.64],
+    belki: [drawDog, {id: 'belki', state: 'rest'}, 0.74],
+    blanki: [drawDog, {id: 'blanki', state: 'rest'}, 0.8],
+    goose: [drawGoose, {id: 'white'}, 0.95],
+    child: [drawChild, {}, 1],
+    chicken: [drawChicken, {color: 0, panic: 0, id: 0}, 1.5],
+    egg: [drawEgg, {}, 1.8],
+    tomato: [c => drawTomato(c, 1, true), {}, 1.4],
+    mint: [c => drawMint(c, 1, true), {}, 1.9],
+    corn: [c => drawCorn(c, 1, true), {}, 1],
+    pear: [c => drawPear(c, 1, true), {}, 2.4],
+  }
+
+  //////////////////////////
+  // COMPONENT
+  //////////////////////////
+
+  const KEYS = {
+    ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0],
+    KeyW: [0, -1], KeyD: [1, 0], KeyS: [0, 1], KeyA: [-1, 0],
+  }
+
+  const NEWS = {
+    hunt: ({name}) => `${name} is after a chicken!`,
+    eat: ({name}) => `${name} ate a chicken.`,
+    escape: ({name}) => `The chicken got away from ${name}, but may not be so lucky again.`,
+    nibble: ({name}) => `A chicken is nibbling on the ${name}.`,
+    ask: () => 'The child would like a pear.',
+    gift: () => 'Bring this pear to the child.',
+    pear: () => 'The child is happy and full of energy.  The dogs will love that!',
+    play: ({name}) => `${name} wants to play with the child.`,
+    honk: () => 'Honk!  The dogs run from the goose.',
+    shout: () => 'Shoo!  The dogs heard that.',
+    missed: () => 'Shoo!  But no dog was close enough to care.',
+    save: () => 'Safe in the chicken house.',
+  }
+
+  export default class extends HTMLElement {
+    #world
+    #farm = document.createElement('canvas')
+    #frame
+    #last
+    #audio
+    #keys = new Set
+    #to
+
+    connectedCallback() {
+      this.#world = createWorld(1)
+      this.#sync()
+      // The canvas is there after this.
+      this.#frame = requestAnimationFrame(() => {
+        this.#paintFarm()
+        this.#paint()
+        this.#paintPortraits()
+      })
+    }
+
+    disconnectedCallback() {
+      cancelAnimationFrame(this.#frame)
+      this.#audio?.close()
+      this.#audio = undefined
+    }
+
+    // Player actions
+
+    newGame() {
+      Object.assign(this.$data, {level: 1, score: 0})
+      this.#start()
+    }
+
+    nextLevel() {
+      this.$data.level++
+      this.#start()
+    }
+
+    resume() {
+      this.#letGo()
+      this.$data.phase = 'playing'
+      this.$querySelector('main').focus({preventScroll: true})
+      this.#last = undefined
+      this.#run()
+    }
+
+    // Also when the board loses the focus, because the keys do not get here then.
+    pause() {
+      if (this.$data.phase === 'playing') {
+        cancelAnimationFrame(this.#frame)
+        this.$data.phase = 'paused'
+      }
+    }
+
+    shout() {
+      if (this.$data.phase === 'playing') {
+        shout(this.#world)
+        this.#react()
+        this.$querySelector('main').focus({preventScroll: true})
+      }
+    }
+
+    press(event) {
+      const {phase} = this.$data
+      const isOnBoard = event.target === event.currentTarget
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return
+      }
+      if (phase === 'playing' && KEYS[event.code]) {
+        event.preventDefault()
+        this.#keys.add(event.code)
+        this.#to = null
+      } else if (event.code === 'Space' && isOnBoard) {
+        event.preventDefault()
+        if (!event.repeat) {
+          this.shout()
+        }
+      } else if (event.code === 'KeyP' && !event.repeat) {
+        if (phase === 'playing') {
+          this.pause()
+        } else if (phase === 'paused') {
+          this.resume()
+        }
+      } else if (event.code === 'Enter' && isOnBoard && phase !== 'playing') {
+        // The same as the button of the notice.
+        event.preventDefault()
+        this.$querySelector('.notice button')?.click()
+      }
+    }
+
+    release(event) {
+      this.#keys.delete(event.code)
+    }
+
+    // Click to walk somewhere, or hold to lead the way.
+    walkTo(event, isStart) {
+      if (this.$data.phase === 'playing' && event.buttons) {
+        const {left, top, width} = event.currentTarget.getBoundingClientRect()
+        const scale = WIDTH / width
+        if (isStart) {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }
+        this.#to = {
+          x: clamp((event.clientX - left) * scale, FENCE + 30, WIDTH - 24),
+          y: clamp((event.clientY - top) * scale, TOP, BOTTOM),
+        }
+      }
+    }
+
+    // Game
+
+    #start() {
+      this.#world = createWorld(this.$data.level)
+      Object.assign(this.$data, {news: 'The garden is waiting.'})
+      this.#sync()
+      this.#paintFarm()
+      this.resume()
+    }
+
+    #letGo() {
+      this.#keys.clear()
+      this.#to = null
+    }
+
+    #run() {
+      this.#frame = requestAnimationFrame(now => {
+        const dt = Math.min((now - (this.#last ?? now)) / 1000, 0.05)
+        this.#last = now
+
+        const input = {x: 0, y: 0, to: this.#to}
+        for (const key of this.#keys) {
+          input.x += KEYS[key][0]
+          input.y += KEYS[key][1]
+        }
+        const result = step(this.#world, input, dt)
+        this.#to = input.to
+        this.#react()
+        this.#paint()
+        if (result) {
+          this.#finish(result)
+        } else {
+          this.#run()
+        }
+      })
+    }
+
+    #finish(phase) {
+      const {$data} = this
+      const world = this.#world
+      if (phase === 'won') {
+        const alive = world.total - world.eaten
+        const bonus = [
+          [`Chickens in the garden and the yard: ${alive - world.saved}`, (alive - world.saved) * 50],
+          ['No chicken was lost', world.eaten ? 0 : 200],
+          [`Shouts left: ${world.shouts}`, world.shouts * 25],
+        ].filter(([, points]) => points)
+        $data.bonus = bonus.map(([text, points]) => `${text}, +${points}`)
+        $data.score += bonus.reduce((sum, [, points]) => sum + points, 0)
+        this.#beep({hz: 523, seconds: 0.15})
+        this.#beep({hz: 659, seconds: 0.15, delay: 0.14})
+        this.#beep({hz: 784, seconds: 0.35, delay: 0.28})
+      } else {
+        this.#beep({hz: 330, to: 150, seconds: 0.8})
+      }
+      $data.best = Math.max($data.best, $data.score)
+      $data.phase = phase
+    }
+
+    // Sounds, news and points of what happened.
+    #react() {
+      const {$data} = this
+      for (const {type, who} of this.#world.events.splice(0)) {
+        if (NEWS[type]) {
+          $data.news = NEWS[type](who)
+        }
+        this.#play(type)
+      }
+      this.#sync()
+    }
+
+    #sync() {
+      const {$data} = this
+      const world = this.#world
+      const {shouts, total, need, eggsFound: eggs} = world
+      $data.score += world.points
+      world.points = 0
+      Object.assign($data, {shouts, total, need, eggs, alive: total - world.eaten})
+      // A new list only when something was picked, and not for every frame.
+      if (world.order.some((crop, i) => crop.have !== $data.order[i]?.have || crop.want !== $data.order[i].want)) {
+        $data.order = world.order.map(crop => ({...crop}))
+      }
+    }
+
+    // Painting
+
+    #prepare(canvas, width, height) {
+      const scale = Math.min(devicePixelRatio || 1, 2)
+      if (canvas.width !== Math.round(width * scale)) {
+        canvas.width = Math.round(width * scale)
+        canvas.height = Math.round(height * scale)
+      }
+      const c = canvas.getContext('2d')
+      c.setTransform(scale, 0, 0, scale, 0, 0)
+      return c
+    }
+
+    #paintFarm() {
+      drawFarm(this.#prepare(this.#farm, WIDTH, HEIGHT), this.#world.level)
+    }
+
+    #paint() {
+      const canvas = this.$querySelector('.board')
+      if (canvas) {
+        drawWorld(this.#prepare(canvas, WIDTH, HEIGHT), this.#world, this.#farm)
+      }
+    }
+
+    #paintPortraits() {
+      for (const canvas of this.$querySelectorAll('[data-who]')) {
+        const [draw, who, size] = PORTRAITS[canvas.dataset.who]
+        const c = this.#prepare(canvas, 64, 64)
+        at(c, {x: ['belki', 'blanki', 'goose', 'child', 'chicken'].includes(canvas.dataset.who) ? 28 : 32, y: 58, size}, () => draw(c, {walk: 0, speed: 0, time: 0, ...who}))
+      }
+    }
+
+    // Sound
+
+    #play(type) {
+      if (type === 'honk') {
+        this.#beep({hz: 340, to: 250, seconds: 0.2, wave: 'sawtooth', tone: 900})
+        this.#beep({hz: 360, to: 240, seconds: 0.28, delay: 0.22, wave: 'sawtooth', tone: 900})
+      } else if (type === 'shout' || type === 'missed') {
+        this.#hiss(0.16)
+        this.#beep({hz: 420, to: 250, seconds: 0.45, delay: 0.12, wave: 'sawtooth', tone: 600, volume: 0.3})
+      } else if (type === 'hunt') {
+        this.#beep({hz: 210, to: 95, seconds: 0.12, wave: 'sawtooth', tone: 700})
+        this.#beep({hz: 200, to: 90, seconds: 0.13, delay: 0.2, wave: 'sawtooth', tone: 700})
+      } else if (type === 'eat') {
+        this.#beep({hz: 700, to: 300, seconds: 0.25, wave: 'square', tone: 1200})
+        this.#hiss(0.1, 0.25)
+        this.#hiss(0.1, 0.45)
+      } else if (type === 'water') {
+        this.#hiss(0.22, 0, 0.07)
+      } else if (type === 'ask') {
+        this.#beep({hz: 620, to: 780, seconds: 0.12, volume: 0.08})
+        this.#beep({hz: 780, to: 700, seconds: 0.2, delay: 0.14, volume: 0.08})
+      } else if (type === 'pick' || type === 'gift') {
+        this.#beep({hz: 660, to: 880, seconds: 0.1, volume: 0.12})
+      } else if (type === 'pear') {
+        this.#hiss(0.07)
+        this.#beep({hz: 784, to: 1047, seconds: 0.25, delay: 0.12, volume: 0.1})
+      } else if (type === 'escape') {
+        this.#beep({hz: 800, to: 500, seconds: 0.15, wave: 'square', tone: 1300, volume: 0.1})
+      } else if (type === 'lift') {
+        this.#beep({hz: 520, to: 640, seconds: 0.07, wave: 'square', tone: 1300, volume: 0.1})
+        this.#beep({hz: 480, to: 760, seconds: 0.12, delay: 0.1, wave: 'square', tone: 1300, volume: 0.1})
+      } else if (type === 'save') {
+        this.#beep({hz: 523, seconds: 0.12})
+        this.#beep({hz: 784, seconds: 0.22, delay: 0.1})
+      } else if (type === 'egg') {
+        this.#beep({hz: 988, seconds: 0.08})
+        this.#beep({hz: 1319, seconds: 0.2, delay: 0.07})
+      } else if (type === 'play') {
+        [880, 1047, 988].forEach((hz, i) => this.#beep({hz, seconds: 0.1, delay: i * 0.1, volume: 0.08}))
+      }
+    }
+
+    #sound(source, volume, seconds, delay, tone) {
+      const audio = this.#audio
+      const gain = audio.createGain()
+      const start = audio.currentTime + delay
+      gain.gain.setValueAtTime(volume, start)
+      gain.gain.exponentialRampToValueAtTime(0.001, start + seconds)
+      if (tone) {
+        const filter = audio.createBiquadFilter()
+        filter.type = 'bandpass'
+        filter.frequency.value = tone
+        source.connect(filter).connect(gain)
+      } else {
+        source.connect(gain)
+      }
+      gain.connect(audio.destination)
+      source.start(start)
+      source.stop(start + seconds)
+    }
+
+    #beep({hz, to = hz, seconds, delay = 0, wave = 'triangle', tone, volume = 0.16}) {
+      if (this.$data.sound) {
+        const audio = this.#audio ??= new AudioContext
+        const osc = audio.createOscillator()
+        osc.type = wave
+        osc.frequency.setValueAtTime(hz, audio.currentTime + delay)
+        osc.frequency.exponentialRampToValueAtTime(to, audio.currentTime + delay + seconds)
+        this.#sound(osc, volume, seconds, delay, tone)
+      }
+    }
+
+    #hiss(seconds, delay = 0, volume = 0.2) {
+      if (this.$data.sound) {
+        const audio = this.#audio ??= new AudioContext
+        const source = audio.createBufferSource()
+        source.buffer = audio.createBuffer(1, audio.sampleRate * seconds, audio.sampleRate)
+        source.buffer.getChannelData(0).forEach((_, i, data) => data[i] = random(-1, 1))
+        this.#sound(source, volume, seconds, delay, 2600)
+      }
+    }
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+    max-width: 960px;
+    font-family: monospace;
+    user-select: none;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    padding: 0.4rem 0.8rem;
+    &:disabled {
+      cursor: default;
+    }
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.4rem;
+    align-items: center;
+    margin-bottom: 0.6rem;
+  }
+  .order {
+    display: flex;
+    gap: 0.9rem;
+    font-weight: bold;
+  }
+  .crop.done {
+    color: #2e7d32;
+    text-decoration: line-through;
+  }
+  .low {
+    color: crimson;
+  }
+  .sound {
+    margin-left: auto;
+  }
+  .shout {
+    min-width: 12.5rem;
+    font-weight: bold;
+  }
+
+  main {
+    position: relative;
+    border: 4px solid #5d4037;
+    border-radius: 8px;
+    overflow: hidden;
+    outline: none;
+    &:focus-visible {
+      border-color: #1b5e20;
+    }
+    &.over {
+      border-color: crimson;
+    }
+  }
+  .board {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1120 / 700;
+    touch-action: none;
+  }
+  .idle, .paused, .over {
+    & > .board {
+      filter: saturate(0.6);
+    }
+  }
+
+  .notice {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(30rem, 90%);
+    height: fit-content;
+    max-height: 100%;
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 1rem 1.4rem;
+    text-align: center;
+    background: #fffffff0;
+    border-radius: 8px;
+    & > h3 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+    /* Leave time to see what happened. */
+    &.late {
+      animation: appear 0.3s 0.6s both;
+    }
+  }
+  @keyframes appear {
+    from { opacity: 0; visibility: hidden; }
+  }
+
+  .news {
+    min-height: 1.2em;
+    margin: 0.6rem 0;
+    text-align: center;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 0.4rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    & > li {
+      display: flex;
+      gap: 0.7rem;
+      align-items: center;
+    }
+    & canvas {
+      flex: none;
+      width: 64px;
+      height: 64px;
+      background: #d9efc4;
+      border-radius: 8px;
+    }
+  }
+</style>

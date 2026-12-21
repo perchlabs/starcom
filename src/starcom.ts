@@ -10,8 +10,8 @@ const starcom = compman([
   pluginCore,
   pluginDOM,
   pluginRelative,
-  pluginImport,
   pluginStyle,
   pluginReactive,
+  pluginImport,
 ])
 starcom.start()

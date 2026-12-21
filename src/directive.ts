@@ -1,10 +1,12 @@
 import type {
   DirectiveDef,
+  DirectiveMods,
 } from './reference.ts'
 import {
   attributeEntries,
   pullAttr,
   kebabToCamel,
+  logWarn,
 } from './common.ts'
 
 export const getDirectives = (el: Element, reFilter?: RegExp) =>
@@ -21,41 +23,32 @@ export const pullDir = (el: Element, key: string) => {
 }
 
 // Regex source for a kebab-case name.  Shared with other parsers which accept the same names.
-export const KEBAB = '[a-z]+(-[a-z0-9]+)*'
+export const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
-const reDirectiveExpand = new RegExp(String.raw`^(?<op>\*[a-z]+)|(?<op>\$|\$--|\$%%|\$!!|--|%%|!!|@|\?|\||\|%%|\|!!|##|#|\(\))(?<kebab>${KEBAB})?(?<mods>(\.[a-z0-9\(\)]+)*)$`)
+const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\+|\$|\$--|--|%%|!!|@|\?|\||\|%%|\|!!|##|#|\(\))(${KEBAB})?((\.[a-z0-9\(\)]+)*))$`)
 
-const reMod = /^\.(?<mod>[a-z]+)((?:\()(?<arg>[a-z0-9]+)(?:\)))?$/g
-
-interface DirectiveGroups {
-  op: string
-  kebab: string | undefined
-  mods: string | undefined
-}
-
-interface ModificationGroups {
-  mod: string
-  arg: string | undefined
-}
+// A modifier can have a value, such as `.debounce(300)`.
+const reMod = /\.([a-z]+)(?:\(([a-z0-9]+)\))?/g
 
 export const createDirectiveDefinition = (full: string, exp: string): DirectiveDef | undefined => {
   const match = full.match(reDirectiveExpand)
   if (match) {
-    const {op, kebab, mods: modsRaw = ''} = match.groups as unknown as DirectiveGroups
+    // The fourth group is the last part of the name.
+    const [, opBranch, op, kebab, , modsRaw = ''] = match
 
-    const mods = new Map<string, string | undefined>()
-    for (const modMatch of modsRaw.matchAll(reMod)) {
-      const {mod, arg} = modMatch.groups as unknown as ModificationGroups
-      mods.set(mod, arg)
+    const mods: DirectiveMods = {}
+    for (const [, mod, arg] of modsRaw.matchAll(reMod)) {
+      mods[mod] = arg
     }
 
     return [
       exp.trim(),
       kebab ? kebabToCamel(kebab) : undefined,
       mods,
-      op,
+      opBranch ?? op,
       kebab,
       full,
     ] as DirectiveDef
   }
+  logWarn(`Invalid directive '${full}'`)
 }

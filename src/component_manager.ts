@@ -11,7 +11,7 @@ import type {
   ComponentManager,
   ComponentDef,
 
-  PluginCallbackBuilderParams,
+  PluginCallbackParams,
   AttributeChangedCallback,
   // FormAssociatedCallback,
   // FormDisabledCallback,
@@ -19,25 +19,25 @@ import type {
 } from './reference.ts'
 import {
   FILE_POSTFIX,
-  DIR_POSTFIX,
 
   ATTRIBUTE_CHANGED,
   CONNECTED,
+  CONNECTED_MOVE,
   DISCONNECTED,
   // FORM_ASSOCIATED,
   // FORM_DISABLED,
   // FORM_RESET,
   // FORM_STATE_RESTORE,
-  STATIC_FORM_ASSOCIATED,
   STATIC_OBSERVED_ATTRIBUTES,
 } from './reference.ts'
 import {
   ArrayFrom,
-  createElement,
+  createTemplate,
   cloneTemplateContent,
-  getTopLevelChildren,
+  safeNodeName,
   reComponentPath,
   hashContent,
+  logError,
 } from './common.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
@@ -50,9 +50,9 @@ export default (pluginsRaw: Plugin[]) => {
   const idents: Record<string, Promise<ComponentDef>> = {}
   const lazy: Record<string, ComponentIdentity> = {}
 
-  const defineActual = (name: string, path: string, tpl: HTMLTemplateElement) => {
-    delete lazy?.[name]
-    return defineComponent(man, plugins, {name, path, tpl})
+  const defineActual = (path: string, name: string, tpl: HTMLTemplateElement) => {
+    delete lazy[name]
+    return defineComponent(man, plugins, {path, name, tpl})
   }
 
   const man: ComponentManager = {
@@ -70,39 +70,55 @@ export default (pluginsRaw: Plugin[]) => {
       return name in idents || !!customElements.get(name)
     },
 
-    resolve(url: string): ComponentIdentity {
+    // A relative path is resolved against the base, which is normally the path of the component it is used in.
+    resolve(url: string, base = document.baseURI): ComponentIdentity {
       const matches = reComponentPath.exec(url)
       if (!matches) {
         throw Error(`Resolve '${url}'`)
       }
 
       const [,name,,, postfix] = matches
-      if (postfix === DIR_POSTFIX) {
-        url += `/${name}${FILE_POSTFIX}`
+      // `/my-component` is `/my-component.html`, and `/my-component/` is `/my-component/my-component.html`.
+      if (postfix !== FILE_POSTFIX) {
+        url += (postfix ? name : '') + FILE_POSTFIX
       }
 
       return {
         name,
-        path: import.meta.resolve(url),
+        // `import.meta.resolve` alone would use the location of this script.  It is needed for import maps.
+        path: import.meta.resolve(/^[./]/.test(url) ? new URL(url, base).href : url),
       }
     },
 
-    // Define a component by name.  If name is null then create a name based upon the hash of the template contents.
-    async define(name: string | null, tpl: HTMLTemplateElement) {
-      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent(tpl)}`
-      return idents[name] ??= defineActual(name, '', tpl )
+    // Define a component by name.  Relative imports are resolved against the path, which is only given for a
+    // template inside of another component.  If name is null then create a name based upon the hash of the folder and
+    // the template contents, because the same contents can import different files from another folder.  The rest of the
+    // path is left out, because the query and hash of a page can change, and `.save` uses the name.
+    async define(name: string | null, tpl: HTMLTemplateElement, path?: string) {
+      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent((path ? new URL('.', path) : '') + tpl.innerHTML)}`
+      return idents[name] ??= defineActual(path ?? document.baseURI, name, tpl)
     },
 
     // Import a component.  Providing the optional template argument prevents a fetch operation.  This is useful
     // for inlining components on the server (with a plugin providing this functionality).  The URL is useful in
     // this case for allowing relative imports according to the public web path of the component.
-    async get(url: string, tpl?: HTMLTemplateElement) {
+    async get(url: string, tpl?: HTMLTemplateElement, base?: string) {
       try {
-        const {name, path} = man.resolve(url)
-        tpl ??= await fetchTemplate(path)
-        return idents[name] ??= defineActual(name, path, tpl)
+        const {name, path} = man.resolve(url, base)
+        // Saved before the download finishes, so that other requests share it.
+        return await (idents[name] ??= tpl
+          ? defineActual(path, name, tpl)
+          : fetchTemplate(path).then(
+            tpl => defineActual(path, name, tpl),
+            e => {
+              // Forget a failed download, so that a later request tries again.
+              delete idents[name]
+              throw e
+            },
+          )
+        )
       } catch (e) {
-        console.error(e)
+        logError(e)
       }
     },
   }
@@ -119,14 +135,11 @@ const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
     throwFetchError(path, 'Content-Type is not text/html')
   }
   const text = await res.text()
-  if (text.startsWith('<!DOCTYPE')) {
+  if (/^\s*<!doctype/i.test(text)) {
     throwFetchError(path, 'Content started with <!DOCTYPE')
   }
 
-  const tpl = createElement('template')
-  tpl.innerHTML = text
-
-  return tpl
+  return createTemplate(text)
 }
 
 const throwFetchError = (path: string, reason: string): never => {
@@ -134,17 +147,17 @@ const throwFetchError = (path: string, reason: string): never => {
 }
 
 const defineComponent = async (man: ComponentManager, plugins: PluginManager, def: ComponentDef) => {
-  const {name, tpl} = def
+  const {name, path, tpl} = def
 
   // Copy the fragment so that the original version will be available for printing.
   const frag = cloneTemplateContent(tpl)
 
   await plugins.parse({man, def, frag})
 
-  const [Raw, exports, params] = await processFragment(frag)
+  const [Raw, exports, params] = await processFragment(path, frag)
 
-  const modes: Record<string, string | null> = {}
-  for (const dir of ArrayFrom(params)) {
+  const modes: Record<string, string | undefined> = {}
+  for (const dir of params) {
     const [exp, camel, , op] = dir
 
     if (op === '+' && camel) {
@@ -160,29 +173,31 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     Raw,
     frag,
     {
-      mode: modes?.mode as ShadowRootMode ?? 'closed',
-      slotAssignment: modes?.slotAssignment as SlotAssignmentMode ?? undefined,
+      mode: modes.mode as ShadowRootMode ?? 'closed',
+      slotAssignment: modes.slotAssignment as SlotAssignmentMode,
       delegatesFocus: 'delegatesFocus' in modes,
     },
-    {
-      internals: 'internals' in modes,
-    },
+    'internals' in modes,
   )
 
   await plugins.define({man, Com, Raw, frag, exports, params})
   customElements.define(name, Com, {
-    extends: modes?.extends ?? undefined,
+    extends: modes.extends,
   })
 
   return def
 }
 
-const processFragment = async (frag: DocumentFragment): Promise<ParsedFragment> => {
+const processFragment = async (path: string, frag: DocumentFragment): Promise<ParsedFragment> => {
   const script = frag.querySelector('script')
   script?.remove()
 
   const blobURL = URL.createObjectURL(
-    new Blob([script?.text ?? ''], {type: 'text/javascript'})
+    // Overwrite the path that paths are resolved against within this module.
+    new Blob([
+      `import.meta.url=${JSON.stringify(path)};\n`,
+      script?.text ?? '',
+    ], {type: 'text/javascript'})
   )
   const module = await import(
     /* @vite-ignore */
@@ -195,7 +210,8 @@ const processFragment = async (frag: DocumentFragment): Promise<ParsedFragment> 
     ...exports
   } = module as {default: RawComponentConstructor} & ModuleExports
 
-  const paramArr = getTopLevelChildren<HTMLParamElement>(frag, 'param')
+  const paramArr = ArrayFrom(frag.children)
+    .filter(el => safeNodeName(el) === 'param')
     .flatMap(el => {
       el.remove()
       return getDirectives(el)
@@ -211,52 +227,61 @@ const createComponentConstructor = (
   Raw: RawComponentConstructor,
   frag: DocumentFragment,
   shadowRootOpts: ShadowRootInit,
-  webComponentOpts: WebComponentOpts,
+  hasInternals: boolean,
 ): WebComponentConstructor => {
   const Com = class extends Raw implements WebComponent {
-    static [STATIC_FORM_ASSOCIATED] = Raw[STATIC_FORM_ASSOCIATED] ?? false
-    static [STATIC_OBSERVED_ATTRIBUTES] = [...(Raw[STATIC_OBSERVED_ATTRIBUTES] ?? [])]
+    static [STATIC_OBSERVED_ATTRIBUTES] = Raw[STATIC_OBSERVED_ATTRIBUTES] ?? []
 
     static def = def
 
+    #live = false
+    #content = frag.cloneNode(true) as DocumentFragment
     _root = this.attachShadow(shadowRootOpts)
-    _internals = webComponentOpts.internals ? this.attachInternals() : undefined
+    _internals = hasInternals ? this.attachInternals() : undefined
 
     constructor() {
       super()
 
-      this._root.append(frag.cloneNode(true))
-      plugins.construct({
-        man,
-        Com,
-        Raw,
-        el: this,
-        root: this._root,
-      })
+      plugins.construct(this.#params)
     }
 
     async [ATTRIBUTE_CHANGED](...params: Parameters<AttributeChangedCallback>) {
-      plugins[ATTRIBUTE_CHANGED](this.#params, params)
+      plugins[ATTRIBUTE_CHANGED](this.#params, ...params)
       await super[ATTRIBUTE_CHANGED]?.(...params)
     }
 
     async [CONNECTED]() {
-      plugins[CONNECTED](this.#params)
-      await super[CONNECTED]?.()
+      if (!this.#live) {
+        this.#live = true
+        plugins[CONNECTED](this.#params)
+        // Child components connect as soon as the content is added.  By now the directives on them are set
+        // up, so a child has the values passed with `?` before its own effects run.
+        //
+        // The content is only added once.  If the element is removed and put back, this adds nothing.
+        this._root.append(this.#content)
+        await super[CONNECTED]?.()
+      } else {
+        // A browser with `moveBefore` calls this itself when the component has one.
+        await super[CONNECTED_MOVE]?.()
+      }
     }
 
+    // An element which is moved is already connected again at this point, so nothing has to stop.
     async [DISCONNECTED]() {
-      plugins[DISCONNECTED](this.#params)
-      await super[DISCONNECTED]?.()
+      if (!this.isConnected) {
+        this.#live = false
+        plugins[DISCONNECTED](this.#params)
+        await super[DISCONNECTED]?.()
+      }
     }
 
     // async [FORM_ASSOCIATED](...params: Parameters<FormAssociatedCallback>) {
-    //   plugins[FORM_ASSOCIATED](this.#params, params)
+    //   plugins[FORM_ASSOCIATED](this.#params, ...params)
     //   await super[FORM_ASSOCIATED]?.(...params)
     // }
 
     // async [FORM_DISABLED](...params: Parameters<FormDisabledCallback>) {
-    //   plugins[FORM_DISABLED](this.#params, params)
+    //   plugins[FORM_DISABLED](this.#params, ...params)
     //   await super[FORM_DISABLED]?.(...params)
     // }
 
@@ -266,17 +291,18 @@ const createComponentConstructor = (
     // }
 
     // async [FORM_STATE_RESTORE](...params: Parameters<FormStateRestoreCallback>) {
-    //   plugins[FORM_STATE_RESTORE](this.#params, params)
+    //   plugins[FORM_STATE_RESTORE](this.#params, ...params)
     //   await super[FORM_STATE_RESTORE]?.(...params)
     // }
 
-    get #params(): PluginCallbackBuilderParams {
+    get #params(): PluginCallbackParams {
       return {
         Com,
         Raw,
         man,
         el: this,
         root: this._root,
+        content: this.#content,
       }
     }
   }
@@ -288,7 +314,3 @@ type ParsedFragment = [
   exports: ModuleExports,
   params: ComponentParams,
 ]
-
-type WebComponentOpts = {
-  internals: boolean | undefined,
-}

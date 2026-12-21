@@ -1,0 +1,136 @@
+<!--
+  An `*await` must follow its value when it is given another promise.  The checks have their own
+  blocks.  To try it by hand, start a slow promise and click another button before it is done: its late
+  result must not show up.
+-->
+
+<!-- For the checks.  Removed when they are done. -->
+<meta
+  $testing=true
+  $promise
+  $id=1
+>
+<div *if="testing" hidden>
+  <div class="blocks">
+    <div *await="promise">pending</div>
+    <div *then="value">then: <meta %%value></div>
+    <div *catch="err">catch: <meta %%err></div>
+  </div>
+  <div class="single">
+    <div *await="promise" *then="value" %%value></div>
+  </div>
+  <div class="call">
+    <div *await="load(id)" *then="value" %%value></div>
+  </div>
+</div>
+
+<h4>Try it</h4>
+<meta $p>
+<button @click="p = undefined">Undefined</button>
+<button @click="p = new Promise(() => {})">Pending</button>
+<button @click="p = Promise.resolve('is ok')">Resolved</button>
+<button @click="p = Promise.reject('not ok')">Rejected</button>
+<button @click="p = later('is ok')">Resolve in 2s</button>
+<button @click="p = later('not ok', true)">Reject in 2s</button>
+
+<div class="result">
+  <div *await="p">pending…</div>
+  <div *then="value">resolved: <meta %%="`${value}`"></div>
+  <div *catch="err">rejected: <meta %%err></div>
+</div>
+
+<script>
+  const DELAY = 200
+
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+
+  export const load = async id => `item ${id}`
+
+  export const later = (value, fail) => new Promise((resolve, reject) =>
+    setTimeout(() => fail ? reject(value) : resolve(value), 2000))
+
+  export async function run() {
+    const {$data} = this
+    const has = (name, text) =>
+      this.$querySelector(name).textContent.replace(/\s+/g, ' ').trim() === text
+    // Gives the blocks a new promise, and returns the functions which settle it.
+    const start = async () => {
+      const {promise, resolve, reject} = Promise.withResolvers()
+      $data.promise = promise
+      await wait()
+      return {resolve, reject}
+    }
+    await wait()
+
+    const isUndefined = has('.blocks', 'then:')
+    $data.promise = 'plain'
+    await wait()
+    const plain = isUndefined && has('.blocks', 'then: plain')
+
+    // Sees the pending block even when it is removed again at once.
+    let flashed = false
+    const observer = new MutationObserver(records => records.forEach(({addedNodes}) =>
+      addedNodes.forEach(node => flashed ||= node.textContent === 'pending')))
+    observer.observe(this.$querySelector('.blocks'), {childList: true})
+    $data.promise = Promise.resolve('at once')
+    await wait()
+    const noPending = has('.blocks', 'then: at once') && !flashed
+    observer.disconnect()
+
+    const first = await start()
+    const pending = has('.blocks', 'pending')
+    first.resolve('one')
+    await wait()
+    const resolved = pending && has('.blocks', 'then: one')
+    const single = has('.single', 'one')
+
+    const second = await start()
+    const pendingAgain = has('.blocks', 'pending')
+    second.reject('two')
+    await wait()
+    const rejected = pendingAgain && has('.blocks', 'catch: two')
+
+    // These settle after they have been replaced, one before and one after the newest.
+    const third = await start()
+    const fourth = await start()
+    const newest = await start()
+    third.resolve('three')
+    await wait()
+    const stillPending = has('.blocks', 'pending')
+    newest.resolve('newest')
+    await wait()
+    fourth.reject('four')
+    await wait()
+    const ignored = stillPending && has('.blocks', 'then: newest')
+    const singleAgain = single && has('.single', 'newest')
+
+    const called = has('.call', 'item 1')
+    $data.id = 2
+    await wait()
+    const calledAgain = called && has('.call', 'item 2')
+
+    $data.testing = false
+
+    return [
+      ['A value which is not a promise counts as resolved, also undefined', plain],
+      ['A promise which is already resolved does not show the pending block', noPending],
+      ['A new promise shows pending, then its result', resolved],
+      ['The next promise shows pending again, then its error', rejected],
+      ['A replaced promise is ignored when it settles late', ignored],
+      ['*await and *then on one element show the result of each promise', singleAgain],
+      ['A call which makes a promise runs again when its argument changes', calledAgain],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .result {
+    margin-top: 0.6rem;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

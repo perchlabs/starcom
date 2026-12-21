@@ -1,11 +1,11 @@
 
 export interface ComponentIdentity {
-  readonly name: string,
   readonly path: string,
+  readonly name: string,
 }
 export type ComponentDef = {
-  readonly name: string,
   readonly path: string,
+  readonly name: string,
   readonly tpl: HTMLTemplateElement,
 }
 
@@ -14,16 +14,13 @@ type PluginParse = (params: PluginParseParams) => Promise<void>
 type PluginDefine = (params: PluginDefineParams) => Promise<void>
 type PluginConstruct = (params: PluginConstructParams) => void
 
-export type PluginCallbackBuilder<T extends PluginCallbackType> =
-  (params: PluginCallbackBuilderParams) =>
-  (...params: Parameters<T>) => void | Promise<void>
-
-
-export type PluginCallbackBuilderParams = {
+export type PluginCallbackParams = {
   Com: WebComponentConstructor,
   Raw: RawComponentConstructor,
   el: WebComponent,
   root: ShadowRoot,
+  // A copy of the template content.  It becomes empty when it's added to root because its elements are transferred.
+  content: DocumentFragment,
   man: ComponentManager,
 }
 
@@ -36,61 +33,34 @@ export type FormDisabledCallback = (isDisabled: boolean) => CustomElementCallbac
 export type FormResetCallback = () => CustomElementCallbackReturn
 export type FormStateRestoreCallback = (state: string | File | FormData, reason: 'autocomplete' | 'restore') => CustomElementCallbackReturn
 
-export type PluginCallbackKey =
-  'attributeChangedCallback'
-  | 'connectedCallback'
-  | 'disconnectedCallback'
-  // | 'formAssociatedCallback'
-  // | 'formDisabledCallback'
-  // | 'formResetCallback'
-  // | 'formStateRestoreCallback'
+// What each lifecycle callback receives from the browser.
+export type PluginCallbackArgs = {
+  attributeChangedCallback: Parameters<AttributeChangedCallback>
+  connectedCallback: Parameters<ConnectedCallback>
+  disconnectedCallback: Parameters<DisconnectedCallback>
+  // formAssociatedCallback: Parameters<FormAssociatedCallback>
+  // formDisabledCallback: Parameters<FormDisabledCallback>
+  // formResetCallback: Parameters<FormResetCallback>
+  // formStateRestoreCallback: Parameters<FormStateRestoreCallback>
+}
+export type PluginCallbackKey = keyof PluginCallbackArgs
 
-export type PluginCallbackType =
-  AttributeChangedCallback
-  | ConnectedCallback
-  | DisconnectedCallback
-  // | FormAssociatedCallback
-  // | FormDisabledCallback
-  // | FormResetCallback
-  // | FormStateRestoreCallback
-
-export type CallbackRelated = {
-  [k in PluginCallbackKey]: (...args: any[]) => any
+export type PluginCallbacks = {
+  [K in PluginCallbackKey]: (params: PluginCallbackParams, ...args: PluginCallbackArgs[K]) => CustomElementCallbackReturn
 }
 
-export interface PluginCallbacks extends Partial<CallbackRelated> {
-  attributeChangedCallback?: PluginCallbackBuilder<AttributeChangedCallback>
-  connectedCallback?: PluginCallbackBuilder<ConnectedCallback>
-  disconnectedCallback?: PluginCallbackBuilder<DisconnectedCallback>
-  // formAssociatedCallback?: PluginCallbackBuilder<FormAssociatedCallback>
-  // formDisabledCallback?: PluginCallbackBuilder<FormDisabledCallback>
-  // formResetCallback?: PluginCallbackBuilder<FormResetCallback>
-  // formStateRestoreCallback?: PluginCallbackBuilder<FormStateRestoreCallback>
-}
-
-export interface Plugin extends PluginCallbacks {
+export interface Plugin extends Partial<PluginCallbacks> {
   start?: PluginStart
   parse?: PluginParse
   define?: PluginDefine
   construct?: PluginConstruct
 }
 
-export type PluginManagerCallback = (builder: PluginCallbackBuilderParams) => void
-export type PluginManagerCallbackWithParams<T extends PluginCallbackType> = (builder: PluginCallbackBuilderParams, params: Parameters<T>) => void
-
-export interface PluginManager extends CallbackRelated {
+export interface PluginManager extends PluginCallbacks {
   start: PluginStart
   parse: PluginParse
   define: PluginDefine
   construct: PluginConstruct
-
-  attributeChangedCallback: PluginManagerCallbackWithParams<AttributeChangedCallback>
-  connectedCallback: PluginManagerCallback
-  disconnectedCallback: PluginManagerCallback
-  // formAssociatedCallback: PluginManagerCallbackWithParams<FormAssociatedCallback>
-  // formDisabledCallback: PluginManagerCallbackWithParams<FormDisabledCallback>
-  // formResetCallback: PluginManagerCallback
-  // formStateRestoreCallback: PluginManagerCallbackWithParams<FormStateRestoreCallback>
 }
 
 export interface ComponentManager {
@@ -101,9 +71,9 @@ export interface ComponentManager {
   resolve: ComponentResolver,
   has: (name: string) => boolean
 }
-export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement) => Promise<ComponentDef | undefined>
-export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement) => Promise<ComponentDef | undefined> 
-export type ComponentResolver = (url: string) => ComponentIdentity
+export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement, path?: string) => Promise<ComponentDef | undefined>
+export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement, base?: string) => Promise<ComponentDef | undefined> 
+export type ComponentResolver = (url: string, base?: string) => ComponentIdentity
 
 export type PluginParseParams = {
   man: ComponentManager,
@@ -129,11 +99,14 @@ export type PluginConstructParams = {
 export type ModuleExports = Record<string, any>
 export type ComponentParams = Set<DirectiveDef>
 
+// The modifiers of a directive and their values.  A modifier without a value is `undefined`, so test for one with `in`.
+export type DirectiveMods = {[mod: string]: string | undefined}
+
 // Ordered by how often each field is read, so that destructuring needs few holes.
 export type DirectiveDef = [
   exp: string,
   camel: string | undefined,
-  mods: Map<string, string | undefined>,
+  mods: DirectiveMods,
   op: string,
   kebab: string | undefined,
   full: string,
@@ -150,6 +123,7 @@ export const DIR_FULL = 5
 export interface RawComponent extends HTMLElement {
   attributeChangedCallback?(...args: Parameters<AttributeChangedCallback>): CustomElementCallbackReturn
   connectedCallback?(): CustomElementCallbackReturn
+  connectedMoveCallback?(): CustomElementCallbackReturn
   disconnectedCallback?(): CustomElementCallbackReturn
   formAssociatedCallback?(...args: Parameters<FormAssociatedCallback>): CustomElementCallbackReturn
   formDisabledCallback?(...args: Parameters<FormDisabledCallback>): CustomElementCallbackReturn
@@ -180,11 +154,11 @@ export type QueryableRoot = Document | DocumentFragment | Element
 
 export const SYS_CODE = '*com'
 export const FILE_POSTFIX = '.html'
-export const DIR_POSTFIX = '.starcom'
 
 export const CONSTRUCTOR = 'constructor'
 export const ATTRIBUTE_CHANGED = 'attributeChangedCallback'
 export const CONNECTED = 'connectedCallback'
+export const CONNECTED_MOVE = 'connectedMoveCallback'
 export const DISCONNECTED = 'disconnectedCallback'
 export const FORM_ASSOCIATED = 'formAssociatedCallback'
 export const FORM_DISABLED = 'formDisabledCallback'

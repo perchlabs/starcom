@@ -8,29 +8,23 @@ import {
   STORE_DEFAULT_INDEX,
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
-import { nextWalkable, parentAndAnchor } from '../utils.ts'
+import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
   isSimplePath,
   isPromisePending,
-  ObjectValues,
-  PromiseResolve,
+  attempt,
+  logError,
 } from '../../common.ts'
 import {
   getDirectives,
   pullDir,
 } from '../../directive.ts'
 
-export const OP_AWAIT = '*await'
+const OP_AWAIT = '*await'
 const OP_THEN = '*then'
 const OP_CATCH = '*catch'
-
-export const OP_GET = '*get'
-export const OP_QUERY = '*query'
-export const OP_POST = '*post'
-export const OP_PUT = '*put'
-export const OP_PATCH = '*patch'
-export const OP_DELETE = '*delete'
+export const promiseOps = [OP_AWAIT, '*get', '*query', '*post', '*put', '*patch', '*delete']
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
 const enum Block {
@@ -44,25 +38,15 @@ type BlockSpec = [
   el: Element,
   exp: string,
 ]
-interface BlockSpecs {
-  [Block.Promise]: BlockSpec
-  [Block.Then]?: BlockSpec
-  [Block.Catch]?: BlockSpec
-}
+// Indexed by `Block`.
+type BlockSpecs = [promise: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 
-const makeDirectiveFilter = (opArr: string[]) =>
-  new RegExp('^' + ObjectValues(opArr).map(RegExp.escape).join('|'))
-const rePromise = makeDirectiveFilter([OP_AWAIT, OP_GET, OP_QUERY, OP_POST, OP_PUT, OP_PATCH, OP_DELETE])
-// The directive which marks each result block.
-const blockOps = {
-  [Block.Then]: OP_THEN,
-  [Block.Catch]: OP_CATCH,
-}
-const rePipe = /^\|(%%|!!)/
+// The directive which marks each result block, indexed by `Block`.  The pending block has none.
+const blockOps = ['', OP_THEN, OP_CATCH]
 
+const rePromise = new RegExp(`^(${promiseOps.map(RegExp.escape).join('|')})`)
 
-const removePromiseDirectives = (el: Element) =>
-  getDirectives(el, rePromise).forEach(def => el.removeAttribute(def[DIR_FULL]))
+const rePrint = /^\|?(%%|!!)/
 
 export const _promise: BranchDirectiveHandler = (
   ctxRoot,
@@ -79,18 +63,17 @@ export const _promise: BranchDirectiveHandler = (
   let ptr: WalkableReturn = elRoot
 
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
-  const method = op !== OP_AWAIT && op.slice(1)
+  const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
-  removePromiseDirectives(elRoot)
-  const blkSpecs: BlockSpecs = {
-    [Block.Promise]: [elRoot, expRoot]
-  }
+  // Remove promise initiators.
+  getDirectives(elRoot, rePromise).forEach(def => elRoot.removeAttribute(def[DIR_FULL]))
+  const blkSpecs: BlockSpecs = [[elRoot, expRoot]]
 
   // Scanning stops for good at an element which starts its own promise directive.
   let done = false
   // Takes `ptr` as `key`'s block if it has that block's directive (removing the directive), and
   // moves on to the next element when it does or when `forceWalk` is set.
-  const scan = (key: Block.Then | Block.Catch, forceWalk: boolean) => {
+  const scan = (key: Block.Then | Block.Catch, forceWalk?: boolean) => {
     let tpl: BlockSpec | undefined
     if (ptr && !done) {
       if (getDirectives(ptr, rePromise).length) {
@@ -107,29 +90,21 @@ export const _promise: BranchDirectiveHandler = (
     }
     return tpl
   }
-  const soft = (key: Block.Then | Block.Catch) => scan(key, false)
-  const hard = (key: Block.Then | Block.Catch) => scan(key, true)
 
-  if (soft(Block.Then)) {
-    soft(Block.Catch)
-  } else if (!hard(Block.Catch)) {
-    soft(Block.Then)
-    soft(Block.Catch)
+  if (scan(Block.Then)) {
+    scan(Block.Catch)
+  } else if (!scan(Block.Catch, true)) {
+    scan(Block.Then)
+    scan(Block.Catch)
   }
 
-  const [parent, anchor] = parentAndAnchor(elRoot)
-  ObjectValues(blkSpecs).forEach(([el]) => el.remove())
+  const anchor = swapForAnchor(elRoot)
+  blkSpecs.forEach(spec => spec?.[0].remove())
 
-  if (!parent) {
-    return ptr
-  }
-
-  const isAwaitOp = op === OP_AWAIT
-  const hasResultBlock = !!(blkSpecs[Block.Then] || blkSpecs[Block.Catch])
-  if (!isAwaitOp && !hasResultBlock) {
+  if (method && !blkSpecs[Block.Then] && !blkSpecs[Block.Catch]) {
     blkSpecs[Block.Then] = [elRoot, '']
     // A piped result is printed by its receiver instead.  (The response body can only be read once.)
-    if (!getDirectives(elRoot, rePipe).length) {
+    if (!getDirectives(elRoot, rePrint).length) {
       elRoot.setAttribute('!!', '')
     }
   }
@@ -147,11 +122,10 @@ export const _promise: BranchDirectiveHandler = (
       if (key !== Block.Promise) {
         data[exp || STORE_DEFAULT_INDEX] = value
       }
-      try {
-        ctx = ctxRoot.scope(el, data).mount(parent, anchor)
-      } catch (err) {
-        console.error(err)
-      }
+      attempt(
+        () => ctx = ctxRoot.scope(data).mount(anchor, el),
+        op,
+      )
     }
   }
 
@@ -168,30 +142,32 @@ export const _promise: BranchDirectiveHandler = (
       if (method) {
         const url = isSimplePath(expRoot) ? expRoot : ctxRoot.eval(expRoot)
         if (!isString(url)) {
-          throw `Fetch ${method} URL is not a string`
+          throw `[${op}] URL is not a string`
         }
-        promise = fetch(url, {method, signal})
+        // An HTTP error rejects with its response, so that `*catch` can read the status and the body.
+        promise = fetch(url, {method, signal}).then(res => res.ok ? res : Promise.reject(res))
       } else {
-        promise = PromiseResolve(ctxRoot.eval(expRoot))
+        promise = Promise.resolve(ctxRoot.eval(expRoot))
       }
 
       if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
         show(Block.Promise)
       }
 
-      let key: Block = Block.Then
-      let value: unknown
-      try {
-        value = await promise
-      } catch (err) {
+      let key = Block.Then as Block
+      const value = await promise.catch(err => {
         key = Block.Catch
-        value = err
-      }
+        return err
+      })
       if (!signal.aborted) {
+        // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
+        if (key === Block.Catch && !blkSpecs[key]) {
+          logError(`[${op}] `, value)
+        }
         show(key, value)
       }
     } catch (err) {
-      console.error(err)
+      logError(err)
     }
   })
 

@@ -1,5 +1,4 @@
 import type {
-  QueryableRoot,
   ComponentManager,
   PluginConstructParams,
   Plugin,
@@ -7,12 +6,14 @@ import type {
 import {
   queryAll,
   ArrayFrom,
+  attempt,
 } from './common.ts'
 import {
   SYS_CODE,
 } from './reference.ts'
 
-let sheets: CSSStyleSheet[]
+// Empty until every theme has loaded.  Components which are made before then miss the themes.
+let sheets: CSSStyleSheet[] = []
 
 export default {
   async start(_man: ComponentManager) {
@@ -28,26 +29,26 @@ export default {
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import/with#browser_compatibility
 // Note: Constructed stylesheet asynchronous replace method no longer handles CSS @import rules as of 2025.
 const loadSheets = async (): Promise<CSSStyleSheet[]> => {
-  const loading = queryForStyles(document.head)
+  // The themes of the document head: <style *com>` and `<link *com>`.
+  const loading = queryAll<HTMLStyleElement | HTMLLinkElement>(document.head, `:is(style,link)[${CSS.escape(SYS_CODE)}]`)
     .map(async el => el.sheet ??
       new Promise((resolve, reject) => {
-        el.addEventListener('load', () => resolve(el.sheet), false)
-        el.addEventListener('error', () => reject(new Error('theme loading')), false)
+        el.addEventListener('load', () => resolve(el.sheet))
+        el.addEventListener('error', reject)
       })
     )
 
   return (await Promise.allSettled(loading))
-    .filter(v => v?.status === 'fulfilled')
-    .map(v => v.value as CSSStyleSheet)
-    .map(domSheet => {
+    .filter(v => v.status === 'fulfilled')
+    .map(v => {
+      const domSheet = v.value as CSSStyleSheet
       // Shadowdom can only use constructable style sheets.
       const sheet = new CSSStyleSheet()
-      sheet.replaceSync(ArrayFrom(domSheet.cssRules).map(v => v.cssText).join(' '))
+      // The rules of another origin cannot be read without CORS.  One such theme must not stop the others.
+      attempt(
+        () => sheet.replaceSync(ArrayFrom(domSheet.cssRules, v => v.cssText).join(' ')),
+        domSheet.href!,
+      )
       return sheet
     })
-}
-
-const queryForStyles = (root: QueryableRoot) => {
-  const selector = ['STYLE', 'LINK'].map(k => `${k}[${CSS.escape(SYS_CODE)}]`).join(',')
-  return queryAll<HTMLStyleElement | HTMLLinkElement>(root, selector)
 }

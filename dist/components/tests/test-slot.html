@@ -1,0 +1,164 @@
+<!--
+  Content must be shown in the slot with its name, also when the content, the names or the slots
+  themselves change.  To try it by hand, click the
+  counter and use the buttons: the counter must keep its count and the empty cells show their name.
+-->
+<template *com="test-slot-grid">
+  <param
+    $rows.int=2
+    $cols.int=2
+    $shift.int=0
+  >
+  <!-- Set the CSS Custom Properties -->
+  <meta --cols>
+
+  <main>
+    <template *each="i in rows">
+      <section *each="j in cols">
+        <!-- Calculated, because a row which is kept would otherwise keep its first name. -->
+        <meta $name.calc="() => `${i}:${(j + shift) % cols}`">
+        <slot ?name><span %%name></span></slot>
+      </section>
+    </template>
+  </main>
+
+  <style>
+    main {
+      display: inline-grid;
+      grid-template-columns: repeat(var(--cols), 8rem);
+      border: solid #ccc;
+      border-width: 1px 0 0 1px;
+    }
+    section {
+      display: grid;
+      place-items: center;
+      height: 3rem;
+      border: solid #ccc;
+      border-width: 0 1px 1px 0;
+    }
+    span {
+      color: gray;
+    }
+  </style>
+</template>
+
+<meta
+  $rows=2
+  $cols=2
+  $shift=0
+  $place="'0:0'"
+  $extra=false
+  $clicks=0
+>
+
+<h4>Try it</h4>
+<div class="controls">
+  <button @click="moveCounter()">Move the counter</button>
+  <button @click="shift = (shift + 1) % cols">Rename the slots</button>
+  <button @click="rows = rows === 2 ? 3 : 2" %%="rows === 2 ? 'Add a row' : 'Remove the row'"></button>
+  <button @click="extra = !extra" %%="extra ? 'Remove the extra content' : 'Add extra content'"></button>
+</div>
+
+<test-slot-grid ?rows ?cols ?shift>
+  <button class="counter" ?slot="place" @click="clicks++">Clicked: <b %%clicks></b></button>
+  <b class="extra" *if="extra" slot="1:1">extra</b>
+  <!-- There is no slot for this until a row is added. -->
+  <b class="waiting" slot="2:0">third row</b>
+</test-slot-grid>
+
+<script>
+  const DELAY = 200
+
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+
+  // Moves the counter to the next cell.
+  export function moveCounter() {
+    const {$data} = this
+    const [row, col] = $data.place.split(':').map(Number)
+    const next = (row * $data.cols + col + 1) % ($data.rows * $data.cols)
+    $data.place = `${Math.floor(next / $data.cols)}:${next % $data.cols}`
+  }
+
+  export async function run() {
+    const {$data} = this
+    await wait()
+    const grid = this.$querySelector('test-slot-grid')
+    const counter = this.$querySelector('.counter')
+    const waiting = this.$querySelector('.waiting')
+
+    const getSlot = name => [...grid.$querySelectorAll('slot')].find(slot => slot.name === name)
+    const shows = (name, el) => {
+      const shown = getSlot(name)?.assignedElements() ?? []
+      return shown.length === 1 && shown[0] === el
+    }
+    // With `flatten`, an empty slot gives its fallback content.
+    const showsFallback = name => {
+      const slot = getSlot(name)
+      return !!slot && !slot.assignedElements().length
+        && slot.assignedElements({flatten: true})[0]?.textContent === name
+    }
+
+    const named = shows('0:0', counter)
+    const fallback = ['0:1', '1:0', '1:1'].every(showsFallback)
+
+    // The same element must be in the other slot, and still work.
+    counter.click()
+    $data.place = '1:0'
+    await wait()
+    const movedOnce = shows('1:0', counter) && showsFallback('0:0')
+    counter.click()
+    await wait()
+    const moved = movedOnce && counter.querySelector('b').textContent === '2'
+
+    // The names of the two columns are swapped, so the counter changes columns without being touched.
+    const slotBefore = getSlot('1:0')
+    $data.shift = 1
+    await wait()
+    const renamed = slotBefore.name === '1:1' && shows('1:0', counter) && showsFallback('1:1')
+    $data.shift = 0
+
+    const unslotted = !getSlot('2:0')
+    $data.rows = 3
+    await wait()
+    const added = unslotted && shows('2:0', waiting) && showsFallback('2:1')
+    $data.rows = 2
+    await wait()
+    const removed = !getSlot('2:0') && shows('1:0', counter)
+    $data.rows = 3
+    await wait()
+    const addedAgain = added && removed && shows('2:0', waiting)
+    $data.rows = 2
+
+    $data.extra = true
+    await wait()
+    const extraShown = shows('1:1', this.$querySelector('.extra'))
+    $data.extra = false
+    await wait()
+    const conditional = extraShown && showsFallback('1:1')
+
+    // Put everything back as it was.
+    $data.place = '0:0'
+    $data.clicks = 0
+
+    return [
+      ['Content is shown in the slot with its name', named],
+      ['A slot without content shows its fallback', fallback],
+      ['Content moves when its slot changes, and still works', moved],
+      ['Content moves when the slots are renamed', renamed],
+      ['Content is shown when its slot is added, also a second time', addedAgain],
+      ['Content can be added and removed with *if', conditional],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .controls {
+    margin-bottom: 0.6rem;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

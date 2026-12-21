@@ -20,8 +20,7 @@ export const _data: DirectiveHandler = (
     mods,
   ],
 ) => {
-  const [mod = STORE_MOD_VAR] = storeMods.intersection(mods)
-  const store = ctx[mod]
+  const store = ctx[storeMods.find(mod => mod in mods) ?? STORE_MOD_VAR]
 
   try {
     const v = ctx.eval(exp)
@@ -35,11 +34,4 @@ export const _data: DirectiveHandler = (
   } catch (e) {
     logWarn(`[$${camel}]`, e)
   }
-}
-
-// Combine `$` with another directive: define the data first, then run the handler on the same
-// definition.  Used for `$%%` and `$!!`.
-export const withData = (handler: DirectiveHandler): DirectiveHandler => (ctx, el, def) => {
-  _data(ctx, el, def)
-  handler(ctx, el, def)
 }

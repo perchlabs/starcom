@@ -1,0 +1,81 @@
+<base href="@com/games/">
+<source src="pipe-game">
+<source src="snake-game">
+<source src="solitaire-game">
+<source src="farm-game">
+
+<meta
+  $games="[
+    ['pipe', '🚰', 'Pipe Game'],
+    ['snake', '🐍', 'Snake Game'],
+    ['solitaire', '🃏', 'Solitaire'],
+    ['farm', '🐔', 'Farm Game'],
+  ]"
+  $game.save="'pipe'"
+>
+
+<menu>
+  <button *each="[name, icon, label] in games"
+    ?aria-pressed="`${game === name}`"
+    @click="game = name"
+  >
+    <span %%icon></span>
+    <meta %%label>
+  </button>
+</menu>
+
+<section *if="game === 'pipe'">
+  <pipe-game></pipe-game>
+</section>
+
+<section *else-if="game === 'snake'">
+  <snake-game></snake-game>
+</section>
+
+<section *else-if="game === 'solitaire'">
+  <solitaire-game></solitaire-game>
+</section>
+
+<section *else-if="game === 'farm'">
+  <farm-game></farm-game>
+</section>
+
+<style>
+  :host {
+    display: block;
+    font-family: monospace;
+  }
+
+  menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    margin: 0 0 1.5rem;
+    padding: 0;
+
+    & > button {
+      width: 8rem;
+      padding: 0.6rem;
+      font: inherit;
+      cursor: pointer;
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+
+      &:hover {
+        background: azure;
+      }
+      &[aria-pressed="true"] {
+        font-weight: bold;
+        background: azure;
+        border-color: blue;
+        box-shadow: 0 0 0 1px blue;
+      }
+      & > span {
+        display: block;
+        margin-bottom: 0.3rem;
+        font-size: 1.8rem;
+      }
+    }
+  }
+</style>

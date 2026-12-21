@@ -3,19 +3,7 @@
   rendered text must match `data-pending` and `data-settled`, and only `data-strays` elements
   may still have a `*then` or `*catch` attribute.  Every promise settles after one second.
 -->
-<meta
-  $open.save=false
-  $summary="'running…'"
-  $state="'running'"
->
-
-<button class="toggle" @click="open = !open">
-  <meta %%="open ? '▾' : '▸'">
-  Promise blocks
-  <span ?class="state" %%summary></span>
-</button>
-
-<div class="grid" ?hidden="!open">
+<div class="grid">
 
   <!-- One element. -->
 
@@ -233,6 +221,8 @@
 <script>
   const DELAY = 1000
 
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
   export const ok = value =>
     new Promise(resolve => setTimeout(() => resolve(value), DELAY))
   export const bad = value =>
@@ -247,9 +237,9 @@
     return lines.map(l => l.slice(indent)).join('\n')
   }
 
-  export function connectedCallback() {
+  export async function run() {
     const cases = this.$querySelectorAll('.case')
-    const errors = new Map(cases.map(c => [c, []]))
+    const errors = cases.map(() => [])
 
     // Show each case's original markup next to its result.  The template is the unprocessed
     // source, so its cases are in the same order as the rendered ones.
@@ -260,48 +250,31 @@
       c.querySelector('.out').before(pre)
     })
 
-    const check = phase => cases.forEach(c => {
+    const check = phase => cases.forEach((c, i) => {
       const want = c.dataset[phase]
       const got = textOf(c.querySelector('.out'))
       if (got !== want) {
-        errors.get(c).push(`${phase}: expected "${want}", got "${got}"`)
+        errors[i].push(`${phase}: expected "${want}", got "${got}"`)
       }
     })
 
-    const checkStrays = () => cases.forEach(c => {
+    const checkStrays = () => cases.forEach((c, i) => {
       const want = Number(c.dataset.strays ?? 0)
       const got = c.querySelectorAll('.out [\\*then], .out [\\*catch]').length
       if (got !== want) {
-        errors.get(c).push(`expected ${want} leftover *then/*catch attributes, got ${got}`)
+        errors[i].push(`expected ${want} leftover *then/*catch attributes, got ${got}`)
       }
     })
 
-    const report = () => {
-      let passed = 0
-      cases.forEach(c => {
-        const list = errors.get(c)
-        const status = document.createElement('div')
-        if (list.length) {
-          status.className = 'fail'
-          status.textContent = '✗ ' + list.join('; ')
-        } else {
-          status.className = 'pass'
-          status.textContent = '✓'
-          passed++
-        }
-        c.querySelector('h4').prepend(status)
-      })
-      this.$data.summary = `${passed} / ${cases.length} passed` + (passed === cases.length ? ' ✓' : ' ✗')
-      this.$data.state = passed === cases.length ? 'pass' : 'fail'
-    }
-
     // Check halfway through the pending phase, and again well after every promise has settled.
-    setTimeout(() => check('pending'), DELAY / 2)
-    setTimeout(() => {
-      check('settled')
-      checkStrays()
-      report()
-    }, DELAY * 1.6)
+    await wait(DELAY / 2)
+    check('pending')
+    await wait(DELAY * 1.1)
+    check('settled')
+    checkStrays()
+
+    return cases.map((c, i) =>
+      [[textOf(c.querySelector('h4')), ...errors[i]].join('; '), !errors[i].length])
   }
 </script>
 
@@ -309,19 +282,10 @@
   :host {
     display: block;
   }
-  .toggle {
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
-  }
   .grid {
     display: flex;
     flex-wrap: wrap;
     gap: 0.6rem;
-    margin-top: 0.6rem;
-  }
-  .grid[hidden] {
-    display: none;
   }
   .case {
     flex: 1 1 36rem;
@@ -346,10 +310,6 @@
     background: #f4f4f4;
     overflow-x: auto;
   }
-  h4 > div {
-    display: inline;
-    margin-right: 0.4em;
-  }
   p {
     margin: 0 0 0.3rem;
     font-size: 0.9em;
@@ -357,16 +317,5 @@
   }
   .out {
     font-family: monospace;
-  }
-  .pass {
-    color: green;
-  }
-  h4 > .pass {
-    font-size: 1.6em;
-    line-height: 1;
-    vertical-align: middle;
-  }
-  .fail {
-    color: red;
   }
 </style>

@@ -1,0 +1,41 @@
+<!--
+  A `<template *com>` which is added to the document later must still define its component.  A new
+  element is placed before its template exists.  The template is appended to `<body>` after a delay,
+  and the element must then be upgraded.
+-->
+<div class="out"></div>
+
+<script>
+  const DELAY = 200
+
+  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+
+  // A custom element cannot be undefined again, so each run uses a new name.
+  let runs = 0
+
+  export async function run() {
+    const name = `test-mutation-${++runs}`
+    const el = document.createElement(name)
+    this.$querySelector('.out').append(el)
+    await wait()
+    const waits = !el.matches(':defined')
+
+    const tpl = document.createElement('template')
+    tpl.setAttribute('*com', name)
+    tpl.innerHTML = `
+      <b>Mutation test was successful!</b>
+      <style>
+        :host {
+          color: green;
+        }
+      </style>
+    `
+    document.body.append(tpl)
+    await wait()
+
+    return [
+      ['An element without a template is not defined', waits],
+      ['A template which is added later defines it', el.matches(':defined')],
+    ]
+  }
+</script>

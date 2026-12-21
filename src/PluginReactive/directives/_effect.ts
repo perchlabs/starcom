@@ -1,11 +1,11 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
+import { MOD_ONCE } from '../reference.ts'
 import { DIR_EXP, DIR_MODS } from '../../reference.ts'
 import { isFunction, logWarn } from '../../common.ts'
-import { simplePathRE } from '../expression.ts'
-
-const reArrowFunction = /^\(\s*\)\s*=>/
+import { untracked } from '../store.ts'
+import { toFunctionExp } from '../expression.ts'
 
 export const _effect: DirectiveHandler = (
   ctx,
@@ -15,22 +15,14 @@ export const _effect: DirectiveHandler = (
     [DIR_MODS]: mods,
   },
 ) => {
-  const MOD_ONCE = 'once'
-
-  const value = simplePathRE.test(exp) || reArrowFunction.test(exp)
-    ? exp
-    : `() => { ${exp} }`
+  const value = toFunctionExp(exp)
   const func = ctx.eval(value)
 
   if (!isFunction(func)) {
-    logWarn(`(): cannot create function from '${value}'`)
+    logWarn(`[()] not a function: ${value}`)
     return
   }
 
-  if (mods.has(MOD_ONCE)) {
-    // TODO: 
-    // value()
-  } else {
-    ctx.effect(func)
-  }
+  // Nothing is tracked with `.once`, so it never reruns.
+  ctx.effect(MOD_ONCE in mods ? () => untracked(func) : func)
 }

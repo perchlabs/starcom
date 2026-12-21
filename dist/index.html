@@ -33,15 +33,12 @@
     <a *each="[href, text] in tabs" ?href %%text></a>
   </nav>
 
-  <template *as="`@com/rou-ter.html`" @routes="routesInit">
+  <template *use="`@com/rou-ter`" @routes="routesInit">
     <base href="@com/routes/" lazy>
-    <source src="route-unknown.html"  loc="#unknown"  unknown>
-    <source src="route-home.html"     loc="#home"     tab="Home" default>
-    <source src="route-counter.html"  loc="#counter"  tab="Counter">
-    <source src="route-slotgame.html" loc="#slotgame" tab="Slot Game">
-    <source src="route-promise.html"  loc="#promise"  tab="Promise">
-    <source src="route-pipe.html"     loc="#pipe"     tab="Pipe">
-    <source src="route-test.starcom"  loc="#test"     tab="Test">
+    <source src="route-unknown"  loc="#unknown"  unknown>
+    <source src="route-home"     loc="#home"     tab="Home" default>
+    <source src="route-games"    loc="#games"    tab="Games">
+    <source src="route-test"     loc="#test"     tab="Test">
   </template>
 
   <script>
