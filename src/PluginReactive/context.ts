@@ -74,7 +74,6 @@ const makeContext = (
   const start = new Comment
   const end = new Comment
 
-  let mounted = false
   // Set once torn down, so that work which is still queued does not start.
   let dead = false
   const children = new Set<Context>()
@@ -108,8 +107,9 @@ const makeContext = (
 
     mount(anchor: ChildNode, el: Element) {
       untracked(() => {
-        if (mounted) {
-          const parent = anchor.parentNode!
+        // The start mark only has a parent once the content is mounted.
+        const parent = start.parentNode
+        if (parent) {
           // `moveBefore` keeps the focus of an input.  Safari does not have it yet.
           const move = parent.moveBefore ?? parent.insertBefore
           let node: Node | null = start
@@ -122,7 +122,7 @@ const makeContext = (
             }
             node = next
           }
-        } else {
+        } else if (!dead) {
           // The content is walked inside a fragment, so that a branch directive on the element itself
           // has a parent to put its anchor in.
           let content = new DocumentFragment
@@ -134,7 +134,6 @@ const makeContext = (
           }
           walkChildren(ctx, content)
           anchor.before(start, content, end)
-          mounted = true
         }
       })
 
