@@ -15,7 +15,7 @@ import {
 import { printEffect } from '../print.ts'
 import { hasPlacement } from '../placement.ts'
 
-// Shared by `%%` (text) and `!!` (html).  Whether content is HTML is fixed by the operator, never
+// Shared by `%%` (text) and `%!` (html).  Whether content is HTML is fixed by the operator, never
 // by a modifier.
 const textHandler = (isHTML: boolean): DirectiveHandler => (
   ctx,

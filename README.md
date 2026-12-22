@@ -85,12 +85,12 @@ Element IDs are sandboxed via shadow dom.
 | [`$`](#reactive-data) | reactive data |
 | [`@`](#event-handler) | event handler |
 | [`%%`](#print-clean-text) | text (clean text) |
-| [`!!`](#print-raw-html) | html (unescaped HTML) |
+| [`%!`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
 | [`?`](#parameters) | parameter (offers special case ?class and ?style) |
 | [`()`](#reactive-effect) | effect runner |
 | [`#`](#piping)<br>[`##`](#piping) | receiver (local / global) |
-| [`\|%%`](#piping)<br>[`\|!!`](#piping) | pipe text / html to a receiver |
+| [`\|%%`](#piping)<br>[`\|%!`](#piping) | pipe text / html to a receiver |
 
 ### Essential Examples
 
@@ -181,7 +181,7 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 
 ### Text Handling
 
-`%%` and `!!` print after the existing content of their element.  On a `<meta>` they print in its place instead.
+`%%` and `%!` print after the existing content of their element.  On a `<meta>` they print in its place instead.
 
 | Modifier | Description |
 | -------- | ----------- |
@@ -214,11 +214,11 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 #### Print raw html
 
 ```html
-<div $val="'<div>hello</div>'" !!val></div>
+<div $val="'<div>hello</div>'" %!val></div>
 ```
 
 ```html
-<div !!="'<div>hello</div>'"></div>
+<div %!="'<div>hello</div>'"></div>
 ```
 
 ### Parameters
@@ -299,7 +299,7 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 Pipe a value to a receiver element elsewhere, including inside other components.
 
-Declare a receiver with `#name` (local to the component) or `##name` (global to the page).  The name also becomes the element `id`.  Send to it with `|%%` (text) or `|!!` (html), using `#name` or `##name` as the value.
+Declare a receiver with `#name` (local to the component) or `##name` (global to the page).  The name also becomes the element `id`.  Send to it with `|%%` (text) or `|%!` (html), using `#name` or `##name` as the value.
 
 ```html
 <meta $count=0>
@@ -310,14 +310,14 @@ Declare a receiver with `#name` (local to the component) or `##name` (global to 
 <span #count-box></span>
 
 <!-- Use .append or .prepend to add each new value instead of replacing the content -->
-<meta $line.calc="() => `<li>${count}</li>`" |!!line.append="#log">
+<meta $line.calc="() => `<li>${count}</li>`" |%!line.append="#log">
 <ul #log></ul>
 ```
 
 Global receivers can be reached from any component.  An unnamed pipe sends the default store value, so a fetch result can be placed out-of-band.
 
 ```html
-<div *get="/cart.html" |!!="##cart"></div>
+<div *get="/cart.html" |%!="##cart"></div>
 
 <cart-panel></cart-panel>
 
@@ -395,20 +395,20 @@ A variable made on the row element, such as `$up="c.toUpperCase()"`, keeps its f
 </div>
 ```
 
-`*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `!!` raw html directive can be used to print it.
+`*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `%!` raw html directive can be used to print it.
 
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->
-<!-- !! prints raw html from the default store value -->
-<div *get="/content.html" !!></div>
+<!-- %! prints raw html from the default store value -->
+<div *get="/content.html" %!></div>
 ```
 
 A response with an error status (any status outside 200-299) goes to `*catch` with the `Response` as its value.  A network failure also goes to `*catch`, but its value is an `Error`, which has no `status`.  Without a `*catch` nothing is shown and the error is logged to the console.
 
 ```html
 <div *get="/content.html">Loading</div>
-<div *then="res" !!res></div>
-<div *catch="err">Failed: <meta %%="err.status"> <meta !!err></div>
+<div *then="res" %!res></div>
+<div *catch="err">Failed: <meta %%="err.status"> <meta %!err></div>
 ```
 
 #### Dynamic Component Creation

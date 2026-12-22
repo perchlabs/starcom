@@ -15,12 +15,12 @@ import { registryFor } from '../registry.ts'
 import type { Receiver } from '../registry.ts'
 
 export const OP_PIPE_TEXT = '|%%'
-export const OP_PIPE_HTML = '|!!'
+export const OP_PIPE_HTML = '|%!'
 
 // A pipe target is a receiver name: `#name` (local) or `##name` (global).
 const reTarget = new RegExp(`^(##?)(${KEBAB})$`)
 
-// Pipe directives `|%%name="#target"` (text) and `|!!name="##target"` (html).
+// Pipe directives `|%%name="#target"` (text) and `|%!name="##target"` (html).
 //
 // Sends the value of `name` (or the default store value when unnamed) to a receiver declared with
 // `#target` (local) or `##target` (global).  Receiver content is replaced unless the `.append` or

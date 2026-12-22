@@ -116,7 +116,7 @@ const sharedPostWalk: HandlerMap = {
   '()': _effect,
   '--': _cssprop,
   '%%': _text,
-  '!!': _html,
+  '%!': _html,
   [OP_PIPE_TEXT]: _pipe,
   [OP_PIPE_HTML]: _pipe,
 }
@@ -130,7 +130,7 @@ const containerWalk: WalkDefinitions = [
     '##': _receiver,
 
     '%%': _clearOnReplace,
-    '!!': _clearOnReplace,
+    '%!': _clearOnReplace,
   }),
   makeWalkDefinition({
     ...sharedPostWalk,

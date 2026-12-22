@@ -1,5 +1,5 @@
 <!--
-  A pipe (`|%%` text, `|!!` html) sends a value to a receiver (`#name` local, `##name` global).  The
+  A pipe (`|%%` text, `|%!` html) sends a value to a receiver (`#name` local, `##name` global).  The
   checks have their own senders and receivers.  Two receivers share a name on purpose, so the console
   shows a warning about it.
 -->
@@ -44,7 +44,7 @@
   <meta |%%markup="#plain">
   <b #plain></b>
 
-  <meta |!!markup="#html">
+  <meta |%!markup="#html">
   <b #html></b>
 
   <meta |%%value.append="#append">
@@ -89,12 +89,12 @@
 <!-- One message goes to every receiver.  The number makes a line differ from the one before it,
      because a value which stays the same is not sent again. -->
 <meta |%%message="#try-text">
-<meta |!!message="#try-html">
-<meta |!!line.append="#try-log">
+<meta |%!message="#try-html">
+<meta |%!line.append="#try-log">
 <meta |%%message="#try-late">
-<meta |!!message="##test-pipe-message">
+<meta |%!message="##test-pipe-message">
 <!-- A fetch result piped out of band.  Nothing is printed here. -->
-<div class="fetch" *get="/content.html" |!!="##test-pipe-fetched"></div>
+<div class="fetch" *get="/content.html" |%!="##test-pipe-fetched"></div>
 
 <div class="receivers">
   <span>Text</span>
@@ -177,7 +177,7 @@
     return [
       ['Text replaces the content of its receiver, again on each change', text],
       ['|%% sends markup as text', plain],
-      ['|!! sends markup as HTML', html],
+      ['|%! sends markup as HTML', html],
       ['.append and .prepend add each value once', added],
       ['.once only sends the first value', once],
       ['Replaced content is stopped', stopped],

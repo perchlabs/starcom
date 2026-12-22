@@ -4,7 +4,7 @@ import type {
 import { createSignal } from './store.ts'
 import { logWarn, ObjectCreate } from '../common.ts'
 
-// A registry of named receiver elements which pipe directives (`|%%`, `|!!`) send content to.
+// A registry of named receiver elements which pipe directives (`|%%`, `|%!`) send content to.
 //
 // Each name is backed by a signal holding a stack of elements, so that a sender's effect which reads
 // a receiver before it exists will rerun once the receiver registers.  When more than one element

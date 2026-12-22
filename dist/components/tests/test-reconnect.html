@@ -27,7 +27,7 @@
   <!-- Only the test answers this address. -->
   <meta $address="'test-reconnect-url'" $html="'<test-reconnect-child></test-reconnect-child>'" $plain=0 $once=0 $list="[1]">
   <div *post="address" *then="answer"><test-reconnect-child class="posted"></test-reconnect-child></div>
-  <div class="html" !!html></div>
+  <div class="html" %!html></div>
   <meta ().once="once++">
   <meta ()="log2.push(word)" $log2="[]">
   <small %%="list.length"></small>
@@ -266,7 +266,7 @@
       ['An appended pipe does not repeat its text', piped],
       ['An *await still shows its result', awaited],
       ['A *post is not sent again', requested],
-      ['Components inside a *post and !! keep their state', insideKept],
+      ['Components inside a *post and %! keep their state', insideKept],
       ['() and ().once do not run again without a change', unchanged],
       ['Data which changed in place, and only that, runs its effects', inPlace],
       ['A request which was on its way is not sent again, and its result works', inFlight],
