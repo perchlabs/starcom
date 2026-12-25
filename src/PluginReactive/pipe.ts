@@ -62,8 +62,9 @@ const createPipe = (name: string): PipeAccessor => {
       listeners.add(receive)
       kept.forEach(message => {
         const [, , time, limitSent = Infinity] = message
+        const age = performance.now() - time
         // Timers can be late, so the limit of the sender is checked here too.
-        if (performance.now() - time < Math.min(limit, limitSent)) {
+        if (age < limit && age < limitSent) {
           receive(message)
         }
       })
