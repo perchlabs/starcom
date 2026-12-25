@@ -31,7 +31,7 @@ import {
 import { _use } from './directives_branch/_use.ts'
 
 import { _text, _html, _clearOnReplace } from './directives/_text.ts'
-import { _event } from './directives/_event.ts'
+import { _event, OP_EVENT_PIPE } from './directives/_event.ts'
 import { _attribute } from './directives/_attribute.ts'
 
 import { _data } from './directives/_data.ts'
@@ -39,8 +39,7 @@ import { _cssprop } from './directives/_cssprop.ts'
 import { _data_cssprop } from './directives/_data_cssprop.ts'
 import { _effect } from './directives/_effect.ts'
 import { _ignored } from './directives/_ignored.ts'
-import { _receiver } from './directives/_receiver.ts'
-import { _pipe, OP_PIPE_TEXT, OP_PIPE_HTML } from './directives/_pipe.ts'
+import { _dataPipe, _pipe, _pipeText, _pipeHtml, _pipeContent } from './directives/_pipe.ts'
 
 type HandlerMap = Record<string, DirectiveHandler>
 type WalkDefinition = [RegExp, HandlerMap]
@@ -115,22 +114,24 @@ export const hasBranchDir = (el: Element) => branchDirs.some(([key]) => el.hasAt
 const sharedPostWalk: HandlerMap = {
   '()': _effect,
   '--': _cssprop,
-  '%%': _text,
-  '%!': _html,
-  [OP_PIPE_TEXT]: _pipe,
-  [OP_PIPE_HTML]: _pipe,
+  '%': _text,
+  '%%': _html,
+  '|': _pipe,
+  '%|': _pipeText,
+  '%%|': _pipeHtml,
+  [OP_EVENT_PIPE]: _event,
 }
 
 const containerWalk: WalkDefinitions = [
   makeWalkDefinition({
     $: _data,
     '$--': _data_cssprop,
+    '$|': _dataPipe,
 
-    '#': _receiver,
-    '##': _receiver,
-
+    '%': _clearOnReplace,
     '%%': _clearOnReplace,
-    '%!': _clearOnReplace,
+    '%|': _pipeContent,
+    '%%|': _pipeContent,
   }),
   makeWalkDefinition({
     ...sharedPostWalk,
@@ -144,11 +145,10 @@ const voidWalk: WalkDefinitions = [
   makeWalkDefinition({
     $: _data,
     '$--': _data_cssprop,
+    '$|': _dataPipe,
   }),
   makeWalkDefinition({
     ...sharedPostWalk,
-    '#': _ignored,
-    '##': _ignored,
     '?': _ignored,
     '@': _ignored,
     ...ObjectFromEntries(branchDirs.map(([op]) => [op, _ignored])),

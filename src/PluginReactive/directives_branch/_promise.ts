@@ -46,7 +46,7 @@ const blockOps = ['', OP_THEN, OP_CATCH]
 
 const rePromise = new RegExp(`^(${promiseOps.map(RegExp.escape).join('|')})`)
 
-const rePrint = /^\|?(%%|%!)/
+const rePrint = /^[%|]/
 
 export const _promise: BranchDirectiveHandler = (
   ctxRoot,
@@ -103,9 +103,9 @@ export const _promise: BranchDirectiveHandler = (
 
   if (method && !blkSpecs[Block.Then] && !blkSpecs[Block.Catch]) {
     blkSpecs[Block.Then] = [elRoot, '']
-    // A piped result is printed by its receiver instead.  (The response body can only be read once.)
+    // A result which is sent to a pipe is printed by the listeners instead.  (The response body can only be read once.)
     if (!getDirectives(elRoot, rePrint).length) {
-      elRoot.setAttribute('%!', '')
+      elRoot.setAttribute('%%', '')
     }
   }
   const hasSeparatePromiseBlock = elRoot !== blkSpecs[Block.Then]?.[0] && elRoot !== blkSpecs[Block.Catch]?.[0]

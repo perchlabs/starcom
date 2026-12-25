@@ -13,14 +13,14 @@
 <div *if="testing" hidden>
   <div class="blocks">
     <div *await="promise">pending</div>
-    <div *then="value">then: <meta %%value></div>
-    <div *catch="err">catch: <meta %%err></div>
+    <div *then="value">then: <meta %value></div>
+    <div *catch="err">catch: <meta %err></div>
   </div>
   <div class="single">
-    <div *await="promise" *then="value" %%value></div>
+    <div *await="promise" *then="value" %value></div>
   </div>
   <div class="call">
-    <div *await="load(id)" *then="value" %%value></div>
+    <div *await="load(id)" *then="value" %value></div>
   </div>
 </div>
 
@@ -35,8 +35,8 @@
 
 <div class="result">
   <div *await="p">pending…</div>
-  <div *then="value">resolved: <meta %%="`${value}`"></div>
-  <div *catch="err">rejected: <meta %%err></div>
+  <div *then="value">resolved: <meta %="`${value}`"></div>
+  <div *catch="err">rejected: <meta %err></div>
 </div>
 
 <script>

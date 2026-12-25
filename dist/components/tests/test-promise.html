@@ -24,28 +24,28 @@
   <section class="case" data-pending="" data-settled="then: 3">
     <h4>3. Await and then on one element, resolves</h4>
     <div class="out">
-      <div *await="ok(3)" *then="v">then: <meta %%v></div>
+      <div *await="ok(3)" *then="v">then: <meta %v></div>
     </div>
   </section>
 
   <section class="case" data-pending="" data-settled="">
     <h4>4. Await and then on one element, rejects</h4>
     <div class="out">
-      <div *await="bad(4)" *then="v">then: <meta %%v></div>
+      <div *await="bad(4)" *then="v">then: <meta %v></div>
     </div>
   </section>
 
   <section class="case" data-pending="" data-settled="catch: 5">
     <h4>5. Await and catch on one element, rejects</h4>
     <div class="out">
-      <div *await="bad(5)" *catch="e">catch: <meta %%e></div>
+      <div *await="bad(5)" *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
   <section class="case" data-pending="" data-settled="">
     <h4>6. Await and catch on one element, resolves</h4>
     <div class="out">
-      <div *await="ok(6)" *catch="e">catch: <meta %%e></div>
+      <div *await="ok(6)" *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
@@ -53,7 +53,7 @@
     <h4>7. Await, then and catch on one element, resolves</h4>
     <p>Not supported: the `*catch` is ignored, and stays on the element.</p>
     <div class="out">
-      <div *await="ok(7)" *then="v" *catch="e">then: <meta %%v></div>
+      <div *await="ok(7)" *then="v" *catch="e">then: <meta %v></div>
     </div>
   </section>
 
@@ -62,16 +62,16 @@
   <section class="case" data-pending="" data-settled="then: 8">
     <h4>8. Await with then, catch block next, resolves</h4>
     <div class="out">
-      <div *await="ok(8)" *then="v">then: <meta %%v></div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *await="ok(8)" *then="v">then: <meta %v></div>
+      <div *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
   <section class="case" data-pending="" data-settled="catch: 9">
     <h4>9. Await with then, catch block next, rejects</h4>
     <div class="out">
-      <div *await="bad(9)" *then="v">then: <meta %%v></div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *await="bad(9)" *then="v">then: <meta %v></div>
+      <div *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
@@ -79,7 +79,7 @@
     <h4>10. Await, then block, resolves</h4>
     <div class="out">
       <div *await="ok(10)">pending 10</div>
-      <div *then="v">then: <meta %%v></div>
+      <div *then="v">then: <meta %v></div>
     </div>
   </section>
 
@@ -87,8 +87,8 @@
     <h4>11. Await, then block, catch block, resolves</h4>
     <div class="out">
       <div *await="ok(11)">pending 11</div>
-      <div *then="v">then: <meta %%v></div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *then="v">then: <meta %v></div>
+      <div *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
@@ -96,8 +96,8 @@
     <h4>12. Await, then block, catch block, rejects</h4>
     <div class="out">
       <div *await="bad(12)">pending 12</div>
-      <div *then="v">then: <meta %%v></div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *then="v">then: <meta %v></div>
+      <div *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
@@ -105,7 +105,7 @@
     <h4>13. Await, catch block, rejects</h4>
     <div class="out">
       <div *await="bad(13)">pending 13</div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
@@ -113,7 +113,7 @@
     <h4>14. Await, catch block, resolves</h4>
     <div class="out">
       <div *await="ok(14)">pending 14</div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
@@ -124,7 +124,7 @@
     <p>A then block after the catch block is not a block.  It shows at once.</p>
     <div class="out">
       <div *await="ok(15)">pending 15</div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *catch="e">catch: <meta %e></div>
       <div *then="v">stray then 15</div>
     </div>
   </section>
@@ -133,7 +133,7 @@
     <h4>16. Await with catch, then block next, resolves</h4>
     <p>A then block after the catch block is not a block.  It shows at once.</p>
     <div class="out">
-      <div *await="ok(16)" *catch="e">catch: <meta %%e></div>
+      <div *await="ok(16)" *catch="e">catch: <meta %e></div>
       <div *then="v">stray then 16</div>
     </div>
   </section>
@@ -144,7 +144,7 @@
     <h4>17. Await A, then await B with then</h4>
     <div class="out">
       <div *await="ok('17a')">pending 17a</div>
-      <div *await="ok('17b')" *then="v">then: <meta %%v></div>
+      <div *await="ok('17b')" *then="v">then: <meta %v></div>
     </div>
   </section>
 
@@ -152,7 +152,7 @@
     <h4>18. Await A, then await B with catch</h4>
     <div class="out">
       <div *await="bad('18a')">pending 18a</div>
-      <div *await="bad('18b')" *catch="e">catch: <meta %%e></div>
+      <div *await="bad('18b')" *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
@@ -160,17 +160,17 @@
     <h4>19. Await A, then block, await B with catch</h4>
     <div class="out">
       <div *await="ok('19a')">pending 19a</div>
-      <div *then="v">then: <meta %%v></div>
-      <div *await="bad('19b')" *catch="e">catch: <meta %%e></div>
+      <div *then="v">then: <meta %v></div>
+      <div *await="bad('19b')" *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
   <section class="case" data-pending="pending 20b" data-settled="then: 20a then: 20b">
     <h4>20. Await A with then, await B, then block</h4>
     <div class="out">
-      <div *await="ok('20a')" *then="v">then: <meta %%v></div>
+      <div *await="ok('20a')" *then="v">then: <meta %v></div>
       <div *await="ok('20b')">pending 20b</div>
-      <div *then="v">then: <meta %%v></div>
+      <div *then="v">then: <meta %v></div>
     </div>
   </section>
 
@@ -179,7 +179,7 @@
     <div class="out">
       <div *await="ok('21a')">pending 21a</div>
       <div *await="ok('21b')">pending 21b</div>
-      <div *then="v">then: <meta %%v></div>
+      <div *then="v">then: <meta %v></div>
     </div>
   </section>
 
@@ -187,11 +187,11 @@
     <h4>22. Two full sets, A resolves and B rejects</h4>
     <div class="out">
       <div *await="ok('22a')">pending 22a</div>
-      <div *then="v">then: <meta %%v></div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *then="v">then: <meta %v></div>
+      <div *catch="e">catch: <meta %e></div>
       <div *await="bad('22b')">pending 22b</div>
-      <div *then="v">then: <meta %%v></div>
-      <div *catch="e">catch: <meta %%e></div>
+      <div *then="v">then: <meta %v></div>
+      <div *catch="e">catch: <meta %e></div>
     </div>
   </section>
 
@@ -202,9 +202,9 @@
     <h4>23. Element after then and catch blocks, rejects</h4>
     <div class="out">
       <div *await="bad(23)">pending 23</div>
-      <div *then="v">then: <meta %%v></div>
-      <div *catch="e">catch: <meta %%e></div>
-      <div %%="'after'"></div>
+      <div *then="v">then: <meta %v></div>
+      <div *catch="e">catch: <meta %e></div>
+      <div %="'after'"></div>
     </div>
   </section>
 
@@ -212,7 +212,7 @@
     <h4>24. Element after an await with no blocks, resolves</h4>
     <div class="out">
       <div *await="ok(24)">pending 24</div>
-      <div %%="'after'"></div>
+      <div %="'after'"></div>
     </div>
   </section>
 

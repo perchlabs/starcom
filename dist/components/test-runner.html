@@ -19,31 +19,31 @@
 
 <nav>
   <header>
-    <button @click="runningAll ? stop() : runAll()" %%="runningAll ? 'Stop' : 'Run all'"></button>
+    <button @click="runningAll ? stop() : runAll()" %="runningAll ? 'Stop' : 'Run all'"></button>
     <b *if="allChecks.length" ?class="passedCount === allChecks.length ? 'pass' : 'fail'"
-      %%="`${passedCount} / ${allChecks.length} passed`"></b>
+      %="`${passedCount} / ${allChecks.length} passed`"></b>
   </header>
 
   <template *each="test in tests" +key="test.name">
     <button ?class="`test ${test.state}`" ?aria-pressed="`${test.name === current}`" @click="choose(test.name)">
-      <span class="icon" %%="{running: '…', pass: '✓', fail: '✗'}[test.state] ?? '○'"></span>
-      <span %%="test.title"></span>
+      <span class="icon" %="{running: '…', pass: '✓', fail: '✗'}[test.state] ?? '○'"></span>
+      <span %="test.title"></span>
       <span *if="test.checks.length" class="count"
-        %%="`${test.checks.filter(([, passed]) => passed).length} / ${test.checks.length}`"></span>
+        %="`${test.checks.filter(([, passed]) => passed).length} / ${test.checks.length}`"></span>
     </button>
     <!-- Stays in the list while the next tests run. -->
-    <div class="fail failed" *each="[label] in test.checks.filter(([, passed]) => !passed)" %%label></div>
+    <div class="fail failed" *each="[label] in test.checks.filter(([, passed]) => !passed)" %label></div>
   </template>
 </nav>
 
 <main>
   <p *if="!shown">Choose a test, or run them all.</p>
-  <h3 *else %%="shown.title"></h3>
+  <h3 *else %="shown.title"></h3>
 
   <ul *if="shown?.checks.length">
     <li *each="[label, passed] in shown.checks" ?class="passed ? 'pass' : 'fail'">
-      <span class="icon" %%="passed ? '✓' : '✗'"></span>
-      <span class="label" %%label></span>
+      <span class="icon" %="passed ? '✓' : '✗'"></span>
+      <span class="label" %label></span>
     </li>
   </ul>
   <p *else-if="shown?.state === 'running'">Running…</p>

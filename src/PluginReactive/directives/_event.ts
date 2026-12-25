@@ -4,25 +4,26 @@ import type {
 import { MOD_ONCE, MOD_DEBOUNCE, MOD_THROTTLE } from '../reference.ts'
 import { isFunction } from '../../common.ts'
 import { toFunctionExp } from '../expression.ts'
+import { pipeEffect } from '../pipe.ts'
 
-type handlerFunc = ($event: Event) => any
+type handlerFunc = ($event: any) => any
+
+export const OP_EVENT_PIPE = '@|'
+
+// `@name` handles an event of its element, and `@|name` handles the messages of a pipe.
 
 export const _event: DirectiveHandler = (
   ctx,
   el,
-  [
-    exp,
-    ,
-    mods,
-    ,
-    kebab,
-  ],
+  def,
 ) => {
+  const [exp, , mods, op, kebab] = def
+  const isPipe = op === OP_EVENT_PIPE
   if (!kebab) {
     return
   }
 
-  const handler = ctx.eval(toFunctionExp(exp, '$event'))
+  const handler = ctx.eval(toFunctionExp(exp, isPipe ? '$msg' : '$event'))
 
   if (isFunction(handler)) {
     const run = handler.bind(el)
@@ -45,7 +46,11 @@ export const _event: DirectiveHandler = (
       } :
       run
 
-    el.addEventListener(kebab, listener, {once: MOD_ONCE in mods})
+    if (isPipe) {
+      pipeEffect(ctx, def, listener)
+    } else {
+      el.addEventListener(kebab, listener, {once: MOD_ONCE in mods})
+    }
     ctx.onTeardown(() => {
       el.removeEventListener(kebab, listener)
       clearTimeout(timer)

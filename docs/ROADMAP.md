@@ -29,7 +29,7 @@ Replace the receivers (`#`, `##`, `|%%` and `|%!`) with message channels.  A pip
 
 ```html
 <!-- Declare the pipes before they are used, in each component which uses them -->
-<meta $cart-pipe.pipe $log-pipe.pipe>
+<meta $|cart-pipe $|log-pipe>
 
 <!-- Send the value of any expression, again on every change -->
 <meta $count=0>
@@ -43,10 +43,10 @@ Replace the receivers (`#`, `##`, `|%%` and `|%!`) with message channels.  A pip
 <button @click="cartPipe.send('Added', 5000)">Add</button>
 
 <!-- Print as text or raw HTML.  The content is a placeholder until the first message. -->
+<div %|cart-pipe>Cart is empty</div>
 <div %%|cart-pipe>Cart is empty</div>
-<div %!|cart-pipe>Cart is empty</div>
 <!-- Add each message instead of replacing the content -->
-<ul %!|log-pipe.append></ul>
+<ul %%|log-pipe.append></ul>
 
 <!-- Handle each message -->
 <meta $lines="[]">
@@ -57,24 +57,24 @@ Replace the receivers (`#`, `##`, `|%%` and `|%!`) with message channels.  A pip
 - Each listener gets every message once and in order, also when two messages are equal.
 - All listeners of a pipe get its messages, not only the newest one.
 - The sender waits for a promise and reads a `Response` as text before it sends, because a response can only be read once.
-- A pipe must be declared with `$name.pipe` before it is used, as with any variable.  This applies to sending, printing and handling.  Each component declares the pipes which it uses, and the same name is the same pipe everywhere.
+- A pipe must be declared with `$|name` before it is used, as with any variable.  This applies to sending, printing and handling.  Each component declares the pipes which it uses, and the same name is the same pipe everywhere.
 - Code sends with `name = message` or `name.send(message, expire)`.  Both send every time, also when the message is the same as before.
-- Reading the variable gives the pipe, not its last message.  So `name += 'more'` and `%%name` do not work, and `%%|name` prints the messages.
+- Reading the variable gives the pipe, not its last message.  So `name += 'more'` and `%name` do not work, and `%|name` prints the messages.
 - `@|name` is always a handler, as with other events.  The message is `$msg`.
 - Printing replaces the content by default.  `.append` and `.prepend` add to it.
-- The printing side chooses raw HTML, and any component can send to a pipe.  So everything sent to a pipe which is printed with `%!|` must be trusted.
+- The printing side chooses raw HTML, and any component can send to a pipe.  So everything sent to a pipe which is printed with `%%|` must be trusted.
 
 **How long a message is valid for**
 
 ```html
-<meta $notice-pipe.pipe>
+<meta $|notice-pipe>
 <meta $notice="'Saved'" $count=0>
 
 <!-- Sender: the pipe drops the message after 10 seconds -->
 <meta |notice-pipe.expire(10000)="notice">
 
 <!-- Listener: only accept a message which is less than 1 second old -->
-<div %%|notice-pipe.expire(1000)></div>
+<div %|notice-pipe.expire(1000)></div>
 <!-- Listener: only messages which are sent while it is listening -->
 <meta @|notice-pipe.expire(0)="count++">
 ```

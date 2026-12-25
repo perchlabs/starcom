@@ -1,65 +1,94 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
+import type { DirectiveDef } from '../../reference.ts'
+import { DIR_CAMEL, DIR_EXP, DIR_FULL } from '../../reference.ts'
 import {
   STORE_DEFAULT_INDEX,
+  TEXT_MOD_APPEND,
+  TEXT_MOD_PREPEND,
 } from '../reference.ts'
 import {
   createTemplate,
+  isMetaElement,
   logWarn,
+  ObjectDefineProperty,
+  removeBetween,
 } from '../../common.ts'
-import { KEBAB } from '../../directive.ts'
-import { printEffect } from '../print.ts'
-import { place } from '../placement.ts'
-import { registryFor } from '../registry.ts'
-import type { Receiver } from '../registry.ts'
+import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
+import { printEffect, toText } from '../print.ts'
 
-export const OP_PIPE_TEXT = '|%%'
-export const OP_PIPE_HTML = '|%!'
-
-// A pipe target is a receiver name: `#name` (local) or `##name` (global).
-const reTarget = new RegExp(`^(##?)(${KEBAB})$`)
-
-// Pipe directives `|%%name="#target"` (text) and `|%!name="##target"` (html).
-//
-// Sends the value of `name` (or the default store value when unnamed) to a receiver declared with
-// `#target` (local) or `##target` (global).  Receiver content is replaced unless the `.append` or
-// `.prepend` modifier is used.  Piped HTML is inserted as-is; its directives are not processed.
-export const _pipe: DirectiveHandler = (
-  ctx,
-  _el,
-  [exp, camel, mods, op, , full],
-) => {
-  const [, targetOp, name] = exp.match(reTarget) ?? []
-  if (!name) {
-    logWarn(`Pipe '${full}' target '${exp}' must be '#name' or '##name'`)
-    return
+const warnValue = (def: DirectiveDef) => {
+  if (def[DIR_EXP]) {
+    logWarn(`[${def[DIR_FULL]}] value ignored`)
   }
-  const registry = registryFor(ctx, targetOp)
+}
 
-  const isHTML = op === OP_PIPE_HTML
+// `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
+export const _dataPipe: DirectiveHandler = (ctx, _el, def) => {
+  const camel = def[DIR_CAMEL]
+  warnValue(def)
+  if (camel) {
+    const accessor = pipeAccessor(camel)
+    ObjectDefineProperty(ctx.data, camel, {
+      get: accessor,
+      set: accessor,
+      enumerable: true,
+    })
+  }
+}
 
-  // The latest value is kept so that a receiver which registers later (or replaces the previous one)
-  // still receives it.  Each value is delivered at most once per receiver so that `.append` and
-  // `.prepend` do not repeat content.
-  let latest: string | undefined
-  let version = 0
-  const delivered = new WeakMap<Receiver, number>()
+// `|name` sends the value of its expression to a pipe, or the default store value without one.
+export const _pipe: DirectiveHandler = (ctx, _el, def) => {
+  const [exp, , mods] = def
+  const [pipe, limit] = findPipe(ctx, def)
+  if (pipe) {
+    printEffect(ctx, exp || STORE_DEFAULT_INDEX, mods, value => pipe.send(value, limit))
+  }
+}
 
-  const deliver = (receiver: Receiver | undefined) => {
-    if (receiver && latest !== undefined && delivered.get(receiver) !== version) {
-      delivered.set(receiver, version)
-      place(mods, receiver, isHTML ? createTemplate(latest).content : latest)
+// `%|name` (text) and `%%|name` (html) print the messages of a pipe.  Each one replaces the content, unless
+// `.append` or `.prepend` is used.  Directives in the HTML are not processed.
+const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, def) => {
+  const [, , mods] = def
+  const start = new Text
+  const end = new Text
+  const isMeta = isMetaElement(el)
+
+  warnValue(def)
+
+  // A `<meta>` prints in its own place.
+  if (isMeta) {
+    el.before(start, end)
+  }
+
+  pipeEffect(ctx, def, value => {
+    const text = toText(value)
+    const content = isHTML ? createTemplate(text).content : text
+
+    // Put the marks around everything in the element, also what was added since the last message.
+    if (!isMeta) {
+      el.prepend(start)
+      el.append(end)
     }
-  }
-
-  // Value side.  The receiver is read after an `await`, so the read is not tracked here.
-  printEffect(ctx, camel ?? STORE_DEFAULT_INDEX, mods, text => {
-    latest = text
-    version++
-    deliver(registry.get(name))
+    if (TEXT_MOD_PREPEND in mods) {
+      start.after(content)
+    } else {
+      if (!(TEXT_MOD_APPEND in mods)) {
+        // Stop the directives of the content before it is removed.
+        ctx.content?.teardown()
+        removeBetween(start, end)
+      }
+      end.before(content)
+    }
   })
+}
 
-  // Receiver side.  Tracked, so it reruns when a receiver registers or is replaced.
-  ctx.effect(() => deliver(registry.get(name)))
+export const _pipeText = pipePrintHandler(false)
+export const _pipeHtml = pipePrintHandler(true)
+
+// The content of an element which prints a pipe gets its own context, so that a message can replace it
+// without stopping the element.  This must run before the children are walked.
+export const _pipeContent: DirectiveHandler = ctx => {
+  ctx.content ??= ctx.scope()
 }

@@ -15,36 +15,36 @@
     $total.calc="() => count + local + share + persist"
   >
 
-  <h5 %%name></h5>
+  <h5 %name></h5>
 
   <!-- The buttons write in different ways on purpose. -->
   <div class="row count">
     <span>Parameter</span>
     <button @click="count--">−</button>
-    <b %%count></b>
+    <b %count></b>
     <button @click="increaseCount($data)">+</button>
   </div>
   <div class="row local">
     <span>Local</span>
     <button @click="$data.local--">−</button>
-    <b %%local></b>
+    <b %local></b>
     <button @click="increaseLocal()">+</button>
   </div>
   <div class="row share">
     <span>Synchronized</span>
     <button @click="share -= 1">−</button>
-    <b %%share></b>
+    <b %share></b>
     <button @click="share += 1">+</button>
   </div>
   <div class="row persist">
     <span>Persistent</span>
     <button @click="persist--">−</button>
-    <b %%persist></b>
+    <b %persist></b>
     <button @click="persist++">+</button>
   </div>
   <div class="row total">
     <span>Total</span>
-    <b %%total></b>
+    <b %total></b>
   </div>
 
   <script>
@@ -105,8 +105,8 @@
 <!-- A function is a variable like any other. -->
 <template *com="test-data-function">
   <meta $price=2 $format="v => v.toFixed(1)">
-  <b %%="format(price)"></b>
-  <i %%="describe()"></i>
+  <b %="format(price)"></b>
+  <i %="describe()"></i>
   <button @click="format = v => `$${v}`; describe = () => 'new'"></button>
 
   <script>
@@ -120,10 +120,10 @@
 <template *com="test-data-scopes">
   <meta $far=1 $same="'outer'" $rows="[1, 2]">
   <p $near=1 $same="'inner'">
-    <button @click="far = 5; near = 6; same = 'changed'" %%="[far, near, same].join()"></button>
-    <i *each="row in rows" +key="`${row}${far}`" $own="row * 10" %%="[far, near, row, own].join()"></i>
+    <button @click="far = 5; near = 6; same = 'changed'" %="[far, near, same].join()"></button>
+    <i *each="row in rows" +key="`${row}${far}`" $own="row * 10" %="[far, near, row, own].join()"></i>
   </p>
-  <b %%="[far, same, typeof near].join()"></b>
+  <b %="[far, same, typeof near].join()"></b>
 </template>
 
 <!-- An effect on the element of a *use.  Only the current element runs it. -->
@@ -161,7 +161,7 @@
 <h4>Try it</h4>
 <meta $outer=5>
 <button @click="outer++">Increase the parameter of the first counter</button>
-Outside it is <b %%outer></b>
+Outside it is <b %outer></b>
 
 <div class="counters">
   <test-data-counter name="First" ?count="outer" @count="outer = $event.count"></test-data-counter>
