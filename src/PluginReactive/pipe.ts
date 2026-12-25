@@ -50,11 +50,10 @@ const createPipe = (name: string): PipeAccessor => {
 
       const message: Message = [value, ++count, performance.now(), limit]
       kept.forEach(old => old[3] ?? kept.delete(old))
-      if (limit !== 0) {
-        kept.add(message)
-        if (limit) {
-          setTimeout(() => kept.delete(message), limit)
-        }
+      // With a limit of 0 it is also added, but `listen` never passes it on.
+      kept.add(message)
+      if (limit != null) {
+        setTimeout(() => kept.delete(message), limit)
       }
       listeners.forEach(receive => receive(message))
     },
@@ -108,12 +107,11 @@ export const pipeEffect = (ctx: Context, def: DirectiveDef, handler: (value: any
 
 const toLimit = (expire: unknown, label: string) => {
   if (expire != null) {
-    const limit = Number(expire)
-    // This is also true when it is not a number.
-    if (!(limit <= EXPIRE_MAX)) {
+    // This is also true when it is not a number.  A modifier gives a number as text, which works too.
+    if (!(expire as number <= EXPIRE_MAX)) {
       logWarn(`[${label}] expire lowered to ${EXPIRE_MAX}`)
-      return EXPIRE_MAX
+      expire = EXPIRE_MAX
     }
-    return limit
+    return expire as number
   }
 }
