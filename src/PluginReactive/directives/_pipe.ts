@@ -9,6 +9,7 @@ import {
   TEXT_MOD_PREPEND,
 } from '../reference.ts'
 import {
+  attempt,
   createTemplate,
   isMetaElement,
   logWarn,
@@ -30,11 +31,12 @@ export const _dataPipe: DirectiveHandler = (ctx, _el, def) => {
   warnValue(def)
   if (camel) {
     const accessor = pipeAccessor(camel)
-    ObjectDefineProperty(ctx.data, camel, {
+    // This fails when the scope already has a variable of the same name.
+    attempt(() => ObjectDefineProperty(ctx.data, camel, {
       get: accessor,
       set: accessor,
       enumerable: true,
-    })
+    }), def[DIR_FULL])
   }
 }
 

@@ -24,6 +24,12 @@
   </style>
 </template>
 
+<!-- The pipe cannot have the name of a variable, which logs an error. -->
+<template *com="test-pipe-clash">
+  <meta $test-clash=1 $|test-clash>
+  <b %test-clash></b>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta
   $testing=true
@@ -62,6 +68,8 @@
 
   <div *if="sending"><meta |test-replace="value"></div>
   <b class="replaced" %|test-replace><i ().once="track">before</i></b>
+
+  <test-pipe-clash></test-pipe-clash>
 
   <!-- Sent from code. -->
   <meta $|test-code>
@@ -161,6 +169,8 @@
     await wait()
     const late = lateFirst && has('.late', 'c')
 
+    const clash = get('test-pipe-clash').$querySelector('b')?.textContent === '1'
+
     // Equal messages, sent both ways.
     get('.set').click()
     get('.set').click()
@@ -217,6 +227,7 @@
       ['Setting the variable and send() both send equal messages again', code],
       ['An error in a handler does not stop the others', safe],
       ['@| supports .once and .debounce', modifiers],
+      ['A pipe with the name of a variable does not stop the component', clash],
       ['Messages are kept according to their sender', kept],
       ['.expire of a listener ignores older messages', limited],
       ['A message with a limit of 0 reaches the current listeners', live],
