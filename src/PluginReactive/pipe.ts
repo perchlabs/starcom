@@ -97,8 +97,9 @@ export const pipeEffect = (ctx: Context, def: DirectiveDef, handler: (value: any
   if (pipe) {
     let last = 0
     const receive: Receive = ([value, id]) => {
-      if (id > last && !(last && MOD_ONCE in mods)) {
-        last = id
+      if (id > last) {
+        // With `.once` no later message is newer than this.
+        last = MOD_ONCE in mods ? Infinity : id
         attempt(() => handler(value), full)
       }
     }
