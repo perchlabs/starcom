@@ -64,6 +64,7 @@
       const hash = this.getHash(href)
       const route = this.#routes.find(r => r.loc === hash)
         ?? this.#routeUnknown
+        ?? this.#routeDefault
       return route
     }
 
