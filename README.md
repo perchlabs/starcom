@@ -4,7 +4,7 @@
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
 - `19.5k` minified
-- `9.4k` gzipped
+- `9.5k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -83,7 +83,7 @@ Element IDs are sandboxed via shadow dom.
 | Symbol | Description |
 | ------ | ----------- |
 | [`$`](#reactive-data) | reactive data |
-| [`@`](#event-handler) | event handler (of the element, or of the window with `.window`) |
+| [`@`](#event-handler) | event handler (of the element, of the container on a `<meta>`, or of the window with `.window`) |
 | [`%`](#print-clean-text) | text (clean text) |
 | [`%%`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
@@ -105,7 +105,7 @@ Directives can also be used on a `<meta>` [void element](https://developer.mozil
 
 - Its variables and effects belong to the scope around it.
 - `%` and `%%` print in its place.
-- `@` handles [events of the window](#event-handler).
+- `@` handles [events of its container](#event-handler), or of the window with `.window`.
 - [Branch directives](#branch-directives), such as `*if`, `*each` and `*get`, work as on any other element.
 - `?` has no use on it, because there is no element to set an attribute on.
 
@@ -140,16 +140,29 @@ Use `.debounce` to wait until the events stop, and then only handle the last one
 
 A debounced handler runs after the event has finished, so `$event.preventDefault()` has no effect in it.
 
-Use the `.window` modifier to handle an event of the window, such as a key which is pressed anywhere on the page.  A `<meta>` always does this, because it has no place in the page.
+Use the `.window` modifier to handle an event of the window, such as a key which is pressed anywhere on the page.
 
 ```html
 <input @keydown.window="$event.key === '/' && focusSearch()">
 
-<meta @hashchange="route = location.hash">
-<meta *if="open" @resize.debounce(100)="measure()">
+<meta @hashchange.window="route = location.hash">
+<meta *if="open" @resize.window.debounce(100)="measure()">
 ```
 
-It only listens while the component is in the page, and with an `*if` only while the condition is true.
+On a `<meta>` without `.window`, `@` handles the events of the element which contains it.  At the top level of a component that is the component itself.
+
+```html
+<!-- A click anywhere on the component -->
+<meta @click="count++">
+
+<ul>
+  <!-- A click anywhere in the list, but only while it can be edited -->
+  <meta *if="editable" @click="select($event.target)">
+  <li>One</li>
+</ul>
+```
+
+An event handler only listens while the component is in the page, and with an `*if` only while the condition is true.
 
 Event names are always kebab-case, so `@my-event` handles an event named `my-event`.
 

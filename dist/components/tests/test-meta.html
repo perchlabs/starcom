@@ -1,14 +1,26 @@
 <!--
   Branch directives work on a `<meta>` as on any other element, but nothing of the `<meta>` itself stays in
-  the page.  Events on a `<meta>`, or with `.window`, are those of the window.
+  the page.  Events on a `<meta>` are those of its container, or of the window with `.window`.
 -->
 <template *com="test-meta-window">
   <meta $log="[]" $on=false>
-  <meta @test-meta-event="log.push('meta')">
-  <meta @test-meta-event.once="log.push('once')">
-  <meta @test-meta-event.debounce(20)="log.push('debounce')">
-  <meta *if="on" @test-meta-event="log.push('if')">
+  <meta @test-meta-event.window="log.push('meta')">
+  <meta @test-meta-event.window.once="log.push('once')">
+  <meta @test-meta-event.window.debounce(20)="log.push('debounce')">
+  <meta *if="on" @test-meta-event.window="log.push('if')">
   <b @test-meta-event.window="log.push('window')" @test-meta-event="log.push('own')"></b>
+</template>
+
+<template *com="test-meta-container">
+  <meta $log="[]" $on=true>
+  <meta @test-meta-event="log.push('top')">
+  <meta *if="on" @test-meta-event="log.push('top-if')">
+  <p>
+    <meta @test-meta-event="log.push('inner')">
+    <meta *if="on" @test-meta-event="log.push('inner-if')">
+    <template *if="on"><template *if="on"><meta @test-meta-event="log.push('nested')"></template></template>
+    <meta *each="n in 2" @test-meta-event="log.push(`row${n}`)">
+  </p>
 </template>
 
 <meta $|test-meta $|test-meta-rows>
@@ -86,28 +98,49 @@ It is <meta *if="on" %="'on'"><meta *else %="'off'">.
     const empty = !this.$querySelectorAll('meta').length
 
     // Events of the window.
-    const fire = async (target = window) => {
+    const fire = async (target = window, el = elWindow) => {
       el.$data.log.length = 0
       target.dispatchEvent(new Event('test-meta-event'))
       await wait()
       return el.$data.log.toSorted().join()
     }
-    const el = document.createElement('test-meta-window')
-    get('.window').append(el)
+    const elWindow = document.createElement('test-meta-window')
+    get('.window').append(elWindow)
     await wait()
     const inPage = await fire() === 'debounce,meta,once,window'
     const again = await fire() === 'debounce,meta,window'
-    const own = await fire(el.$querySelector('b')) === 'own'
-    el.$data.on = true
+    const own = await fire(elWindow.$querySelector('b')) === 'own'
+    elWindow.$data.on = true
     await wait()
     const conditional = await fire() === 'debounce,if,meta,window'
-    el.remove()
+    elWindow.remove()
     await wait()
     const away = await fire() === ''
-    get('.window').append(el)
+    get('.window').append(elWindow)
     await wait()
     const back = await fire() === 'debounce,if,meta,window'
-    el.remove()
+    elWindow.remove()
+
+    // Events of the container.  They do not bubble, so each one is only seen by the element it is sent to.
+    const elContainer = document.createElement('test-meta-container')
+    get('.window').append(elContainer)
+    await wait()
+    const p = elContainer.$querySelector('p')
+    const top = await fire(elContainer, elContainer) === 'top,top-if'
+    const inner = await fire(p, elContainer) === 'inner,inner-if,nested,row0,row1'
+    const notWindow = await fire(window, elContainer) === ''
+    elContainer.$data.on = false
+    await wait()
+    const containerOff = await fire(elContainer, elContainer) === 'top' &&
+      await fire(p, elContainer) === 'inner,row0,row1'
+    elContainer.remove()
+    await wait()
+    const containerAway = await fire(elContainer, elContainer) === ''
+    get('.window').append(elContainer)
+    await wait()
+    const containerBack = await fire(elContainer, elContainer) === 'top' &&
+      await fire(p, elContainer) === 'inner,row0,row1'
+    elContainer.remove()
 
     $data.testing = false
 
@@ -121,7 +154,10 @@ It is <meta *if="on" %="'on'"><meta *else %="'off'">.
       ['*each prints its rows, with and without a key', each],
       ['*each sends its rows to a pipe', rows],
       ['No <meta> stays in the page', empty],
-      ['@ on a <meta>, and @ with .window, handle events of the window', inPage && own],
+      ['@ with .window handles events of the window, also on a <meta>', inPage && own],
+      ['@ on a <meta> at the top level handles events of the component', top && notWindow],
+      ['@ on a <meta> in an element handles events of that element', inner && notWindow],
+      ['A <meta> stops listening to its container with its *if, and while the component is away', containerOff && containerAway && containerBack],
       ['.once handles one event of the window, also after the component is put back', again && back],
       ['*if on the <meta> decides whether it listens', conditional],
       ['It does not listen while the component is away', away && back],

@@ -13,6 +13,8 @@ export type EffectFunc =
 
 export interface Context {
   man: ComponentManager
+  // The element of the component.
+  host: HTMLElement
   // The directive being set up, as it was written.  Set before each handler is called.
   label?: string
 

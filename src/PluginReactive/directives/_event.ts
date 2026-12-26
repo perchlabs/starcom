@@ -10,8 +10,9 @@ type handlerFunc = ($event: any) => any
 
 export const OP_EVENT_PIPE = '@|'
 
-// `@name` handles an event of its element, and `@|name` handles the messages of a pipe.  With `.window`, or on a
-// `<meta>`, which is not in the page, `@name` handles an event of the window.
+// `@name` handles an event of its element, and `@|name` handles the messages of a pipe.  On a `<meta>`,
+// which is not in the page, `@name` handles an event of its container, which is the component itself at the top level.
+// With `.window` it handles an event of the window.
 export const _event: DirectiveHandler = (
   ctx,
   el,
@@ -49,7 +50,9 @@ export const _event: DirectiveHandler = (
     if (isPipe) {
       pipeEffect(ctx, def, listener)
     } else {
-      const target = MOD_WINDOW in mods || isMetaElement(el) ? window : el
+      const isMeta = isMetaElement(el)
+      // Read now, because the `<meta>` is removed before the effect runs.
+      const parent = el.parentElement
       // `.once` is not left to the browser, because the window is listened to again when the component is back.
       let handled = false
       const onEvent: handlerFunc = event => {
@@ -60,6 +63,12 @@ export const _event: DirectiveHandler = (
       }
       // The window outlives the component, so this must also stop while the component is away, as an effect does.
       ctx.effect(() => {
+        const target =
+          MOD_WINDOW in mods ? window :
+          !isMeta ? el :
+          // Directly in a branch, such as `*if`, there was no parent yet, but by now the content is in its place.
+          parent ?? ctx.start.parentElement ?? ctx.host
+
         target.addEventListener(kebab, onEvent)
         return () => target.removeEventListener(kebab, onEvent)
       })

@@ -100,6 +100,7 @@ const makeContext = (
 
   const ctx: Context = {
     man,
+    host,
 
     start,
     end,
