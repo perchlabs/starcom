@@ -6,9 +6,26 @@
 <template *use="name"></template>
 
 <script>
+  // Sent once, when the routes are loaded.  A handler can use `$event.routes`.
+  class RoutesEvent extends Event {
+    constructor(routes) {
+      super('routes')
+      this.routes = routes
+    }
+  }
+
+  // Sent when another route is shown, and for the first one.  A handler can use `$event.route`.
+  class RouteEvent extends Event {
+    constructor(route) {
+      super('route')
+      this.route = route
+    }
+  }
+
   export default class extends HTMLElement {
     #loading
     #routes
+    #route
     #routeDefault
     #routeUnknown
 
@@ -22,9 +39,7 @@
       const slot = this.$querySelector('slot')
 
       this.#routes = makeRoutes(await this.$import(slot))
-      this.dispatchEvent(new CustomEvent('routes', {
-        detail: structuredClone(this.#routes),
-      }))
+      this.dispatchEvent(new RoutesEvent(structuredClone(this.#routes)))
 
       this.#routeDefault = this.#routes.find(r => r.default)
       if (!this.#routeDefault) {
@@ -36,7 +51,12 @@
     // Does nothing until the routes are loaded, because the current address is shown then.
     showRoute(href) {
       if (this.#routeDefault) {
-        this.$data.name = this.getRoute(href).name
+        const route = this.getRoute(href)
+        if (route !== this.#route) {
+          this.#route = route
+          this.$data.name = route.name
+          this.dispatchEvent(new RouteEvent(structuredClone(route)))
+        }
       }
     }
 
