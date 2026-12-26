@@ -34,7 +34,7 @@ Possible (not mutually exclusive) syntaxes:
 - `*each` keeps and moves rows instead of rebuilding them, with an optional `+key` (as Vue and Svelte do).
 - Add reactive variable change piping directives to allow for OOB (out-of-band) HTML modifications (i.e. what HTMX does)
 - Replace the receivers with message pipes, which are described under "Piping" in the [README](../README.md#piping).
-- Allow branch directives on a `<meta>`.
+- Allow every directive on a `<meta>`, and handle events of the window with `.window`.
 
 ## Candidate item template
 - **Title:**

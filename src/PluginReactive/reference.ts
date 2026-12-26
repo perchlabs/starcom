@@ -73,6 +73,8 @@ export const MOD_ONCE = 'once'
 // Only for events.  Both take the time to wait in milliseconds, such as `.debounce(300)`.
 export const MOD_DEBOUNCE = 'debounce'
 export const MOD_THROTTLE = 'throttle'
+// Only for events.  Listen to the window instead of the element.
+export const MOD_WINDOW = 'window'
 
 // Only for pipes.  How long a message is valid for in milliseconds, such as `.expire(5000)`.
 export const MOD_EXPIRE = 'expire'

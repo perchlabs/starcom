@@ -83,7 +83,7 @@ Element IDs are sandboxed via shadow dom.
 | Symbol | Description |
 | ------ | ----------- |
 | [`$`](#reactive-data) | reactive data |
-| [`@`](#event-handler) | event handler |
+| [`@`](#event-handler) | event handler (of the element, or of the window with `.window`) |
 | [`%`](#print-clean-text) | text (clean text) |
 | [`%%`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
@@ -105,8 +105,9 @@ Directives can also be used on a `<meta>` [void element](https://developer.mozil
 
 - Its variables and effects belong to the scope around it.
 - `%` and `%%` print in its place.
+- `@` handles [events of the window](#event-handler).
 - [Branch directives](#branch-directives), such as `*if`, `*each` and `*get`, work as on any other element.
-- `?` and `@` have no use on it, because there is no element to set an attribute on or to listen to.
+- `?` has no use on it, because there is no element to set an attribute on.
 
 ```html
 <!-- Use meta block to declare variable for entire scope -->
@@ -138,6 +139,17 @@ Use `.debounce` to wait until the events stop, and then only handle the last one
 ```
 
 A debounced handler runs after the event has finished, so `$event.preventDefault()` has no effect in it.
+
+Use the `.window` modifier to handle an event of the window, such as a key which is pressed anywhere on the page.  A `<meta>` always does this, because it has no place in the page.
+
+```html
+<input @keydown.window="$event.key === '/' && focusSearch()">
+
+<meta @hashchange="route = location.hash">
+<meta *if="open" @resize.debounce(100)="measure()">
+```
+
+It only listens while the component is in the page, and with an `*if` only while the condition is true.
 
 Event names are always kebab-case, so `@my-event` handles an event named `my-event`.
 

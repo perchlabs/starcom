@@ -37,7 +37,6 @@ import { _data } from './directives/_data.ts'
 import { _cssprop } from './directives/_cssprop.ts'
 import { _data_cssprop } from './directives/_data_cssprop.ts'
 import { _effect } from './directives/_effect.ts'
-import { _ignored } from './directives/_ignored.ts'
 import { _contentContext } from './directives/_contentContext.ts'
 import { _dataPipe, _pipe, _pipeText, _pipeHtml } from './directives/_pipe.ts'
 
@@ -112,8 +111,9 @@ const sharedPreWalk: HandlerMap = {
   '$--': _data_cssprop,
   '$|': _dataPipe,
 }
-const sharedPostWalk: HandlerMap = {
+const postWalk = makeWalkDefinition({
   '()': _effect,
+  '@': _event,
   '?': _attribute,
   '--': _cssprop,
   '%': _text,
@@ -122,7 +122,7 @@ const sharedPostWalk: HandlerMap = {
   '%|': _pipeText,
   '%%|': _pipeHtml,
   [OP_EVENT_PIPE]: _event,
-}
+})
 
 const containerWalk: WalkDefinitions = [
   makeWalkDefinition({
@@ -132,17 +132,11 @@ const containerWalk: WalkDefinitions = [
     '%|': _contentContext,
     '%%|': _contentContext,
   }),
-  makeWalkDefinition({
-    ...sharedPostWalk,
-    '@': _event,
-  }),
+  postWalk,
 ]
 
 // A `<meta>` has no children, but its data is still set up first.
 const voidWalk: WalkDefinitions = [
   makeWalkDefinition(sharedPreWalk),
-  makeWalkDefinition({
-    ...sharedPostWalk,
-    '@': _ignored,
-  }),
+  postWalk,
 ]
