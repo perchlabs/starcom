@@ -1,0 +1,76 @@
+<!--
+  `$import` reads the `<source>` elements of any element which contains them.  They are lazy here, so that only
+  their paths are resolved and no file is needed.
+-->
+<template *com="test-import-host">
+  <slot></slot>
+  <script>
+    export function load(ref) {
+      return this.$import(ref ?? this.$querySelector('slot'))
+    }
+  </script>
+</template>
+
+<div class="div" hidden>
+  <source src="./import-one" title="One" lazy>
+  <p>Stays</p>
+  <base href="./sub/" lazy>
+  <source src="import-two">
+</div>
+<template class="template"><source src="./import-one" lazy><source src="./import-two" lazy></template>
+<div class="load" hidden><source src="../raw-printer"></div>
+<div class="host" hidden></div>
+
+<p>There is nothing to try by hand.</p>
+
+<script>
+  const own = path => new URL(path, import.meta.url).href
+  const page = path => new URL(path, document.baseURI).href
+  const paths = async result => (await result).map(({ident}) => ident.path).join()
+
+  export async function run() {
+    const get = selector => this.$querySelector(selector)
+
+    const div = get('.div')
+    const data = await this.$import(div)
+    const names = data.map(({ident}) => ident.name).join() === 'import-one,import-two'
+    const base = data[0].ident.path === own('./import-one.html') && data[1].ident.path === own('./sub/import-two.html')
+    const attributes = data[0].attributes.title === 'One'
+    const removed = div.children.length === 1 && div.textContent.trim() === 'Stays'
+
+    const both = [own('./import-one.html'), own('./import-two.html')].join()
+    const template = await paths(this.$import(get('.template'))) === both
+
+    const fragment = document.createRange().createContextualFragment('<source src="./import-one" lazy>')
+    const inFragment = await paths(this.$import(fragment)) === own('./import-one.html')
+
+    await this.$import(get('.load'))
+    const loaded = await Promise.race([
+      customElements.whenDefined('raw-printer'),
+      new Promise(resolve => setTimeout(resolve, 4000)),
+    ])
+
+    const host = document.createElement('test-import-host')
+    host.innerHTML = '<div><source src="./import-one" lazy></div><source src="./import-two" lazy>'
+    get('.host').append(host)
+    await customElements.whenDefined('test-import-host')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    const child = await paths(host.load(host.firstChild)) === page('./import-one.html')
+    const slot = await paths(host.load()) === page('./import-two.html')
+    host.remove()
+
+    const nothing = await this.$import(null) === undefined && await this.$import(5) === undefined
+
+    return [
+      ['An element gives its <source> elements, with their attributes', names && attributes],
+      ['Paths in the component are relative to its file, and to a <base>', base],
+      ['Only the elements which are read are removed', removed],
+      ['A <template> gives those of its content', template],
+      ['A fragment works too', inFragment],
+      ['A component which is not lazy is loaded', !!loaded],
+      ['A <slot> gives what is assigned to it, relative to the page', slot],
+      ['A child of the component is relative to the page', child],
+      ['Other values give nothing', nothing],
+    ]
+  }
+</script>

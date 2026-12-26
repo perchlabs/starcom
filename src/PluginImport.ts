@@ -21,18 +21,25 @@ import {
 
 export default {
   async parse({man, def, frag}: PluginParseParams) {
-    await importTopLevelElements(man, ArrayFrom(frag.children), def.path)
+    await importElements(man, ArrayFrom(frag.children), def.path)
   },
 
   construct({man, Com, el, root}: PluginConstructParams): void {
-    ;(el as UpgradeComponent).$import = async (ref: unknown) => {
+    (el as UpgradeComponent).$import = async (ref: unknown) => {
       if (isString(ref)) {
         return man.get(ref, undefined, Com.def.path)
       }
-      if (ref instanceof HTMLSlotElement) {
-        const dataArr = importTopLevelElements(
+      const isSlot = ref instanceof HTMLSlotElement
+      const children = isSlot
+        ? ref.assignedElements()
+        : (ref instanceof HTMLTemplateElement ? ref.content : ref as ParentNode | undefined)?.children
+      if (children) {
+        const dataArr = importElements(
           man,
-          (ref as HTMLSlotElement).assignedElements?.() ?? ref.children
+          // A copy, because the elements are removed while they are read.
+          ArrayFrom(children),
+          // What is given to the component from outside does not belong to its file.
+          isSlot || el.contains(ref as Node) ? undefined : Com.def.path,
         )
         loadLazyElements(man, root)
         return dataArr
@@ -53,11 +60,11 @@ const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
   }
 }
 
-const importTopLevelElements = async (man: ComponentManager, elArr: Element[], base?: string): Promise<ImportComponentData[]> => {
+const importElements = async (man: ComponentManager, elements: Element[], base?: string): Promise<ImportComponentData[]> => {
   let urlPrefix = ''
   let lazy = false
 
-  return elArr.flatMap(el => {
+  return elements.flatMap(el => {
     switch (safeNodeName(el)) {
       case 'base':
         el.remove()

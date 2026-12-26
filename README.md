@@ -596,6 +596,31 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
 </template>
 ```
 
+#### Importing from a script
+
+`this.$import` takes a path, or an element which contains `source` and `base` elements.  The element can be a `<slot>`, a `<template>`, a `DocumentFragment` or any other element.  For a `<slot>` the elements assigned to it are read.
+
+It removes the elements which it reads, and returns the `ident` (`name` and `path`) and the `attributes` of each `source`.
+
+```html
+<template class="pages">
+  <base href="@com/pages/" lazy>
+  <source src="page-one" title="One">
+  <source src="page-two" title="Two">
+</template>
+
+<script>
+  export default class extends HTMLElement {
+    async connectedCallback() {
+      const pages = await this.$import(this.$querySelector('.pages'))
+      console.log(pages.map(({ident, attributes}) => [ident.name, attributes.title]))
+    }
+  }
+</script>
+```
+
+Relative paths in the component's own elements are relative to its file.  In a `<slot>`, or in the children of the component, they are relative to the page.
+
 ### Importing Components As Directory
 
 A component can be a directory.  End its path with `/` to import it.  This is useful for bundling libraries, themes and data files into an easily redistributable component.
