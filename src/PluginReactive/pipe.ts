@@ -4,6 +4,14 @@ import { MOD_EXPIRE, MOD_ONCE } from './reference.ts'
 import { attempt, logWarn, ObjectCreate } from '../common.ts'
 import { untracked } from './store.ts'
 
+export interface Pipe {
+  // Waits for a promise and reads a `Response` as text first, so the message counts as sent after that.
+  send(value: unknown, expire?: number): Promise<void>
+  // Passes on the kept messages which are younger than `limit`, and then every new one.  Returns a function
+  // which stops it.
+  listen(receive: Receive, limit?: number): () => void
+}
+
 // Gives the pipe when it is called without an argument, and sends the argument when it is called with one.
 type PipeAccessor = (...args: unknown[]) => Pipe | Promise<void>
 
@@ -17,14 +25,6 @@ type Message = [
   limit?: number,
 ]
 type Receive = (message: Message) => void
-
-export interface Pipe {
-  // Waits for a promise and reads a `Response` as text first, so the message counts as sent after that.
-  send(value: unknown, expire?: number): Promise<void>
-  // Passes on the kept messages which are younger than `limit`, and then every new one.  Returns a function
-  // which stops it.
-  listen(receive: Receive, limit?: number): () => void
-}
 
 // The longest time in milliseconds for which a message with a limit is kept or accepted.
 const EXPIRE_MAX = 10000
