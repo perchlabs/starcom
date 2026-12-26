@@ -5,7 +5,7 @@
 -->
 <template *com="test-each-counter">
   <meta $count=0>
-  <button @click="count++">Clicked: <b %%count></b></button>
+  <button @click="count++">Clicked: <b %count></b></button>
 </template>
 
 <meta
@@ -22,14 +22,14 @@
 
 <h4>Try it</h4>
 <button @click="reverse()">Reverse</button>
-Contexts created: <b %%created></b>, destroyed: <b %%destroyed></b>
+Contexts created: <b %created></b>, destroyed: <b %destroyed></b>
 
 <div class="row" *each="item, i in items" +key="item" ().once="track">
   <button @click="moveUp(i)" ?disabled="i === 0">↑</button>
   <button @click="moveUp(i + 1)" ?disabled="i === items.length - 1">↓</button>
   <input placeholder="type here">
   <test-each-counter></test-each-counter>
-  <meta %%item>
+  <meta %item>
 </div>
 
 <script>

@@ -1,0 +1,139 @@
+<!--
+  Branch directives work on a `<meta>` as on any other element, but nothing of the `<meta>` itself stays in
+  the page.  Events on a `<meta>`, or with `.window`, are those of the window.
+-->
+<template *com="test-meta-window">
+  <meta $log="[]" $on=false>
+  <meta @test-meta-event="log.push('meta')">
+  <meta @test-meta-event.once="log.push('once')">
+  <meta @test-meta-event.debounce(20)="log.push('debounce')">
+  <meta *if="on" @test-meta-event="log.push('if')">
+  <b @test-meta-event.window="log.push('window')" @test-meta-event="log.push('own')"></b>
+</template>
+
+<meta $|test-meta $|test-meta-rows>
+<meta
+  $testing=true
+  $on=false
+  $step=0
+  $list="[1, 2]"
+  $sent="[]"
+  $rows="[]"
+  $log="[]"
+>
+<meta @|test-meta="sent = [...sent, $msg]" @|test-meta-rows="rows = [...rows, $msg]">
+
+<div *if="testing" hidden>
+  <p class="print"><meta *if="on" %="'yes'"></p>
+  <p class="else"><meta *if="step === 1" %="'one'"><meta *else-if="step === 2" %="'two'"><meta *else %="'other'"></p>
+  <p class="mixed"><meta *if="on" %="'yes'"><b *else>no</b></p>
+  <p class="nothing"><meta *if="on" |test-meta="'sent'" ()="track"></p>
+  <p class="fetch"><meta *if="on" *get="/content.html"></p>
+  <p class="scope"><meta *if="on" $inner=5 %inner><b %="typeof inner"></b></p>
+  <p class="each"><meta *each="n in list" %="`${n};`"></p>
+  <p class="key"><meta *each="n in list" +key="n" %="`${n};`"></p>
+  <p class="window"></p>
+  <p class="each-pipe"><meta *each="n in list" |test-meta-rows="n"></p>
+</div>
+
+<h4>Try it</h4>
+<button @click="on = !on" %="on ? 'Turn off' : 'Turn on'"></button>
+It is <meta *if="on" %="'on'"><meta *else %="'off'">.
+
+<script>
+  const wait = (ms = 100) => new Promise(resolve => setTimeout(resolve, ms))
+
+  // Pushes in place, so that the effect does not depend on the log.
+  export function track() {
+    this.$data.log.push('start')
+    return () => this.$data.log.push('stop')
+  }
+
+  export async function run() {
+    const {$data} = this
+    const get = selector => this.$querySelector(selector)
+    const has = (selector, text) => get(selector).textContent.trim() === text
+    $data.on = false
+    await wait()
+
+    const off = has('.print', '') && !$data.sent.length && !$data.log.length && has('.fetch', '')
+    const elseFirst = has('.else', 'other') && has('.mixed', 'no')
+    const eachFirst = has('.each', '1;2;') && has('.key', '1;2;')
+    const rowsFirst = $data.rows.toSorted().join() === '1,2'
+
+    $data.on = true
+    $data.step = 1
+    await wait()
+    const elseOne = has('.else', 'one') && has('.mixed', 'yes')
+    const print = off && has('.print', 'yes')
+    const sent = $data.sent.join() === 'sent' && $data.log.join() === 'start'
+    const scope = has('.scope', '5undefined')
+    // A slow server gets a few seconds.
+    for (let i = 0; i < 40 && has('.fetch', ''); i++) {
+      await wait()
+    }
+    const fetched = has('.fetch', 'abcdef')
+
+    $data.on = false
+    $data.step = 2
+    $data.list = [2, 3, 1]
+    $data.rows = []
+    await wait()
+    const elseTwo = has('.else', 'two') && has('.mixed', 'no')
+    const stopped = has('.print', '') && has('.fetch', '') && $data.log.join() === 'start,stop'
+    const each = eachFirst && has('.each', '2;3;1;') && has('.key', '2;3;1;')
+    const rows = rowsFirst && $data.rows.toSorted().join() === '1,2,3'
+    const empty = !this.$querySelectorAll('meta').length
+
+    // Events of the window.
+    const fire = async (target = window) => {
+      el.$data.log.length = 0
+      target.dispatchEvent(new Event('test-meta-event'))
+      await wait()
+      return el.$data.log.toSorted().join()
+    }
+    const el = document.createElement('test-meta-window')
+    get('.window').append(el)
+    await wait()
+    const inPage = await fire() === 'debounce,meta,once,window'
+    const again = await fire() === 'debounce,meta,window'
+    const own = await fire(el.$querySelector('b')) === 'own'
+    el.$data.on = true
+    await wait()
+    const conditional = await fire() === 'debounce,if,meta,window'
+    el.remove()
+    await wait()
+    const away = await fire() === ''
+    get('.window').append(el)
+    await wait()
+    const back = await fire() === 'debounce,if,meta,window'
+    el.remove()
+
+    $data.testing = false
+
+    return [
+      ['*if prints only while it is true', print],
+      ['*if sends to a pipe and starts an effect once it is true', off && sent],
+      ['*if removes its result and runs the cleanup of its effect', stopped],
+      ['*if delays a fetch', off && fetched],
+      ['*else-if and *else work on a <meta> and on other elements', elseFirst && elseOne && elseTwo],
+      ['A variable on it can only be used on the <meta> itself', scope],
+      ['*each prints its rows, with and without a key', each],
+      ['*each sends its rows to a pipe', rows],
+      ['No <meta> stays in the page', empty],
+      ['@ on a <meta>, and @ with .window, handle events of the window', inPage && own],
+      ['.once handles one event of the window, also after the component is put back', again && back],
+      ['*if on the <meta> decides whether it listens', conditional],
+      ['It does not listen while the component is away', away && back],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

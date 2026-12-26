@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 from browser import BROWSERS, page, read_build, run_page
 
 PAGE = page('''
-<template *com="x-count"><meta $count=0><button @click="count++" %%count></button><input></template>
+<template *com="x-count"><meta $count=0><button @click="count++" %count></button><input></template>
 <div id="parking" hidden></div>
 <script>
 const div = () => document.createElement('div')

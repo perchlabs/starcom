@@ -1,28 +1,29 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
-import { MOD_ONCE, MOD_DEBOUNCE, MOD_THROTTLE } from '../reference.ts'
-import { isFunction } from '../../common.ts'
+import { MOD_ONCE, MOD_DEBOUNCE, MOD_THROTTLE, MOD_WINDOW } from '../reference.ts'
+import { isFunction, isMetaElement } from '../../common.ts'
 import { toFunctionExp } from '../expression.ts'
+import { pipeEffect } from '../pipe.ts'
 
-type handlerFunc = ($event: Event) => any
+type handlerFunc = ($event: any) => any
 
+export const OP_EVENT_PIPE = '@|'
+
+// `@name` handles an event of its element, and `@|name` handles the messages of a pipe.  With `.window`, or on a
+// `<meta>`, which is not in the page, `@name` handles an event of the window.
 export const _event: DirectiveHandler = (
   ctx,
   el,
-  [
-    exp,
-    ,
-    mods,
-    ,
-    kebab,
-  ],
+  def,
 ) => {
+  const [exp, , mods, op, kebab] = def
+  const isPipe = op === OP_EVENT_PIPE
   if (!kebab) {
     return
   }
 
-  const handler = ctx.eval(toFunctionExp(exp, '$event'))
+  const handler = ctx.eval(toFunctionExp(exp, isPipe ? '$msg' : '$event'))
 
   if (isFunction(handler)) {
     const run = handler.bind(el)
@@ -45,10 +46,24 @@ export const _event: DirectiveHandler = (
       } :
       run
 
-    el.addEventListener(kebab, listener, {once: MOD_ONCE in mods})
-    ctx.onTeardown(() => {
-      el.removeEventListener(kebab, listener)
-      clearTimeout(timer)
-    })
+    if (isPipe) {
+      pipeEffect(ctx, def, listener)
+    } else {
+      const target = MOD_WINDOW in mods || isMetaElement(el) ? window : el
+      // `.once` is not left to the browser, because the window is listened to again when the component is back.
+      let handled = false
+      const onEvent: handlerFunc = event => {
+        if (!(handled && MOD_ONCE in mods)) {
+          handled = true
+          listener(event)
+        }
+      }
+      // The window outlives the component, so this must also stop while the component is away, as an effect does.
+      ctx.effect(() => {
+        target.addEventListener(kebab, onEvent)
+        return () => target.removeEventListener(kebab, onEvent)
+      })
+    }
+    ctx.onTeardown(() => clearTimeout(timer))
   }
 }

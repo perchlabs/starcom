@@ -8,7 +8,7 @@ This document tracks candidate work. Items are not commitments until prioritized
 - Add helper fetch directives `+options`, `+headers`, `+cache`, `+credentials`, `+mode`, `+signal`, and `body`.  Non-typical options can be used more verbosely with `+options`.  All of these are applied directly to a context with either `<meta>` or a container itself.  Any settings cascade to lower contexts.
 - Possibly override fetch method per component (if possible), or provide a component instance method that can use the settings of the current component.
 
-Possible syntaxes: 
+Possible (not mutually exclusive) syntaxes: 
 
 ```html
 <!-- sets all fetch operations for `no-store` cache -->
@@ -28,11 +28,13 @@ Possible syntaxes:
 - Allow for multiple events to be assigned to single handler `@[click,hover]="handler"`
 
 ## Later
-- TODO
+- Remove a printed pipe message and restore the placeholder after a time?  This needs another name than `.expire`, which only limits which messages are accepted.
 
 ## Completed
 - `*each` keeps and moves rows instead of rebuilding them, with an optional `+key` (as Vue and Svelte do).
 - Add reactive variable change piping directives to allow for OOB (out-of-band) HTML modifications (i.e. what HTMX does)
+- Replace the receivers with message pipes, which are described under "Piping" in the [README](../README.md#piping).
+- Allow every directive on a `<meta>`, and handle events of the window with `.window`.
 
 ## Candidate item template
 - **Title:**

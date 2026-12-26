@@ -27,27 +27,29 @@
 <body>
 
 <template *com>
-  <meta $tabs="[]">
+  <meta
+    $tabs="[]"
+    $current
+  >
 
   <nav>
-    <a *each="[href, text] in tabs" ?href %%text></a>
+    <a *each="{loc, attributes} in tabs"
+      ?href="loc"
+      ?aria-current="loc === current && 'page'"
+      %="attributes.tab"
+    ></a>
   </nav>
 
-  <template *use="`@com/rou-ter`" @routes="routesInit">
+  <template *use="`@com/rou-ter`"
+    @routes="tabs = $event.routes.filter(r => r.attributes.tab)"
+    @route="current = $event.route.loc"
+  >
     <base href="@com/routes/" lazy>
     <source src="route-unknown"  loc="#unknown"  unknown>
     <source src="route-home"     loc="#home"     tab="Home" default>
     <source src="route-games"    loc="#games"    tab="Games">
     <source src="route-test"     loc="#test"     tab="Test">
   </template>
-
-  <script>
-    export function routesInit(e) {
-      this.$data.tabs = e.detail
-        .filter(v => !!v.attributes.tab)
-        .map(v => [v.loc, v.attributes.tab])
-    }
-  </script>
 
   <style>
     :host {
@@ -76,6 +78,10 @@
         text-align: center;
         min-width: 3.5rem;
         &:hover {
+          background-color: azure;
+        }
+        &[aria-current] {
+          font-weight: bold;
           background-color: azure;
         }
       }

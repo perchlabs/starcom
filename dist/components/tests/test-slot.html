@@ -17,7 +17,7 @@
       <section *each="j in cols">
         <!-- Calculated, because a row which is kept would otherwise keep its first name. -->
         <meta $name.calc="() => `${i}:${(j + shift) % cols}`">
-        <slot ?name><span %%name></span></slot>
+        <slot ?name><span %name></span></slot>
       </section>
     </template>
   </main>
@@ -55,12 +55,12 @@
 <div class="controls">
   <button @click="moveCounter()">Move the counter</button>
   <button @click="shift = (shift + 1) % cols">Rename the slots</button>
-  <button @click="rows = rows === 2 ? 3 : 2" %%="rows === 2 ? 'Add a row' : 'Remove the row'"></button>
-  <button @click="extra = !extra" %%="extra ? 'Remove the extra content' : 'Add extra content'"></button>
+  <button @click="rows = rows === 2 ? 3 : 2" %="rows === 2 ? 'Add a row' : 'Remove the row'"></button>
+  <button @click="extra = !extra" %="extra ? 'Remove the extra content' : 'Add extra content'"></button>
 </div>
 
 <test-slot-grid ?rows ?cols ?shift>
-  <button class="counter" ?slot="place" @click="clicks++">Clicked: <b %%clicks></b></button>
+  <button class="counter" ?slot="place" @click="clicks++">Clicked: <b %clicks></b></button>
   <b class="extra" *if="extra" slot="1:1">extra</b>
   <!-- There is no slot for this until a row is added. -->
   <b class="waiting" slot="2:0">third row</b>

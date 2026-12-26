@@ -36,8 +36,6 @@ import {
 } from '../common.ts'
 import { evaluate } from './expression.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
-import type { Registry } from './registry.ts'
-import { createRegistry, RECEIVER_LOCAL } from './registry.ts'
 
 // Reads a value when it is called without an argument, and writes it when it is called with one.
 type Accessor = (value?: any) => any
@@ -53,12 +51,12 @@ const noData: DataRecord = new Proxy({}, {
   },
 })
 
-// Create the root context of a component.  This is the only place a local registry is created.
+// Create the root context of a component.
 export const createRootContext = (
   man: ComponentManager,
   host: HTMLElement,
   dataRaw: DataRecord = {},
-): Context => makeContext(man, host, createRegistry(RECEIVER_LOCAL), dataRaw)
+): Context => makeContext(man, host, dataRaw)
 
 // What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
 interface Lifecycle {
@@ -66,11 +64,10 @@ interface Lifecycle {
   checkConnection?(): void
 }
 
-// Nested contexts are made by `scope`, which passes down the registry it captured.
+// Nested contexts are made by `scope`.
 const makeContext = (
   man: ComponentManager,
   host: HTMLElement,
-  registry: Registry,
 
   dataRaw: DataRecord = {},
   dataParent: DataRecord = noData,
@@ -103,7 +100,6 @@ const makeContext = (
 
   const ctx: Context = {
     man,
-    registry,
 
     start,
     end,
@@ -114,7 +110,6 @@ const makeContext = (
       const child = makeContext(
         man,
         host,
-        registry,
 
         dataNew,
         data,

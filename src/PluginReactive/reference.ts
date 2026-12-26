@@ -2,9 +2,6 @@ import type {
   ComponentManager,
   DirectiveDef,
 } from '../reference.ts'
-import type {
-  Registry,
-} from './registry.ts'
 
 export type DataRecord = Record<string | symbol, any>
 export type ComputedFunction = () => any
@@ -16,12 +13,11 @@ export type EffectFunc =
 
 export interface Context {
   man: ComponentManager
-  // Local receiver registry, shared by every context of one component.
-  readonly registry: Registry
   // The directive being set up, as it was written.  Set before each handler is called.
   label?: string
 
-  // Only set for a receiver: the context of its content, which a pipe tears down when it replaces it.
+  // The context of the content of an element, only set by `_contentContext`.  It is torn down when the content
+  // is replaced.
   content?: Context
   // Mark the start and end of the mounted content.
   start: Comment
@@ -67,8 +63,8 @@ export type STORE_TYPE = typeof STORE_MOD_VAR | typeof STORE_MOD_CALC | typeof S
 export const storeMods: STORE_TYPE[] = [STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE]
 
 
-// Where content is placed in its element.  Text directives append by default.  Pipes replace by
-// default.
+// Where content is placed in its element.  Text directives append by default.  The
+// messages of a pipe replace by default.
 export const TEXT_MOD_REPLACE = 'replace'
 export const TEXT_MOD_APPEND = 'append'
 export const TEXT_MOD_PREPEND = 'prepend'
@@ -77,5 +73,10 @@ export const MOD_ONCE = 'once'
 // Only for events.  Both take the time to wait in milliseconds, such as `.debounce(300)`.
 export const MOD_DEBOUNCE = 'debounce'
 export const MOD_THROTTLE = 'throttle'
+// Only for events.  Listen to the window instead of the element.
+export const MOD_WINDOW = 'window'
+
+// Only for pipes.  How long a message is valid for in milliseconds, such as `.expire(5000)`.
+export const MOD_EXPIRE = 'expire'
 
 export const STORE_DEFAULT_INDEX = Symbol()

@@ -1,52 +1,70 @@
 <param $name>
+<meta @hashchange="showRoute($event.newURL)">
 
 <slot></slot>
 
 <template *use="name"></template>
 
 <script>
+  // Sent once, when the routes are loaded.  A handler can use `$event.routes`.
+  class RoutesEvent extends Event {
+    constructor(routes) {
+      super('routes')
+      this.routes = routes
+    }
+  }
+
+  // Sent when another route is shown, and for the first one.  A handler can use `$event.route`.
+  class RouteEvent extends Event {
+    constructor(route) {
+      super('route')
+      this.route = route
+    }
+  }
+
   export default class extends HTMLElement {
+    #loading
     #routes
+    #route
     #routeDefault
     #routeUnknown
 
     async connectedCallback() {
-      const {$data} = this
+      // Only once, also when the router is put back, because `$import` removes the elements which it reads.
+      await (this.#loading ??= this.#load())
+      this.showRoute(window.location.href)
+    }
+
+    async #load() {
       const slot = this.$querySelector('slot')
 
       this.#routes = makeRoutes(await this.$import(slot))
-      this.dispatchEvent(new CustomEvent('routes', {
-        detail: structuredClone(this.#routes),
-      }))
+      this.dispatchEvent(new RoutesEvent(structuredClone(this.#routes)))
 
       this.#routeDefault = this.#routes.find(r => r.default)
       if (!this.#routeDefault) {
         throw new Error(`Router does not have a default route.  Add 'default' attribute to a source element`)
       }
       this.#routeUnknown = this.#routes.find(r => r.unknown)
-
-      const route = this.getRoute(window.location.href)
-      $data.name = route.name
-
-      window.addEventListener('hashchange', this.hashchangeEvent)
     }
 
-    disconnectedCallback() {
-      window.removeEventListener('hashchange', this.hashchangeEvent)
-    }
-
-    // Save the event as an instance member.
-    hashchangeEvent = e => {
-      const route = this.getRoute(e.newURL)
-      Object.assign(this.$data, {
-        name: route.name,
-      })
+    // Does nothing until the routes are loaded, because the current address is shown then.
+    showRoute(href) {
+      if (this.#routeDefault) {
+        const route = this.getRoute(href)
+        if (route !== this.#route) {
+          this.#route = route
+          this.$data.name = route.name
+          this.dispatchEvent(new RouteEvent(structuredClone(route)))
+        }
+      }
     }
 
     getRoute(href) {
       const hash = this.getHash(href)
       const route = this.#routes.find(r => r.loc === hash)
         ?? this.#routeUnknown
+        ?? this.#routeDefault
       return route
     }
 

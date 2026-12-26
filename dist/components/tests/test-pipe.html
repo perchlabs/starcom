@@ -1,14 +1,12 @@
 <!--
-  A pipe (`|%%` text, `|%!` html) sends a value to a receiver (`#name` local, `##name` global).  The
-  checks have their own senders and receivers.  Two receivers share a name on purpose, so the console
-  shows a warning about it.
+  A pipe is a stream of messages, which every component that declares it can send, print and handle.  Pipes
+  are shared by the whole page, so the checks have pipes of their own.
 -->
 <template *com="test-pipe-target">
+  <meta $|try-pipe $|fetch-pipe>
   <h5>Inside another component</h5>
-  <div>Message: <span ##test-pipe-message></span></div>
-  <div>Fetched: <span ##test-pipe-fetched></span></div>
-  <!-- The outer component sends to this name too, which must not get here. -->
-  <div>Local: <span #inner>not reached from outside</span></div>
+  <div>Message: <span class="message" %|try-pipe></span></div>
+  <div>Fetched: <span class="fetched" %%|fetch-pipe></span></div>
 
   <style>
     :host {
@@ -26,6 +24,12 @@
   </style>
 </template>
 
+<!-- The pipe cannot have the name of a variable, which logs an error. -->
+<template *com="test-pipe-clash">
+  <meta $test-clash=1 $|test-clash>
+  <b %test-clash></b>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta
   $testing=true
@@ -33,85 +37,102 @@
   $markup="'<i>x</i>'"
   $slow="''"
   $late=false
-  $second=false
   $sending=false
   $stopped=0
+  $away=true
+  $handled="[]"
+  $first="[]"
+  $debounced="[]"
+  $live="[]"
+  $young="[]"
+  $all="[]"
+  $errors=0
+  $fetches="[]"
+  $failures="[]"
+  $finished=0
+  $|test-expire
 >
 <div *if="testing" hidden>
-  <meta |%%value="#text">
-  <b #text>old</b>
+  <meta $|test-value $|test-markup $|test-slow $|test-once $|test-replace>
+  <meta |test-value="value" |test-markup="markup" |test-slow="slow" |test-once.once="value">
 
-  <meta |%%markup="#plain">
-  <b #plain></b>
+  <b class="text" %|test-value>old</b>
+  <b class="second" %|test-value></b>
+  <b class="plain" %|test-markup></b>
+  <b class="html" %%|test-markup></b>
+  <b class="append" %|test-value.append>-</b>
+  <b class="prepend" %|test-value.prepend>-</b>
+  <b class="once" %|test-once></b>
+  <b class="print-once" %|test-value.once></b>
+  <b class="slow" %|test-slow></b>
+  <b class="late" *if="late" %|test-value>none</b>
+  <b class="in-meta"><u>1</u><meta %|test-value><u>2</u></b>
+  <b class="in-meta-append"><u>1</u><meta %|test-value.append><u>2</u></b>
 
-  <meta |%!markup="#html">
-  <b #html></b>
+  <div *if="sending"><meta |test-replace="value"></div>
+  <b class="replaced" %|test-replace><i ().once="track">before</i></b>
 
-  <meta |%%value.append="#append">
-  <b #append>-</b>
+  <test-pipe-clash></test-pipe-clash>
 
-  <meta |%%value.prepend="#prepend">
-  <b #prepend>-</b>
+  <!-- A fetch on a `<meta>`, which leaves no element. -->
+  <meta $|test-fetch $|test-error $|test-done>
+  <p class="fetch-meta"><meta *get="/content.html" |test-fetch></p>
+  <p class="fetch-blocks">
+    <meta *get="/does-not-exist">
+    <meta *then="res" |test-fetch="res">
+    <meta *catch="err" |test-error="err.status">
+  </p>
+  <p class="fetch-quiet"><meta *get="/content.html" *then |test-done="'done'"></p>
+  <p class="fetch-effect"><meta *get="/content.html" *then ()="finished++"></p>
+  <p class="fetch-print"><meta *get="/content.html"></p>
+  <meta @|test-fetch="fetches = [...fetches, $msg]">
+  <meta @|test-error="failures = [...failures, $msg]">
+  <b class="done" %|test-done></b>
 
-  <meta |%%value.once="#once">
-  <b #once></b>
+  <!-- Sent from code. -->
+  <meta $|test-code>
+  <button class="set" @click="testCode = 'same'"></button>
+  <button class="send" @click="testCode.send({n: 1})"></button>
+  <meta @|test-code="handled = [...handled, $msg]">
+  <meta @|test-code="fail">
+  <meta @|test-code.once="first = [...first, $msg]">
+  <meta @|test-code.debounce(50)="debounced = [...debounced, $msg]">
 
-  <meta |%%slow="#slow">
-  <b #slow></b>
-
-  <meta |%%value="#late">
-  <b *if="late" #late></b>
-
-  <meta |%%value="#shared">
-  <b class="first" #shared></b>
-  <b class="second" *if="second" #shared></b>
-
-  <!-- Only the other component has this receiver. -->
-  <meta |%%value="#inner">
-
-  <div *if="sending"><meta |%%value="#replaced"></div>
-  <b #replaced><i ().once="track">before</i></b>
+  <div *if="!away">
+    <meta @|test-expire.expire(0)="live = [...live, $msg]">
+    <meta @|test-expire.expire(150)="young = [...young, $msg]">
+    <meta @|test-expire="all = [...all, $msg]">
+  </div>
 </div>
 
 <h4>Try it</h4>
-<meta
-  $draft="'Hello <b>pipe</b>'"
-  $sent="{n: 1, text: draft}"
-  $message.calc="() => sent.text"
-  $line.calc="() => `<li value=${sent.n}>${sent.text}</li>`"
-  $show=true
->
-<form @submit="(e) => { e.preventDefault(); sent = {n: sent.n + 1, text: draft} }">
+<meta $|try-pipe $|fetch-pipe>
+<meta $draft="'Hello <b>pipe</b>'" $show=true>
+<form @submit="(e) => { e.preventDefault(); tryPipe = draft }">
   <input ?value="draft" @input="draft = $event.target.value" aria-label="Message">
   <button>Send</button>
+  <button type="button" @click="tryPipe.send(draft, 5000)">Send for 5 seconds</button>
 </form>
 
-<!-- One message goes to every receiver.  The number makes a line differ from the one before it,
-     because a value which stays the same is not sent again. -->
-<meta |%%message="#try-text">
-<meta |%!message="#try-html">
-<meta |%!line.append="#try-log">
-<meta |%%message="#try-late">
-<meta |%!message="##test-pipe-message">
-<!-- A fetch result piped out of band.  Nothing is printed here. -->
-<div class="fetch" *get="/content.html" |%!="##test-pipe-fetched"></div>
+<!-- A fetch result which is printed elsewhere.  Nothing is printed here. -->
+<div class="fetch" *get="/content.html" |fetch-pipe></div>
 
-<div class="receivers">
+<div class="listeners">
   <span>Text</span>
-  <div class="box" #try-text></div>
+  <div class="box" %|try-pipe>No message yet</div>
 
   <span>HTML</span>
-  <div class="box" #try-html></div>
+  <div class="box" %%|try-pipe>No message yet</div>
 
   <span>Append</span>
-  <ol class="box" #try-log></ol>
+  <div class="box log" %|try-pipe.append></div>
 
-  <!-- Gets the latest message when it is back. -->
-  <button @click="show = !show" %%="show ? 'Remove' : 'Restore'"></button>
-  <div class="box" *if="show" #try-late></div>
-  <div class="box gone" *else>no receiver</div>
+  <!-- Gets the kept messages when it is back. -->
+  <button @click="show = !show" %="show ? 'Remove' : 'Restore'"></button>
+  <div class="box" *if="show" %|try-pipe>No message yet</div>
+  <div class="box gone" *else>not listening</div>
 
-  <span>Global</span>
+  <span>Elsewhere</span>
   <test-pipe-target></test-pipe-target>
 </div>
 
@@ -125,69 +146,123 @@
     return () => setTimeout(() => this.$data.stopped++)
   }
 
+  // An error in one handler must not stop the other ones.
+  export function fail() {
+    this.$data.errors++
+    throw 'expected by the test'
+  }
+
   export async function run() {
     const {$data} = this
     const get = selector => this.$querySelector(selector)
     const has = (selector, text) => get(selector)?.textContent === text
     await wait()
 
-    const replacesText = has('#text', 'a')
-    const plain = has('#plain', '<i>x</i>') && !get('#plain').children.length
-    const html = has('#html > i', 'x')
-    const notStopped = has('#replaced', 'before') && $data.stopped === 0
+    const replacesText = has('.text', 'a') && has('.second', 'a')
+    const plain = has('.plain', '<i>x</i>') && !get('.plain').children.length
+    const html = has('.html > i', 'x')
+    const placeholder = has('.replaced', 'before') && $data.stopped === 0
 
     $data.slow = wait(DELAY * 1.5).then(() => 'old')
-    $data.late = $data.second = $data.sending = true
+    $data.late = $data.sending = true
     await wait()
-    const lateFirst = has('#late', 'a')
-    const stopped = notStopped && has('#replaced', 'a') && $data.stopped === 1
+    const lateFirst = has('.late', 'a')
+    const stopped = placeholder && has('.replaced', 'a') && $data.stopped === 1
 
     $data.slow = 'new'
     $data.value = 'b'
     await wait()
-    const text = replacesText && has('#text', 'b')
-    const added = has('#append', '-ab') && has('#prepend', 'ba-')
-    const once = has('#once', 'a')
-    const newest = has('.second', 'b') && has('.first', 'a')
-    const ignoresOld = has('#slow', 'new')
+    const text = replacesText && has('.text', 'b') && has('.second', 'b')
+    const added = has('.append', '-ab') && has('.prepend', 'ba-')
+    const once = has('.once', 'a') && has('.print-once', 'a')
+    const ignoresOld = has('.slow', 'new')
+    const inMeta = has('.in-meta', '1b2') && has('.in-meta-append', '1ab2')
 
-    $data.late = $data.second = $data.sending = false
+    $data.late = $data.sending = false
     await wait()
-    const firstAgain = newest && has('.first', 'b')
     $data.value = 'c'
     await wait()
-    const senderGone = has('#replaced', 'b') && has('#text', 'c')
+    const senderGone = has('.replaced', 'b') && has('.text', 'c')
     $data.late = true
     await wait()
-    const late = lateFirst && has('#late', 'c')
+    const late = lateFirst && has('.late', 'c')
 
-    // The receivers of the other component.
+    const clash = get('test-pipe-clash').$querySelector('b')?.textContent === '1'
+
+    // Equal messages, sent both ways.
+    get('.set').click()
+    get('.set').click()
+    get('.send').click()
+    await wait()
+    const code = $data.handled.length === 3 && $data.handled.slice(0, 2).join() === 'same,same' &&
+      $data.handled[2].n === 1
+    const safe = code && $data.errors === 3
+    const modifiers = $data.first.join() === 'same' && $data.debounced.length === 1 && $data.debounced[0].n === 1
+
+    // Sent while nothing listens.  The next message drops one without a limit, but not one with a limit.
+    const pipe = $data.testExpire
+    pipe.send('dropped')
+    pipe.send('short', 100)
+    pipe.send('long', 5000)
+    pipe.send('never', 0)
+    pipe.send(Promise.resolve(new Response('last')))
+    await wait(300)
+    pipe.send('fresh')
+    await wait(20)
+    $data.away = false
+    await wait()
+    const kept = $data.all.join() === 'long,fresh'
+    const limited = $data.young.join() === 'fresh' && !$data.live.length
+    pipe.send('now', 0)
+    await wait()
+    const live = [$data.all, $data.young, $data.live].every(list => list.at(-1) === 'now') && $data.live.length === 1
+
+    // The listeners of the other component.
     const target = get('test-pipe-target')
     const inTarget = selector => target.$querySelector(selector).textContent.trim()
-    const global = inTarget('#test-pipe-message') === 'Hello pipe'
-    const local = inTarget('#inner') === 'not reached from outside'
+    get('form').requestSubmit()
+    await wait()
+    const elsewhere = inTarget('.message') === 'Hello <b>pipe</b>' && has('.log', 'Hello <b>pipe</b>')
     // A slow server gets a few seconds.
-    for (let i = 0; i < 20 && !inTarget('#test-pipe-fetched'); i++) {
+    for (let i = 0; i < 20 && !inTarget('.fetched'); i++) {
       await wait()
     }
-    const fetched = inTarget('#test-pipe-fetched') === 'abcdef' && !get('.fetch')?.textContent.trim()
+    for (let i = 0; i < 20 && !($data.fetches.length && $data.failures.length && $data.finished && has('.done', 'done')); i++) {
+      await wait()
+    }
+    const metaFetch = $data.fetches.length === 1 && $data.fetches[0].includes('abcdef') && !get('.fetch-meta').children.length
+    const metaBlocks = $data.failures.join() === '404' && !get('.fetch-blocks').children.length
+    const metaQuiet = has('.done', 'done') && $data.finished === 1 &&
+      has('.fetch-quiet', '') && has('.fetch-effect', '')
+    const metaPrint = get('.fetch-print').textContent.trim() === 'abcdef'
+    const fetched = inTarget('.fetched') === 'abcdef' && !get('.fetch')?.textContent.trim()
 
     $data.testing = false
 
     return [
-      ['Text replaces the content of its receiver, again on each change', text],
-      ['|%% sends markup as text', plain],
-      ['|%! sends markup as HTML', html],
-      ['.append and .prepend add each value once', added],
-      ['.once only sends the first value', once],
-      ['Replaced content is stopped', stopped],
+      ['A message replaces the content of every listener, again on each change', text],
+      ['%| prints markup as text', plain],
+      ['%%| prints markup as HTML', html],
+      ['.append and .prepend add each message once', added],
+      ['.once only sends or prints the first message', once],
+      ['The placeholder stays until the first message, and is then stopped', stopped],
+      ['A <meta> prints messages in its own place', inMeta],
       ['A late result of an older value is ignored', ignoresOld],
-      ['A receiver which is added later, or again, gets the latest value', late],
-      ['The newest of two receivers receives, then the first one again', firstAgain],
+      ['A listener which is added later, or again, gets the kept message', late],
       ['A removed sender stops sending', senderGone],
-      ['A local receiver is not reached from another component', local],
-      ['A global receiver is reached from another component', global],
-      ['An unnamed pipe sends a fetch result, and prints nothing itself', fetched],
+      ['Setting the variable and send() both send equal messages again', code],
+      ['An error in a handler does not stop the others', safe],
+      ['@| supports .once and .debounce', modifiers],
+      ['A pipe with the name of a variable does not stop the component', clash],
+      ['Messages are kept according to their sender', kept],
+      ['.expire of a listener ignores older messages', limited],
+      ['A message with a limit of 0 reaches the current listeners', live],
+      ['A pipe reaches another component', elsewhere],
+      ['A <meta> sends its fetch result, and leaves no element', metaFetch],
+      ['A *catch on a <meta> sends the error of a fetch', metaBlocks],
+      ['A <meta> with an empty *then does not print its result', metaQuiet],
+      ['A fetch on a <meta> without other directives prints in its place', metaPrint],
+      ['An unnamed value sends a fetch result, and prints nothing itself', fetched],
     ]
   }
 </script>
@@ -208,7 +283,7 @@
       font: inherit;
     }
   }
-  .receivers {
+  .listeners {
     display: grid;
     grid-template-columns: max-content minmax(0, 30rem);
     gap: 0.5rem 1rem;
@@ -222,10 +297,9 @@
     border: 1px solid #ccc;
     border-radius: 4px;
   }
-  ol.box {
+  .log {
     max-height: 6rem;
     overflow: auto;
-    padding-left: 2.5rem;
   }
   .gone {
     color: gray;

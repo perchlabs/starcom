@@ -14,9 +14,9 @@
 >
 
 <header>
-  <span>Score <b class="score" %%score></b></span>
-  <span>Best <b %%best></b></span>
-  <span>Length <b %%="snake.length"></b></span>
+  <span>Score <b class="score" %score></b></span>
+  <span>Best <b %best></b></span>
+  <span>Length <b %="snake.length"></b></span>
 </header>
 
 <main ?class="phase" tabindex="0" aria-label="Snake board"
@@ -58,8 +58,8 @@
     <button @click="resume()">Continue</button>
   </div>
   <div *else-if="phase === 'over' || phase === 'won'" class="notice late">
-    <h3 %%="phase === 'won' ? 'The board is full!' : 'Game over'"></h3>
-    <p %%="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
+    <h3 %="phase === 'won' ? 'The board is full!' : 'Game over'"></h3>
+    <p %="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
     <button @click="newGame()">Play again</button>
   </div>
 </main>

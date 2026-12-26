@@ -8,9 +8,9 @@
 >
 
 <div *if="open" class="list">
-  <i *each="item in items" +key="item" %%item></i>
+  <i *each="item in items" +key="item" %item></i>
 </div>
-Rows: <b %%="items.length"></b>
+Rows: <b %="items.length"></b>
 
 <script>
   const DELAY = 200

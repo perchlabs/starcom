@@ -4,7 +4,7 @@
 -->
 <template *com="test-reconnect-child">
   <param $count.int=0>
-  <button @click="count++" %%count></button>
+  <button @click="count++" %count></button>
 </template>
 
 <template *com="test-reconnect-main">
@@ -12,25 +12,26 @@
   <meta $count=0 $start=5 $open=true $rows="[1, 2]" $tag="'test-reconnect-child'" $word="'a'" $log="[]" $shared.sync=0>
   <meta ()="() => { log.push(`run ${count}`); return () => log.push('stop') }">
 
-  <button class="add" @click="count++" %%count></button>
+  <button class="add" @click="count++" %count></button>
   <input>
-  <i %%given></i>
-  <u %%shared></u>
+  <i %given></i>
+  <u %shared></u>
   <test-reconnect-child class="child" ?count="start"></test-reconnect-child>
-  <p *if="open"><meta $inner=0><button class="inner" @click="inner++" %%inner></button></p>
-  <ul><li *each="row in rows" +key="row"><meta $own=0><button @click="own++" %%="`${row}:${own}`"></button></li></ul>
+  <p *if="open"><meta $inner=0><button class="inner" @click="inner++" %inner></button></p>
+  <ul><li *each="row in rows" +key="row"><meta $own=0><button @click="own++" %="`${row}:${own}`"></button></li></ul>
   <template *use="tag" class="used"></template>
-  <s #local></s>
-  <meta |%%word.append="#local">
-  <em *await="Promise.resolve(word)" *then="v" %%v></em>
+  <!-- Every instance sends to this pipe and prints it. -->
+  <meta $|test-reconnect |test-reconnect="word">
+  <s %|test-reconnect.append></s>
+  <em *await="Promise.resolve(word)" *then="v" %v></em>
 
   <!-- Only the test answers this address. -->
   <meta $address="'test-reconnect-url'" $html="'<test-reconnect-child></test-reconnect-child>'" $plain=0 $once=0 $list="[1]">
   <div *post="address" *then="answer"><test-reconnect-child class="posted"></test-reconnect-child></div>
-  <div class="html" %!html></div>
+  <div class="html" %%html></div>
   <meta ().once="once++">
   <meta ()="log2.push(word)" $log2="[]">
-  <small %%="list.length"></small>
+  <small %="list.length"></small>
 
   <script>
     export default class extends HTMLElement {
@@ -52,7 +53,7 @@
 
 <template *com="test-reconnect-remove">
   <meta $latest.sync=0 $count=0>
-  <b %%latest></b>
+  <b %latest></b>
   <meta ()="removeOther(latest)">
   <meta ()="() => start(count)">
 
@@ -219,7 +220,9 @@
     const earlyAway = !early.$data.log.length
     place.append(early)
     await wait()
-    const first = earlyAway && early.$data.log.join() === 'run 0' && early.$querySelector('s').textContent.trim() === 'a'
+    const first = earlyAway && early.$data.log.join() === 'run 0' &&
+      // The kept message of another instance, and then its own.
+      early.$querySelector('s').textContent.trim() === 'aa'
 
     // An effect of one component removes another one, whose own effect is still waiting for the same change.
     const makeRemove = () => document.createElement('test-reconnect-remove')
@@ -263,10 +266,10 @@
       ['Its data, elements and typed text are still there', state],
       ['A component inside keeps a parameter which it changed itself', child],
       ['An element of *use is still the same one', dynamic],
-      ['An appended pipe does not repeat its text', piped],
+      ['A pipe does not repeat a message', piped],
       ['An *await still shows its result', awaited],
       ['A *post is not sent again', requested],
-      ['Components inside a *post and %! keep their state', insideKept],
+      ['Components inside a *post and %% keep their state', insideKept],
       ['() and ().once do not run again without a change', unchanged],
       ['Data which changed in place, and only that, runs its effects', inPlace],
       ['A request which was on its way is not sent again, and its result works', inFlight],
