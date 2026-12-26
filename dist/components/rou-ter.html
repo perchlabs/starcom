@@ -1,4 +1,5 @@
 <param $name>
+<meta @hashchange="showRoute($event.newURL)">
 
 <slot></slot>
 
@@ -11,7 +12,6 @@
     #routeUnknown
 
     async connectedCallback() {
-      const {$data} = this
       const slot = this.$querySelector('slot')
 
       this.#routes = makeRoutes(await this.$import(slot))
@@ -25,22 +25,14 @@
       }
       this.#routeUnknown = this.#routes.find(r => r.unknown)
 
-      const route = this.getRoute(window.location.href)
-      $data.name = route.name
-
-      window.addEventListener('hashchange', this.hashchangeEvent)
+      this.showRoute(window.location.href)
     }
 
-    disconnectedCallback() {
-      window.removeEventListener('hashchange', this.hashchangeEvent)
-    }
-
-    // Save the event as an instance member.
-    hashchangeEvent = e => {
-      const route = this.getRoute(e.newURL)
-      Object.assign(this.$data, {
-        name: route.name,
-      })
+    // Does nothing until the routes are loaded, because the current address is shown then.
+    showRoute(href) {
+      if (this.#routeDefault) {
+        this.$data.name = this.getRoute(href).name
+      }
     }
 
     getRoute(href) {
