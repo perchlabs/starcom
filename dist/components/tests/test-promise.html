@@ -216,6 +216,26 @@
     </div>
   </section>
 
+  <!-- A `<meta>` works like any other element, but prints in its own place. -->
+
+  <section class="case" data-pending="after" data-settled="25 after">
+    <h4>25. Await and then on one meta, resolves</h4>
+    <div class="out">
+      <meta *await="ok(25)" *then="v" %v>
+      <div %="'after'"></div>
+    </div>
+  </section>
+
+  <section class="case" data-pending="pending 26 after" data-settled="catch: 26 after">
+    <h4>26. Await, then and catch on separate metas, rejects</h4>
+    <div class="out">
+      <meta *await="bad(26)" %="'pending 26'">
+      <meta *then="v" %="`then: ${v}`">
+      <meta *catch="e" %="`catch: ${e}`">
+      <div %="'after'"></div>
+    </div>
+  </section>
+
 </div>
 
 <script>

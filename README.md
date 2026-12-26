@@ -101,7 +101,12 @@ Element IDs are sandboxed via shadow dom.
 <div $count=0 %count @click="count++"></div>
 ```
 
-If normal directives are used on a `<meta>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element) then its effect will be injected within the current scope.
+Directives can also be used on a `<meta>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element), which leaves no element behind.
+
+- Its variables and effects belong to the scope around it.
+- `%` and `%%` print in its place.
+- [Branch directives](#branch-directives), such as `*if`, `*each` and `*get`, work as on any other element.
+- `?` and `@` have no use on it, because there is no element to set an attribute on or to listen to.
 
 ```html
 <!-- Use meta block to declare variable for entire scope -->
@@ -192,7 +197,7 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 | `.replace` | remove the existing content, including its directives |
 | `.once` | print the first value and ignore later changes |
 
-`.append`, `.prepend` and `.replace` are ignored on a `<meta>`.  An element can have more than one text directive.
+`.append`, `.prepend` and `.replace` are ignored on a `<meta>`, except when it prints a [pipe](#piping).  An element can have more than one text directive.
 
 ```html
 <div $name="'world'" %name>Hello </div>
@@ -329,7 +334,7 @@ An unnamed value sends the default store value, so a fetch result can be placed 
 
 ```html
 <meta $|cart-pipe>
-<div *get="/cart.html" |cart-pipe></div>
+<meta *get="/cart.html" |cart-pipe>
 
 <cart-panel></cart-panel>
 
@@ -374,6 +379,19 @@ A listener can also use `.expire`, to only accept younger messages.  The maximum
 - [Promises and Fetch](#promises-and-fetch) (`*await`, `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete`) and (`*then` `*catch`)
 - [*each](#loop-iteration)
 - [*use](#dynamic-component-creation)
+
+Branch directives also work on a `<meta>`, which leaves no element behind.  Only `*use` does not, because it needs a `<template>`.
+
+```html
+<!-- Print, send to a pipe or run an effect only while a condition is true -->
+<meta *if="error" %="error.message">
+<meta *else %="'No errors'">
+
+<!-- Print a list without an element for each row -->
+<meta *each="n in 10" %n>
+```
+
+A variable made on such a `<meta>`, such as `<meta *if="ready" $count=5>`, can only be used on the `<meta>` itself.
 
 ### Conditionals
 
@@ -447,6 +465,29 @@ A response with an error status (any status outside 200-299) goes to `*catch` wi
 <div *get="/content.html">Loading</div>
 <div *then="res" %%res></div>
 <div *catch="err">Failed: <meta %="err.status"> <meta %%err></div>
+```
+
+Promise directives on a `<meta>` are useful to send a result to a [pipe](#piping).
+
+```html
+<meta $|cart-pipe $|error-pipe>
+
+<!-- Send the response to a pipe -->
+<meta *get="/cart.html" |cart-pipe>
+
+<!-- Send the error to another pipe -->
+<meta *get="/cart.html">
+<meta *then="res" |cart-pipe="res">
+<meta *catch="err" |error-pipe="err.status">
+
+<!-- Print the response in this place -->
+<meta *get="/content.html">
+```
+
+A fetch without a `*then`, a `*catch`, or a directive which prints or pipes, prints its response as raw HTML.  Add an empty `*then` to prevent that.
+
+```html
+<meta *post="/log" *then ()="console.log('logged')">
 ```
 
 #### Dynamic Component Creation

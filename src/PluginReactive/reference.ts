@@ -16,8 +16,8 @@ export interface Context {
   // The directive being set up, as it was written.  Set before each handler is called.
   label?: string
 
-  // Only set for an element which prints a pipe: the context of its content, which a message tears down when
-  // it replaces it.
+  // The context of the content of an element, only set by `_contentContext`.  It is torn down when the content
+  // is replaced.
   content?: Context
   // Mark the start and end of the mounted content.
   start: Comment

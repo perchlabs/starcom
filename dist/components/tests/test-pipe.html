@@ -47,6 +47,9 @@
   $young="[]"
   $all="[]"
   $errors=0
+  $fetches="[]"
+  $failures="[]"
+  $finished=0
   $|test-expire
 >
 <div *if="testing" hidden>
@@ -70,6 +73,21 @@
   <b class="replaced" %|test-replace><i ().once="track">before</i></b>
 
   <test-pipe-clash></test-pipe-clash>
+
+  <!-- A fetch on a `<meta>`, which leaves no element. -->
+  <meta $|test-fetch $|test-error $|test-done>
+  <p class="fetch-meta"><meta *get="/content.html" |test-fetch></p>
+  <p class="fetch-blocks">
+    <meta *get="/does-not-exist">
+    <meta *then="res" |test-fetch="res">
+    <meta *catch="err" |test-error="err.status">
+  </p>
+  <p class="fetch-quiet"><meta *get="/content.html" *then |test-done="'done'"></p>
+  <p class="fetch-effect"><meta *get="/content.html" *then ()="finished++"></p>
+  <p class="fetch-print"><meta *get="/content.html"></p>
+  <meta @|test-fetch="fetches = [...fetches, $msg]">
+  <meta @|test-error="failures = [...failures, $msg]">
+  <b class="done" %|test-done></b>
 
   <!-- Sent from code. -->
   <meta $|test-code>
@@ -209,6 +227,14 @@
     for (let i = 0; i < 20 && !inTarget('.fetched'); i++) {
       await wait()
     }
+    for (let i = 0; i < 20 && !($data.fetches.length && $data.failures.length && $data.finished && has('.done', 'done')); i++) {
+      await wait()
+    }
+    const metaFetch = $data.fetches.length === 1 && $data.fetches[0].includes('abcdef') && !get('.fetch-meta').children.length
+    const metaBlocks = $data.failures.join() === '404' && !get('.fetch-blocks').children.length
+    const metaQuiet = has('.done', 'done') && $data.finished === 1 &&
+      has('.fetch-quiet', '') && has('.fetch-effect', '')
+    const metaPrint = get('.fetch-print').textContent.trim() === 'abcdef'
     const fetched = inTarget('.fetched') === 'abcdef' && !get('.fetch')?.textContent.trim()
 
     $data.testing = false
@@ -232,6 +258,10 @@
       ['.expire of a listener ignores older messages', limited],
       ['A message with a limit of 0 reaches the current listeners', live],
       ['A pipe reaches another component', elsewhere],
+      ['A <meta> sends its fetch result, and leaves no element', metaFetch],
+      ['A *catch on a <meta> sends the error of a fetch', metaBlocks],
+      ['A <meta> with an empty *then does not print its result', metaQuiet],
+      ['A fetch on a <meta> without other directives prints in its place', metaPrint],
       ['An unnamed value sends a fetch result, and prints nothing itself', fetched],
     ]
   }

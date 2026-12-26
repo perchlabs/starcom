@@ -88,9 +88,3 @@ const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, def) =
 
 export const _pipeText = pipePrintHandler(false)
 export const _pipeHtml = pipePrintHandler(true)
-
-// The content of an element which prints a pipe gets its own context, so that a message can replace it
-// without stopping the element.  This must run before the children are walked.
-export const _pipeContent: DirectiveHandler = ctx => {
-  ctx.content ??= ctx.scope()
-}

@@ -1,0 +1,101 @@
+<!--
+  Branch directives work on a `<meta>` as on any other element, but nothing of the `<meta>` itself stays in
+  the page.
+-->
+<meta $|test-meta $|test-meta-rows>
+<meta
+  $testing=true
+  $on=false
+  $step=0
+  $list="[1, 2]"
+  $sent="[]"
+  $rows="[]"
+  $log="[]"
+>
+<meta @|test-meta="sent = [...sent, $msg]" @|test-meta-rows="rows = [...rows, $msg]">
+
+<div *if="testing" hidden>
+  <p class="print"><meta *if="on" %="'yes'"></p>
+  <p class="else"><meta *if="step === 1" %="'one'"><meta *else-if="step === 2" %="'two'"><meta *else %="'other'"></p>
+  <p class="mixed"><meta *if="on" %="'yes'"><b *else>no</b></p>
+  <p class="nothing"><meta *if="on" |test-meta="'sent'" ()="track"></p>
+  <p class="fetch"><meta *if="on" *get="/content.html"></p>
+  <p class="scope"><meta *if="on" $inner=5 %inner><b %="typeof inner"></b></p>
+  <p class="each"><meta *each="n in list" %="`${n};`"></p>
+  <p class="key"><meta *each="n in list" +key="n" %="`${n};`"></p>
+  <p class="each-pipe"><meta *each="n in list" |test-meta-rows="n"></p>
+</div>
+
+<h4>Try it</h4>
+<button @click="on = !on" %="on ? 'Turn off' : 'Turn on'"></button>
+It is <meta *if="on" %="'on'"><meta *else %="'off'">.
+
+<script>
+  const wait = (ms = 100) => new Promise(resolve => setTimeout(resolve, ms))
+
+  // Pushes in place, so that the effect does not depend on the log.
+  export function track() {
+    this.$data.log.push('start')
+    return () => this.$data.log.push('stop')
+  }
+
+  export async function run() {
+    const {$data} = this
+    const get = selector => this.$querySelector(selector)
+    const has = (selector, text) => get(selector).textContent.trim() === text
+    $data.on = false
+    await wait()
+
+    const off = has('.print', '') && !$data.sent.length && !$data.log.length && has('.fetch', '')
+    const elseFirst = has('.else', 'other') && has('.mixed', 'no')
+    const eachFirst = has('.each', '1;2;') && has('.key', '1;2;')
+    const rowsFirst = $data.rows.toSorted().join() === '1,2'
+
+    $data.on = true
+    $data.step = 1
+    await wait()
+    const elseOne = has('.else', 'one') && has('.mixed', 'yes')
+    const print = off && has('.print', 'yes')
+    const sent = $data.sent.join() === 'sent' && $data.log.join() === 'start'
+    const scope = has('.scope', '5undefined')
+    // A slow server gets a few seconds.
+    for (let i = 0; i < 40 && has('.fetch', ''); i++) {
+      await wait()
+    }
+    const fetched = has('.fetch', 'abcdef')
+
+    $data.on = false
+    $data.step = 2
+    $data.list = [2, 3, 1]
+    $data.rows = []
+    await wait()
+    const elseTwo = has('.else', 'two') && has('.mixed', 'no')
+    const stopped = has('.print', '') && has('.fetch', '') && $data.log.join() === 'start,stop'
+    const each = eachFirst && has('.each', '2;3;1;') && has('.key', '2;3;1;')
+    const rows = rowsFirst && $data.rows.toSorted().join() === '1,2,3'
+    const empty = !this.$querySelectorAll('meta').length
+
+    $data.testing = false
+
+    return [
+      ['*if prints only while it is true', print],
+      ['*if sends to a pipe and starts an effect once it is true', off && sent],
+      ['*if removes its result and runs the cleanup of its effect', stopped],
+      ['*if delays a fetch', off && fetched],
+      ['*else-if and *else work on a <meta> and on other elements', elseFirst && elseOne && elseTwo],
+      ['A variable on it can only be used on the <meta> itself', scope],
+      ['*each prints its rows, with and without a key', each],
+      ['*each sends its rows to a pipe', rows],
+      ['No <meta> stays in the page', empty],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>
