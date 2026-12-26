@@ -7,11 +7,18 @@
 
 <script>
   export default class extends HTMLElement {
+    #loading
     #routes
     #routeDefault
     #routeUnknown
 
     async connectedCallback() {
+      // Only once, also when the router is put back, because `$import` removes the elements which it reads.
+      await (this.#loading ??= this.#load())
+      this.showRoute(window.location.href)
+    }
+
+    async #load() {
       const slot = this.$querySelector('slot')
 
       this.#routes = makeRoutes(await this.$import(slot))
@@ -24,8 +31,6 @@
         throw new Error(`Router does not have a default route.  Add 'default' attribute to a source element`)
       }
       this.#routeUnknown = this.#routes.find(r => r.unknown)
-
-      this.showRoute(window.location.href)
     }
 
     // Does nothing until the routes are loaded, because the current address is shown then.

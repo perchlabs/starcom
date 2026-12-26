@@ -59,12 +59,12 @@
   export default class extends HTMLElement {
     // Changes when a run is stopped, so that an older one can see that it must not go on.
     #run = 0
+    #loading
 
     async connectedCallback() {
       const {$data} = this
-      const sources = await this.$import(this.$querySelector('slot'))
-      $data.tests = sources.map(({ident, attributes}) =>
-        ({name: ident.name, title: attributes.title ?? ident.name, state: '', checks: []}))
+      // Only once, also when the runner is put back, because `$import` removes the elements which it reads.
+      await (this.#loading ??= this.#load())
 
       if ($data.tests.some(({name}) => name === $data.selected)) {
         this.choose($data.selected)
@@ -72,7 +72,13 @@
     }
 
     disconnectedCallback() {
-      this.#run++
+      this.stop()
+    }
+
+    async #load() {
+      const sources = await this.$import(this.$querySelector('slot'))
+      this.$data.tests = sources.map(({ident, attributes}) =>
+        ({name: ident.name, title: attributes.title ?? ident.name, state: '', checks: []}))
     }
 
     choose(name) {
