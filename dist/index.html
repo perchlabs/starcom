@@ -33,22 +33,22 @@
   >
 
   <nav>
-    <a *each="{loc, attributes} in tabs"
+    <a *each="{loc, tab} in tabs"
       ?href="loc"
       ?aria-current="loc === current && 'page'"
-      %="attributes.tab"
+      %="tab"
     ></a>
   </nav>
 
   <template *use="`@com/rou-ter`"
-    @routes="tabs = $event.routes.filter(r => r.attributes.tab)"
+    @routes="tabs = $event.routes.filter(r => r.tab)"
     @route="current = $event.route.loc"
   >
     <base href="@com/routes/" lazy>
     <source src="route-unknown"  loc="#unknown"  unknown>
-    <source src="route-home"     loc="#home"     tab="Home" default>
-    <source src="route-games"    loc="#games"    tab="Games">
-    <source src="route-test"     loc="#test"     tab="Test">
+    <source src="route-home"     loc="#home"     default>
+    <source src="route-games"    loc="#games">
+    <source src="route-test"     loc="#test">
   </template>
 
   <style>

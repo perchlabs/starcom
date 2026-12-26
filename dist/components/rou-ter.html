@@ -78,13 +78,26 @@
     return dataArr.map(({ident, attributes}) => {
       const {name} = ident
       const {loc} = attributes
+      const unknown = attributes.unknown !== undefined
       return {
         name,
         loc,
+        // The unknown route only has a tab when it is given one.  Any other route can use `tab=""` to have none.
+        tab: attributes.tab ?? (unknown ? '' : toTitle(loc)),
         attributes,
         default: attributes.default !== undefined,
-        unknown: attributes.unknown !== undefined,
+        unknown,
       }
     })
+  }
+
+  // `#my-page` becomes "My Page".
+  function toTitle(loc = '') {
+    return loc
+      .replace(/^#/, '')
+      .split('-')
+      .filter(Boolean)
+      .map(word => word[0].toUpperCase() + word.slice(1))
+      .join(' ')
   }
 </script>
