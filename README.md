@@ -138,7 +138,12 @@ Use `.debounce` to wait until the events stop, and then only handle the last one
 <button @click.throttle(1000)="save()">Save</button>
 ```
 
-A debounced handler runs after the event has finished, so `$event.preventDefault()` has no effect in it.
+Use `.prevent` to stop what the browser does by default, such as loading a page when a form is submitted.  It also works without a handler.
+
+```html
+<form @submit.prevent="save()">...</form>
+<div @contextmenu.prevent>No menu here</div>
+```
 
 Use the `.window` modifier to handle an event of the window, such as a key which is pressed anywhere on the page.
 

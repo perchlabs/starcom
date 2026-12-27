@@ -14,6 +14,18 @@
   <u @test-event="log.push($event.type)"></u>
 </template>
 
+<template *com="test-event-prevent">
+  <meta $log="[]">
+  <a class="without" @test-event="log.push('run')"></a>
+  <a class="prevent" @test-event.prevent="log.push('run')"></a>
+  <a class="empty" @test-event.prevent></a>
+  <a class="once" @test-event.prevent.once="log.push('run')"></a>
+  <a class="debounce" @test-event.prevent.debounce(20)="log.push('run')"></a>
+  <a class="throttle" @test-event.prevent.throttle(1000)="log.push('run')"></a>
+  <p><meta @test-event.prevent="log.push('run')"></p>
+  <form @submit.prevent="log.push('submit')"><button></button></form>
+</template>
+
 <template *com="test-event-window">
   <meta $log="[]" $on=false>
   <meta @test-event.window="log.push('meta')">
@@ -82,6 +94,35 @@
     button.click()
     check('.throttle handles the first event, and the next one after the wait', ignored, count('throttle') === 2)
     element.remove()
+
+    // Preventing the default
+
+    const prevent = await add(document.createElement('test-event-prevent'))
+    // Sends the event twice, and gives which ones were prevented and how often the handler ran.
+    const send = async selector => {
+      prevent.$data.log.length = 0
+      const events = [1, 2].map(() => new Event('test-event', {cancelable: true}))
+      events.forEach(event => prevent.$querySelector(selector).dispatchEvent(event))
+      await wait()
+      return [...events.map(event => event.defaultPrevented), prevent.$data.log.length].join()
+    }
+    check('.prevent prevents the default, and still runs the handler',
+      await send('.without') === 'false,false,2', await send('.prevent') === 'true,true,2')
+    check('It works without a handler and on a <meta>',
+      await send('.empty') === 'true,true,0', await send('p') === 'true,true,2')
+    check('It prevents every event, also those which .once, .debounce and .throttle do not handle',
+      await send('.once') === 'true,true,1', await send('.debounce') === 'true,true,1',
+      await send('.throttle') === 'true,true,1')
+    prevent.$data.log.length = 0
+    let submitted
+    prevent.$querySelector('form').addEventListener('submit', event => {
+      submitted = event.defaultPrevented
+      // The page must not be left when the check fails.
+      event.preventDefault()
+    })
+    prevent.$querySelector('form button').click()
+    check('A form can be submitted without loading a page', submitted, prevent.$data.log.join() === 'submit')
+    prevent.remove()
 
     // The window
 

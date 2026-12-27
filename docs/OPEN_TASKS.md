@@ -58,11 +58,11 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ### D8. Unknown event modifiers are ignored
 
-`.once` works since `911c27f`, and `.debounce` and `.throttle` since `29126fa`.  `.window` works too.  Other modifiers, such as `@click.prevent`, are ignored with no warning.
+`.once` works since `911c27f`, and `.debounce` and `.throttle` since `29126fa`.  `.window` and `.prevent` work too.  Other modifiers, such as `@click.stop`, are ignored with no warning.
 
 Event names are always kebab-case since `973da59`, so `@my-event` handles `my-event`.
 
-**Decide:** which other modifiers to support (`.prevent`, `.stop`?).  At least warn about unknown modifiers.
+**Decide:** which other modifiers to support (`.stop`?).  At least warn about unknown modifiers.
 
 ## Improvements
 

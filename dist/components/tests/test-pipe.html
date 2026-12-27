@@ -107,7 +107,7 @@
 <h4>Try it</h4>
 <meta $|try-pipe $|fetch-pipe>
 <meta $draft="'Hello <b>pipe</b>'" $show=true>
-<form @submit="(e) => { e.preventDefault(); tryPipe = draft }">
+<form @submit.prevent="tryPipe = draft">
   <input ?value="draft" @input="draft = $event.target.value" aria-label="Message">
   <button>Send</button>
   <button type="button" @click="tryPipe.send(draft, 5000)">Send for 5 seconds</button>

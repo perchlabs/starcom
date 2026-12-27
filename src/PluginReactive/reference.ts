@@ -89,6 +89,8 @@ export const MOD_DEBOUNCE = 'debounce'
 export const MOD_THROTTLE = 'throttle'
 // Only for events.  Listen to the window instead of the element.
 export const MOD_WINDOW = 'window'
+// Only for events.  Prevent what the browser does by default.
+export const MOD_PREVENT = 'prevent'
 
 // Only for pipes.  How long a message is valid for in milliseconds, such as `.expire(5000)`.
 export const MOD_EXPIRE = 'expire'
