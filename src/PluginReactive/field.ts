@@ -13,7 +13,7 @@ export const writeField = (el: Element, name: string, value: unknown) => {
   const current = target[name]
   const next = name === 'value' ? toAttrText(value) ?? '' : !!value
   // Writing an equal value would disturb a number which is only half typed, such as `-` or `1.0`.
-  const isSame = current === next || current && typeof value === 'number' && Number(current) === value
+  const isSame = current === next || current && +(current as string) === value
   if (!isSame) {
     target[name] = next
   }
@@ -23,6 +23,6 @@ export const writeField = (el: Element, name: string, value: unknown) => {
 export const readField = (el: Element, name: string) => {
   const {type, value} = el as HTMLInputElement
   return /^(number|range)$/.test(type)
-    ? value ? Number(value) : null
+    ? value ? +value : null
     : (el as PropertyElement)[name]
 }

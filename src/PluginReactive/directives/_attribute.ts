@@ -43,7 +43,7 @@ const bindField = (ctx: Context, el: Element, name: string, read: () => unknown)
     write()
   })
 
-  if (name === 'value' && el.matches('select')) {
+  if (el.matches('select')) {
     // A value can only be selected once its option is there, and those of an `*each` are added or filled later.
     new MutationObserver(write).observe(el, {childList: true, subtree: true, characterData: true})
   }
@@ -61,6 +61,6 @@ const writeParam = (el: Element, [camel]: PropDef, value: unknown) => {
 
 const writeAttribute = (el: Element, name: string, value: unknown) => {
   // ARIA needs the text "true" or "false", where other attributes are only present or missing.
-  const isAriaBool = name.startsWith('aria-') && typeof value === 'boolean'
-  writeAttr(el, name, isAriaBool ? `${value}` : value)
+  const isAriaValue = name.startsWith('aria-') && value != null
+  writeAttr(el, name, isAriaValue ? `${value}` : value)
 }

@@ -45,16 +45,16 @@ import {
 import {
   ObjectDefineProperty,
   ObjectDescriptors,
+  ObjectCreate,
 } from '../common.ts'
 import { createRootContext } from './context.ts'
 import { setEarly } from './utils.ts'
-import { setParams } from './params.ts'
+import { params, setParams } from './params.ts'
 import { evaluate } from './expression.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
 const FunctionsIndex = Symbol()
-const PropsIndex = Symbol()
 
 //////////////////////////
 // Instance constants.
@@ -81,10 +81,7 @@ export default {
 
     const propDefs = parseParams(params)
     setParams(Com.def.name, propDefs)
-    ObjectAssign(Upgrade, {
-      [FunctionsIndex]: funcs,
-      [PropsIndex]: propDefs,
-    })
+    Upgrade[FunctionsIndex] = funcs
 
     Com[STATIC_OBSERVED_ATTRIBUTES] = uniqueArr(
       Com[STATIC_OBSERVED_ATTRIBUTES],
@@ -132,7 +129,7 @@ export default {
   ) {
     const data = el[DataIndex]
     // The component class may also observe attributes which are not a `<param>`.
-    const def = Com[PropsIndex][kebab]
+    const def = params[Com.def.name][kebab]
 
     if (data && def) {
       const [camel, convert, , toText] = def
@@ -157,7 +154,7 @@ export default {
         $effect(fn: EffectFunc) { el[ConnectionIndex].effect(fn, '$effect') }
       })
       walkChildren(ctx, content)
-      ObjectEntriesEach(Com[PropsIndex], ([kebab, [camel, , isReflected, toText]]) => {
+      ObjectEntriesEach(params[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
           ctx.effect(() => writeAttr(el, kebab, toText(ctx.data[camel])), kebab)
         }
@@ -173,7 +170,7 @@ export default {
 } as Plugin
 
 const parseParams = (params: ComponentParams): PropDefs => {
-  const propDefs: PropDefs = {}
+  const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
     const [exp, camel, mods, op, kebab, full] = dir
@@ -219,12 +216,12 @@ const parseParams = (params: ComponentParams): PropDefs => {
 const makeContextData = (
   {
     [FunctionsIndex]: funcs,
-    [PropsIndex]: propDefs,
+    def,
   }: UpgradeComponentConstructor,
   el: UpgradeComponent,
 ) => {
   const data: DataRecord = {...funcs}
-  ObjectEntriesEach(propDefs, ([kebab, [camel, convert]]) => {
+  ObjectEntriesEach(params[def.name], ([kebab, [camel, convert]]) => {
     // A property which was set before now is on the element itself, where it hides the one of the class.  It
     // wins over the attribute.
     data[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
@@ -248,7 +245,6 @@ interface UpgradeComponent extends WebComponent {
 interface UpgradeComponentConstructor extends WebComponentConstructor {
   new (...args: any[]): UpgradeComponent
   [FunctionsIndex]: FunctionRecord
-  [PropsIndex]: PropDefs
 }
 
 type UpgradedPluginCallbackParams = {
