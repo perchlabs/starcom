@@ -1,5 +1,5 @@
 <!--
-  The `.flag` and `.reflect` modifiers of a parameter.  A flag is true whenever its attribute is present, whatever
+  The `.flag`, `.num` and `.reflect` modifiers of a parameter.  A flag is true whenever its attribute is present, whatever
   its text is, and only `?` can pass `false`.  To try it by hand, toggle the flag and compare both components.
 -->
 <template *com="test-flag">
@@ -10,6 +10,11 @@
 <template *com="test-reflect">
   <param $open.flag.reflect $size.int.reflect=1 $long-name.reflect="'none'">
   <button @click="open = !open" %="`${open}`"></button>
+</template>
+
+<template *com="test-num">
+  <param $ratio.num.reflect=0.5 $plain.num>
+  <b %="ratio + 1"></b>
 </template>
 
 <meta $testing=true $yes=true $no=false $name="'a'">
@@ -26,6 +31,10 @@
   <test-reflect class="r-yes" ?open="yes"></test-reflect>
   <test-reflect class="r-no" ?open="no"></test-reflect>
   <test-reflect class="r-name" ?long-name="name"></test-reflect>
+
+  <test-num class="n-default"></test-num>
+  <test-num class="n-text" ratio="0.25"></test-num>
+  <test-num class="n-passed" ?ratio="'1.75'"></test-num>
 </div>
 <div class="place" hidden></div>
 
@@ -114,6 +123,20 @@
     await wait()
     const nameDefault = nameBefore && named.longName === 'none' && attr(named, 'long-name') === 'none'
 
+    const number = find('n-default')
+    const numDefault = number.ratio === 0.5 && number.plain === 0
+    const sum = el => el.$querySelector('b').textContent
+    const decimals = find('n-text').ratio === 0.25 && sum(find('n-text')) === '1.25'
+      && find('n-passed').ratio === 1.75 && sum(find('n-passed')) === '2.75'
+    number.ratio = 'text'
+    const invalid = number.ratio === 0
+    number.ratio = '-2.5'
+    await wait()
+    const numWritten = number.ratio === -2.5 && attr(number, 'ratio') === '-2.5'
+    number.removeAttribute('ratio')
+    await wait()
+    const numReset = numWritten && number.ratio === 0.5
+
     const early = document.createElement('test-reflect')
     early.open = true
     early.size = 4
@@ -150,6 +173,10 @@
       ['A flag follows ?, and a CSS selector matches it with .reflect', followed],
       ['.reflect adds and removes the attribute for changes from inside', fromInside],
       ['.int.reflect writes the rounded number', rounded],
+      ['.num uses its default, or 0 without one', numDefault],
+      ['.num makes a number of text and keeps its decimals', decimals],
+      ['.num gives 0 for text which is not a number', invalid],
+      ['.num.reflect writes the number, and removing the attribute gives the default', numReset],
       ['.reflect writes to a name with a dash, and null writes the default', nameDefault],
       ['Properties set before it is in the page are written when it connects', earlyWritten],
       ['Changes made while it is out of the page are written when it is put back', caughtUp],

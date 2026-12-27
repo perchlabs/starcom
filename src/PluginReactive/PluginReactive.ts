@@ -190,9 +190,11 @@ const parseParams = (params: ComponentParams): PropDefs => {
         // Only a missing attribute (null), or a property set to false, null or undefined, is false.
         convert = v => (v ?? false) !== false
       } else {
+        const toValue = (v: any) => v ?? getDefault()
+        const toNumber = (v: any) => Number(toValue(v)) || 0
         convert = 'int' in mods
-          ? v => Math.round(Number(v ?? getDefault()) || 0)
-          : v => v ?? getDefault()
+          ? v => Math.round(toNumber(v))
+          : 'num' in mods ? toNumber : toValue
       }
 
       propDefs[kebab] = [camel!, convert, 'reflect' in mods]
