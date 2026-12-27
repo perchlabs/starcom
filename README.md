@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `19.5k` minified
-- `9.5k` gzipped
+- `21.6k` minified
+- `10.4k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -88,6 +88,7 @@ Element IDs are sandboxed via shadow dom.
 | [`%%`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
 | [`?`](#parameters) | parameter (offers special case ?class and ?style) |
+| [`?@`](#two-way-binding) | parameter or form field in both directions |
 | [`()`](#reactive-effect) | effect runner |
 | [`$\|`](#piping) | declare a pipe |
 | [`\|`](#piping) | send to a pipe |
@@ -305,6 +306,21 @@ On a component, `?` sets the property of a parameter to the value itself, so it 
 - An `aria-` attribute is written as `"true"` or `"false"`, such as `?aria-expanded="open"`.  Only `null` and `undefined` remove it.
 - On an `<input>`, `<select>` or `<textarea>`, `?value` and `?checked` set the property, so they also update what the user has edited.  Put `?value` after `?min` and `?max`.
 
+#### Two-way binding
+
+Use `?@` to also set the variable when the user changes a form field, or when a component changes its parameter.
+
+```html
+<meta $name="''" $age=18 $agree=false $total=0>
+
+<input ?@value="name">
+<input type="number" ?@value="age">
+<input type="checkbox" ?@checked="agree">
+<my-counter ?@count="total"></my-counter>
+```
+
+A number or range field gives a number, or `null` when it is empty.  Properties work too, such as `?@value="user.name"`.
+
 #### Flags
 
 A `.flag` parameter works like `disabled` in HTML: it is true when the attribute is present, even as `open="false"`.  To pass `false`, leave the attribute out or use an expression with the `?` directive, such as `?open="false"`.
@@ -345,7 +361,7 @@ Set options of the component itself with `+` on a `<param>`.
 
 #### Share data between components
 
-`?` passes the current value and passes it again when it changes.  When the component changes its parameter, the value outside stays the same.  Use an event to send it back, or share live data in one of these ways:
+`?` passes the current value and passes it again when it changes.  When the component changes its parameter, the value outside stays the same.  Use [`?@`](#two-way-binding) or an event to send it back, or share live data in one of these ways:
 
 ```html
 <!-- Give access to all of the variables: the component can use `store.count` and `store.count++` -->

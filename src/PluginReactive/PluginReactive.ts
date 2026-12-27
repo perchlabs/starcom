@@ -16,7 +16,6 @@ import type {
   EffectFunc,
   PropDefs,
 } from './reference.ts'
-import { PropsIndex } from './reference.ts'
 import {
   ATTRIBUTE_CHANGED,
   CONNECTED,
@@ -49,11 +48,13 @@ import {
 } from '../common.ts'
 import { createRootContext } from './context.ts'
 import { setEarly } from './utils.ts'
+import { setParams } from './params.ts'
 import { evaluate } from './expression.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
 const FunctionsIndex = Symbol()
+const PropsIndex = Symbol()
 
 //////////////////////////
 // Instance constants.
@@ -79,6 +80,7 @@ export default {
     })
 
     const propDefs = parseParams(params)
+    setParams(Com.def.name, propDefs)
     ObjectAssign(Upgrade, {
       [FunctionsIndex]: funcs,
       [PropsIndex]: propDefs,

@@ -32,6 +32,7 @@ import { _use } from './directives_branch/_use.ts'
 import { _text, _html, _clearContent } from './directives/_text.ts'
 import { _event, OP_EVENT_PIPE } from './directives/_event.ts'
 import { _attribute } from './directives/_attribute.ts'
+import { _bind } from './directives/_bind.ts'
 
 import { _data } from './directives/_data.ts'
 import { _cssprop } from './directives/_cssprop.ts'
@@ -115,6 +116,7 @@ const postWalk = makeWalkDefinition({
   '()': _effect,
   '@': _event,
   '?': _attribute,
+  '?@': _bind,
   '--': _cssprop,
   '%': _text,
   '%%': _html,

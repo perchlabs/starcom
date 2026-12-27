@@ -4,7 +4,7 @@
 -->
 <template *com="test-attribute-plain"></template>
 
-<meta $text="'a'" $zero=0 $yes=true $no=false $none="null" $typed="'one'" $checked=false $pick="'b'" $size=3
+<meta $text="'a'" $zero=0 $yes=true $no=false $none="null" $typed="'one'" $checked=false $pick="'b'" $options="['a', 'b']" $size=3
   $classes="{on: true, off: false}" $styles="{'--myVar': 3, fontWeight: 400, color: null}">
 <div hidden>
   <a class="names" ?href="text" ?data-id="zero" ?title="''" ?hidden="yes" ?download="no" ?rel="none"></a>
@@ -15,6 +15,7 @@
   <input class="check" type="checkbox" ?checked>
   <textarea ?value="typed"></textarea>
   <select ?value="pick"><option>a</option><option>b</option></select>
+  <select class="each" ?value="pick"><option *each="v in options" %v></option></select>
   <input class="range" type="range" ?max="500" ?value="300">
 
   <i id="classes" class="fixed" ?class="classes"></i>
@@ -59,6 +60,7 @@
     const select = find('select')
     const box = find('.check')
     const picked = select.value === 'b' && find('.range').value === '300'
+    const eachFirst = find('.each').value === 'b'
     const emptied = input.value === '' && area.value === ''
     input.value = area.value = 'edited'
     select.value = 'b'
@@ -71,6 +73,15 @@
     check('?value sets a text, a selection and a range', picked, emptied)
     check('?value and ?checked update a control which was edited',
       input.value === 'two', area.value === 'two', select.value === 'a', box.checked)
+
+    const each = find('.each')
+    const eachBefore = each.value === 'a'
+    $data.pick = 'c'
+    await wait()
+    const missing = each.value === ''
+    $data.options = ['a', 'b', 'c', 'd']
+    await wait()
+    check('?value selects an option of an *each, also when it is added later', eachFirst, eachBefore, missing, each.value === 'c')
 
     // Classes and styles
 

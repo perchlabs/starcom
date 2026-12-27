@@ -53,6 +53,9 @@ export const createElement = document.createElement.bind(document)
 
 export const safeNodeName = (node: Node) => node.nodeName.toLowerCase()
 
+// The name of the component which an element is, also for `<p is="my-component">`.
+export const componentName = (el: Element) => getAttr(el, 'is') ?? safeNodeName(el)
+
 export const ObjectEntriesEach = <T>(
   obj: Record<string, T>,
   each: (entry: [k: string, v: T]) => void,

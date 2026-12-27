@@ -45,6 +45,8 @@
   <test-pass-counter class="counter" ?count="given" @count="given = $event.count"></test-pass-counter>
   <!-- These are defined later. -->
   <test-pass-late ?items ?title="label" ?aria-label="label"></test-pass-late>
+  <p is="test-pass-extends" ?items></p>
+  <test-pass-foreign ?label ?constructor="label"></test-pass-foreign>
   <div class="place"></div>
 </div>
 
@@ -134,8 +136,27 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
     await wait()
     check('It follows later changes', late.items === $data.items)
 
+    // `is` elements are looked up by that name.  Safari does not have them.
+    const place = find('.place')
+    define('test-pass-extends', `<param +extends="p" $items>
+      <script>export default class extends HTMLParagraphElement { connectedCallback() { this.first = this.$data.items } }<\/script>`)
+    await wait()
+    const custom = find('p[is]')
+    const name = 'test-pass-extends'
+    const canExtend = document.createElement('p', {is: name}) instanceof customElements.get(name)
+    check('A customized built-in element gets the value too, where the browser supports it',
+      !canExtend || custom.first === $data.items && !custom.hasAttribute('items'))
+
+    // A custom element which is not from Starcom.
+    if (!customElements.get('test-pass-foreign')) {
+      customElements.define('test-pass-foreign', class extends HTMLElement {})
+    }
+    await wait()
+    check('An element of another library gets attributes, also when it is defined later',
+      find('test-pass-foreign').getAttribute('label') === 'a', find('test-pass-foreign').getAttribute('constructor') === 'a')
+
     const parent = document.createElement('test-pass-parent')
-    find('.place').append(parent)
+    place.append(parent)
     define('test-pass-parent', `
       <meta $given=5>
       <test-pass-counter class="given" ?count="given" @count="given = $event.count"></test-pass-counter>
