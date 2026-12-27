@@ -84,7 +84,6 @@
   </p>
   <p class="fetch-quiet"><meta *get="/content.html" *then |test-done="'done'"></p>
   <p class="fetch-effect"><meta *get="/content.html" *then ()="finished++"></p>
-  <p class="fetch-print"><meta *get="/content.html"></p>
   <meta @|test-fetch="fetches = [...fetches, $msg]">
   <meta @|test-error="failures = [...failures, $msg]">
   <b class="done" %|test-done></b>
@@ -234,7 +233,6 @@
     const metaBlocks = $data.failures.join() === '404' && !get('.fetch-blocks').children.length
     const metaQuiet = has('.done', 'done') && $data.finished === 1 &&
       has('.fetch-quiet', '') && has('.fetch-effect', '')
-    const metaPrint = get('.fetch-print').textContent.trim() === 'abcdef'
     const fetched = inTarget('.fetched') === 'abcdef' && !get('.fetch')?.textContent.trim()
 
     $data.testing = false
@@ -261,7 +259,6 @@
       ['A <meta> sends its fetch result, and leaves no element', metaFetch],
       ['A *catch on a <meta> sends the error of a fetch', metaBlocks],
       ['A <meta> with an empty *then does not print its result', metaQuiet],
-      ['A fetch on a <meta> without other directives prints in its place', metaPrint],
       ['An unnamed value sends a fetch result, and prints nothing itself', fetched],
     ]
   }

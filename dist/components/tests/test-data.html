@@ -1,8 +1,7 @@
 <!--
-  Each kind of component data: parameters, local, synchronized, persistent and calculated.  The checks
-  have their own counters.  To try it by hand, use the two counters:
-  only the synchronized and the persistent number change in both, and the persistent one is still there
-  after a reload.
+  Each kind of component data: local, synchronized, persistent and calculated.  To try it by hand, use the two
+  counters: only the synchronized and the persistent number change in both, and the persistent one is still
+  there after a reload.
 -->
 <template *com="test-data-counter">
   <param $name="'counter'">
@@ -102,61 +101,13 @@
   </script>
 </template>
 
-<!-- A function is a variable like any other. -->
-<template *com="test-data-function">
-  <meta $price=2 $format="v => v.toFixed(1)">
-  <b %="format(price)"></b>
-  <i %="describe()"></i>
-  <button @click="format = v => `$${v}`; describe = () => 'new'"></button>
-
-  <script>
-    export default class extends HTMLElement {
-      describe() { return this.localName }
-    }
-  </script>
-</template>
-
-<!-- Variables of nested scopes, where the nearest one of a name is used. -->
-<template *com="test-data-scopes">
-  <meta $far=1 $same="'outer'" $rows="[1, 2]">
-  <p $near=1 $same="'inner'">
-    <button @click="far = 5; near = 6; same = 'changed'" %="[far, near, same].join()"></button>
-    <i *each="row in rows" +key="`${row}${far}`" $own="row * 10" %="[far, near, row, own].join()"></i>
-  </p>
-  <b %="[far, same, typeof near].join()"></b>
-</template>
-
-<!-- An effect on the element of a *use.  Only the current element runs it. -->
-<template *com="test-data-use">
-  <meta $which="'test-data-reader'" $value=0>
-  <template *use="which" ()="count(value)"></template>
-
-  <script>
-    export default class extends HTMLElement {
-      count() { this.calls = (this.calls ?? 0) + 1 }
-    }
-  </script>
-</template>
-
-<!-- A name with a digit in its first part. -->
-<template *com="test1-digit">
-  <meta $started=true>
-</template>
-
 <!-- For the checks.  Removed when they are done. -->
-<meta $testing=true $given=5 $reader="'test-data-reader'">
+<meta $testing=true $reader="'test-data-reader'">
 <div *if="testing" hidden>
-  <test-data-counter class="bound" ?count="given" @count="given = $event.count"></test-data-counter>
-  <test-data-counter class="plain" name="plain" count="3"></test-data-counter>
+  <test-data-counter class="one"></test-data-counter>
+  <test-data-counter class="two"></test-data-counter>
   <template *use="reader" class="reader"></template>
-  <test-data-function></test-data-function>
-  <test-data-scopes></test-data-scopes>
-  <test-data-use></test-data-use>
-  <test1-digit></test1-digit>
 </div>
-
-<!-- The component for this is defined after its element is added. -->
-<div class="late" hidden></div>
 
 <h4>Try it</h4>
 <meta $outer=5>
@@ -169,23 +120,14 @@ Outside it is <b %outer></b>
 </div>
 
 <script>
-  const DELAY = 200
-
-  const LATE = 'test-data-late'
-  const LATE_CONTENT = `
-    <meta $given=5>
-    <test-data-counter class="given" ?count="given" @count="given = $event.count"></test-data-counter>
-    <test-data-counter class="below" ?count="below"></test-data-counter>
-    <meta $below=7>
-  `
-
-  const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
 
   export async function run() {
-    const {$data} = this
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
     await wait()
-    const bound = this.$querySelector('.bound')
-    const plain = this.$querySelector('.plain')
+    const one = this.$querySelector('.one')
+    const two = this.$querySelector('.two')
 
     const read = (el, row) => Number(el.$querySelector(`.${row} > b`).textContent)
     const press = async (el, row, sign) => {
@@ -193,116 +135,47 @@ Outside it is <b %outer></b>
       ;(sign === '+' ? more : less).click()
       await wait()
     }
-    const saved = () => Number(localStorage.getItem('*com-test-data-counter-persist'))
+    const saved = name => Number(localStorage.getItem(`*com-${name}`))
 
-    const title = el => el.$querySelector('h5').textContent
-    const params = title(plain) === 'plain' && plain.count === 3 && read(plain, 'count') === 3
-    const defaults = title(bound) === 'counter' && this.$querySelector('.counters > :last-child').count === 0
+    await press(one, 'count', '+')
+    const countUp = read(one, 'count') === 1 && one.count === 1
+    await press(one, 'count', '-')
+    check('A parameter can be changed like other data', countUp, read(one, 'count') === 0, one.count === 0)
 
-    const givenFirst = read(bound, 'count') === 5
-    $data.given = 10
-    await wait()
-    const given = givenFirst && read(bound, 'count') === 10
-
-    await press(bound, 'count', '+')
-    const eventUp = $data.given === 11 && read(bound, 'count') === 11
-    await press(bound, 'count', '-')
-    const event = eventUp && $data.given === 10 && read(bound, 'count') === 10
-
-    plain.count = '7.2'
-    await wait()
-    const property = plain.count === 7 && read(plain, 'count') === 7
-
-    await press(plain, 'local', '+')
-    const localUp = read(plain, 'local') === 1 && read(bound, 'local') === 0
-    await press(bound, 'local', '-')
-    const local = localUp && read(plain, 'local') === 1 && read(bound, 'local') === -1
+    await press(one, 'local', '+')
+    const localUp = read(one, 'local') === 1 && read(two, 'local') === 0
+    await press(two, 'local', '-')
+    check('Local data belongs to one component', localUp, read(one, 'local') === 1, read(two, 'local') === -1)
 
     // These are shared with the counters below, so they are put back.
-    const share = read(plain, 'share')
-    await press(plain, 'share', '+')
-    const shareUp = read(plain, 'share') === share + 1 && read(bound, 'share') === share + 1
-    const total = ['count', 'local', 'share', 'persist'].reduce((sum, row) => sum + read(plain, row), 0)
-    const calculated = read(plain, 'total') === total
-    await press(bound, 'share', '-')
-    const synchronized = shareUp && read(plain, 'share') === share && read(bound, 'share') === share
+    const share = read(one, 'share')
+    await press(one, 'share', '+')
+    const shareUp = read(one, 'share') === share + 1 && read(two, 'share') === share + 1
+    const sum = ['count', 'local', 'share', 'persist'].reduce((sum, row) => sum + read(one, row), 0)
+    check('.calc data follows the data it uses', read(one, 'total') === sum)
+    await press(two, 'share', '-')
+    check('.sync data is the same in every component with the same name',
+      shareUp, read(one, 'share') === share, read(two, 'share') === share)
 
-    const persist = read(plain, 'persist')
-    await press(plain, 'persist', '+')
-    const persistUp = read(bound, 'persist') === persist + 1 && saved() === persist + 1
-    await press(bound, 'persist', '-')
-    const persistent = persistUp && read(plain, 'persist') === persist && saved() === persist
+    const key = 'test-data-counter-persist'
+    const persist = read(one, 'persist')
+    await press(one, 'persist', '+')
+    const persistUp = read(two, 'persist') === persist + 1 && saved(key) === persist + 1
+    await press(two, 'persist', '-')
+    check('.save data is too, and is written to the local storage',
+      persistUp, read(one, 'persist') === persist, saved(key) === persist)
 
     const reader = this.$querySelector('.reader')
     reader.$data.value++
     await wait()
-    const kept = reader.isConnected
+    check('A component which reads its data when it starts is not replaced when that changes', reader.isConnected)
     const next = 1 - reader.$data.saved
     reader.$data.saved = next
     await wait()
-    const stillSaves = localStorage.getItem('*com-test-data-reader-saved') === `${next}`
+    check('Such a component inside an *if still saves its .save data', saved('test-data-reader-saved') === next)
 
-    const late = document.createElement(LATE)
-    this.$querySelector('.late').append(late)
-    if (!customElements.get(LATE)) {
-      const template = document.createElement('template')
-      template.setAttribute('*com', LATE)
-      template.innerHTML = LATE_CONTENT
-      document.body.append(template)
-    }
-    await wait()
-    const lateGiven = late.$data?.given === 5 && late.$querySelector('.given').count === 5
-    const below = late.$querySelector?.('.below').count === 7
-    late.remove()
-
-    const functions = this.$querySelector('test-data-function')
-    const shown = () => ['b', 'i'].map(name => functions.$querySelector(name).textContent).join()
-    const called = shown() === '2.0,test-data-function'
-    functions.$querySelector('button').click()
-    await wait()
-    const replaced = called && shown() === '$2,new'
-
-    const scopes = this.$querySelector('test-data-scopes')
-    const texts = () => [...scopes.$querySelectorAll('button, i, b')].map(el => el.textContent).join(' ')
-    const found = texts() === '1,1,inner 1,1,1,10 1,1,2,20 1,outer,undefined'
-    scopes.$querySelector('button').click()
-    await wait()
-    const changed = texts() === '5,6,changed 5,6,1,10 5,6,2,20 5,outer,undefined'
-
-    const use = this.$querySelector('test-data-use')
-    for (const name of ['test-data-function', 'test-data-reader', 'test-data-function']) {
-      use.$data.which = name
-      await wait()
-    }
-    const calls = use.calls
-    use.$data.value++
-    await wait()
-    const usedOnce = use.calls === calls + 1 && use.$querySelectorAll('test-data-function').length === 1
-
-    const digit = this.$querySelector('test1-digit').$data?.started === true
-
-    $data.testing = false
-
-    return [
-      ['Attributes set the parameters, and .int makes a number', params],
-      ['A parameter without an attribute has its default value', defaults],
-      ['A parameter follows the value which is passed with ?', given],
-      ['An event passes the value back out', event],
-      ['A parameter is a property of the element', property],
-      ['Local data belongs to one component', local],
-      ['.sync data is the same in every component with the same name', synchronized],
-      ['.save data is too, and is written to the local storage', persistent],
-      ['.calc data follows the data it uses', calculated],
-      ['A component which reads its data when it starts is not replaced when that changes', kept],
-      ['Such a component inside an *if still saves its .save data', stillSaves],
-      ['A component has the value which is passed with ? when its effects start', lateGiven],
-      ['A value which is passed with ? can be declared further down', below],
-      ['Replacing a function updates what uses it', replaced],
-      ['A nested scope finds the nearest variable of a name', found],
-      ['Setting a variable in a nested scope changes the one which it finds', changed],
-      ['An effect on the element of a *use only runs for the current element', usedOnce],
-      ['A component name may have a digit in its first part', digit],
-    ]
+    this.$data.testing = false
+    return checks
   }
 </script>
 

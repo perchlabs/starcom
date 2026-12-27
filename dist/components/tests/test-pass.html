@@ -1,0 +1,178 @@
+<!--
+  Passing values to a component with `?`, and getting them back.  A parameter receives the value itself, such as
+  an array.  To try it by hand, add items, count and use the shared numbers.
+-->
+<template *com="test-pass-target">
+  <param $items="[]" $label="'none'" $long-name $save $size.int=0 $ratio.num $points.json="[]" $open.flag>
+  <b %="items.length"></b>
+  <button @click="save('saved')">Save</button>
+</template>
+
+<!-- Tells the outside about each change with an event. -->
+<template *com="test-pass-counter">
+  <param $count.int=0>
+  <button @click="count++" %count></button>
+
+  <script>
+    class CountEvent extends Event {
+      constructor(count) {
+        super('count')
+        this.count = count
+      }
+    }
+
+    export function connectedCallback() {
+      this.$effect(() => {
+        this.dispatchEvent(new CountEvent(this.$data.count))
+      })
+    }
+  </script>
+</template>
+
+<!-- Changes the data of another component, which it is given as an object or as a signal. -->
+<template *com="test-pass-share">
+  <param $store $cell>
+  <button class="store" @click="store.shared++" %="store.shared"></button>
+  <button class="cell" @click="cell(cell() + 1)" %="cell()"></button>
+</template>
+
+<meta $testing=true $items="[1, 2]" $label="'a'" $long-name="'long'" $size=2 $yes=true $no=false
+  $told="''" $save="v => told = v" $given=5 $outer=5 $shared=1 $cell>
+<div *if="testing" hidden>
+  <test-pass-target class="target" ?items ?label ?long-name ?size ?save ?open="yes" ?ratio="'1.75'" ?points="items"></test-pass-target>
+  <test-pass-target class="no" ?open="no"></test-pass-target>
+  <test-pass-target class="string" ?open="'false'"></test-pass-target>
+  <test-pass-counter class="counter" ?count="given" @count="given = $event.count"></test-pass-counter>
+  <!-- These are defined later. -->
+  <test-pass-late ?items ?title="label" ?aria-label="label"></test-pass-late>
+  <div class="place"></div>
+</div>
+
+<h4>Try it</h4>
+<button @click="items = [...items, 0]">Add an item</button>
+<test-pass-target ?items ?save></test-pass-target>
+<p>
+  <test-pass-counter ?count="outer" @count="outer = $event.count"></test-pass-counter>
+  Outside it is <b %outer></b>
+</p>
+<test-pass-share *if="cell" class="share" ?store="$data" ?cell></test-pass-share>
+Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  // Define a component after its element was added.  Only the first run can do this.
+  const define = (name, html) => {
+    if (!customElements.get(name)) {
+      const template = document.createElement('template')
+      template.setAttribute('*com', name)
+      template.innerHTML = html
+      document.body.append(template)
+    }
+  }
+
+  export function connectedCallback() {
+    this.$data.cell ??= this.$signal(1)
+  }
+
+  export async function run() {
+    const {$data} = this
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const find = selector => this.$querySelector(selector)
+    const text = (el, selector) => el.$querySelector(selector).textContent
+    await wait()
+
+    // Values
+
+    const target = find('.target')
+    check('A parameter receives the same array, also with .json',
+      target.items === $data.items, target.points === $data.items, text(target, 'b') === '2')
+    check('Other values are passed as they are, also with the short form',
+      target.size === 2, target.label === 'a', target.longName === 'long')
+    check('Text is converted by the modifier', target.ratio === 1.75)
+    check('A flag can be passed as true and false, but the text "false" is true',
+      target.open === true, find('.no').open === false, find('.string').open === true)
+    check('It does not write the attribute',
+      ['items', 'label', 'long-name', 'size', 'save', 'open', 'ratio', 'points'].every(name => !target.hasAttribute(name)))
+    target.$querySelector('button').click()
+    check('A function can be passed and called', $data.told === 'saved')
+
+    // Changes
+
+    $data.items.push(3)
+    this.$trigger(() => $data.items)
+    await wait()
+    check('$trigger also updates a component which was given the array', text(target, 'b') === '3')
+    $data.label = undefined
+    $data.items = [1]
+    $data.yes = false
+    await wait()
+    check('A changed value is passed again, and undefined gives the default',
+      text(target, 'b') === '1', target.label === 'none', target.open === false)
+    $data.label = 'a'
+
+    const counter = find('.counter')
+    const first = counter.count === 5
+    $data.given = 10
+    await wait()
+    const followed = counter.count === 10
+    counter.$querySelector('button').click()
+    await wait()
+    check('An event passes the value back out', first, followed, $data.given === 11, text(counter, 'button') === '11')
+
+    // Components which are defined later
+
+    define('test-pass-late', `<param $items $title>
+      <script>export function connectedCallback() { this.first = [this.$data.items, this.$data.title] }<\/script>`)
+    await wait()
+    const late = find('test-pass-late')
+    check('A component which loads later has the values when it starts',
+      late.first?.[0] === $data.items, late.first?.[1] === 'a', !late.hasAttribute('title'))
+    check('Its other attributes are set once it is loaded', late.getAttribute('aria-label') === 'a')
+    $data.items = [4, 5]
+    await wait()
+    check('It follows later changes', late.items === $data.items)
+
+    const parent = document.createElement('test-pass-parent')
+    find('.place').append(parent)
+    define('test-pass-parent', `
+      <meta $given=5>
+      <test-pass-counter class="given" ?count="given" @count="given = $event.count"></test-pass-counter>
+      <test-pass-counter class="below" ?count="below"></test-pass-counter>
+      <meta $below=7>`)
+    await wait()
+    check('A component has the passed value when its effects start, and not its default first',
+      parent.$data?.given === 5, parent.$querySelector?.('.given').count === 5)
+    check('A value can be declared further down', parent.$querySelector?.('.below').count === 7)
+
+    // Sharing
+
+    const share = find('.share')
+    share.$querySelector('.store').click()
+    await wait()
+    const storeUp = $data.shared === 2 && text(share, '.store') === '2'
+    $data.shared = 1
+    await wait()
+    check('A component can change the data of another one through its $data', storeUp, text(share, '.store') === '1')
+
+    share.$querySelector('.cell').click()
+    await wait()
+    const cellUp = $data.cell() === 2 && find('b.cell').textContent === '2'
+    $data.cell(1)
+    await wait()
+    check('A signal can be passed and changed on both sides', cellUp, text(share, '.cell') === '1')
+
+    $data.testing = false
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

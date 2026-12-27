@@ -1,0 +1,135 @@
+<!--
+  A parameter with `.reflect` also writes its value to its attribute, such as for a CSS selector.  To try it by
+  hand, click both buttons: only the first component gets an outline while it is open.
+-->
+<template *com="test-reflect-on">
+  <param $open.flag.reflect $size.int.reflect=1 $ratio.num.reflect=0.5 $long-name.reflect="'none'">
+  <param $shape.json.reflect="{a: 1}" $item.reflect="'text'">
+  <button @click="open = !open" %="`${open}`"></button>
+</template>
+
+<template *com="test-reflect-off">
+  <param $open.flag $size.int=1>
+  <button @click="open = !open; size++" %="`${open}`"></button>
+</template>
+
+<meta $yes=true $no=false $name="'a'" $object="{a: 1}">
+<div hidden>
+  <test-reflect-on class="default"></test-reflect-on>
+  <test-reflect-on class="text" open="false" size="2.6" shape='{ "a": [2] }'></test-reflect-on>
+  <test-reflect-on class="yes" ?open="yes"></test-reflect-on>
+  <test-reflect-on class="no" ?open="no"></test-reflect-on>
+  <test-reflect-on class="passed" ?long-name="name" ?item="object"></test-reflect-on>
+  <test-reflect-off class="off" open></test-reflect-off>
+  <div class="place"></div>
+</div>
+
+<h4>Try it</h4>
+<test-reflect-on></test-reflect-on>
+<test-reflect-off></test-reflect-off>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  export async function run() {
+    const {$data} = this
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const find = name => this.$querySelector(`.${name}`)
+    const attr = (el, name = 'open') => el.getAttribute(name)
+    const click = async el => {
+      el.$querySelector('button').click()
+      await wait()
+    }
+    await wait()
+
+    const preset = find('default')
+    const text = find('text')
+    const passed = find('passed')
+
+    check('Defaults are written to the attribute',
+      attr(preset, 'size') === '1', attr(preset, 'ratio') === '0.5', attr(preset, 'long-name') === 'none',
+      attr(preset, 'shape') === '{"a":1}')
+    check('A true flag is an empty attribute, and a false one has none',
+      attr(find('yes')) === '', attr(find('no')) === null, attr(preset) === null)
+    check('An attribute is replaced by its converted value',
+      text.open === true, attr(text) === '', attr(text, 'size') === '3', attr(text, 'shape') === '{"a":[2]}')
+
+    const isSelected = name => find(name).matches('[open]')
+    const before = isSelected('yes') && !isSelected('no')
+    $data.yes = false
+    $data.no = true
+    await wait()
+    check('The attribute follows a value which is passed with ?', before, !isSelected('yes'), isSelected('no'))
+
+    await click(preset)
+    const opened = preset.open === true && attr(preset) === ''
+    await click(preset)
+    check('It follows changes from inside the component', opened, preset.open === false, attr(preset) === null)
+
+    preset.size = '2.6'
+    preset.ratio = '-2.5'
+    await wait()
+    check('It follows a property', attr(preset, 'size') === '3', attr(preset, 'ratio') === '-2.5')
+
+    text.setAttribute('size', '8')
+    text.removeAttribute('open')
+    preset.removeAttribute('ratio')
+    await wait()
+    check('Changing the attribute still sets the parameter',
+      text.size === 8, text.open === false, text.$querySelector('button').textContent === 'false',
+      preset.ratio === 0.5)
+
+    const nameBefore = attr(passed, 'long-name') === 'a'
+    $data.name = null
+    await wait()
+    check('Passing null writes the default', nameBefore, passed.longName === 'none', attr(passed, 'long-name') === 'none')
+    check('An object stays an object, although its attribute is text', passed.item === $data.object, passed.hasAttribute('item'))
+
+    const {shape} = text
+    shape.a.push(3)
+    text.shape = shape
+    await wait()
+    const inPlace = attr(text, 'shape') === '{"a":[2,3]}' && text.shape === shape
+    text.setAttribute('shape', '{"a": 9}')
+    await wait()
+    check('.json also writes an object which was changed in place, and keeps the object', inPlace)
+    check('.json parses a changed attribute', text.shape.a === 9)
+
+    const off = find('off')
+    await click(off)
+    check('Without .reflect the attributes stay as they are',
+      off.open === false, off.size === 2, attr(off) === '', !off.hasAttribute('size'))
+
+    const early = document.createElement('test-reflect-on')
+    early.open = true
+    early.size = 4
+    const untouched = !early.hasAttribute('open') && !early.hasAttribute('size')
+    find('place').append(early)
+    await wait()
+    const written = untouched && attr(early) === '' && attr(early, 'size') === '4'
+    check('Properties set before it is in the page are written when it connects', written)
+    early.remove()
+    await wait()
+    early.open = false
+    find('place').append(early)
+    await wait()
+    check('Changes made while it is out of the page are written when it is put back',
+      written, early.open === false, attr(early) === null)
+    early.remove()
+
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+  [open] {
+    outline: 2px solid;
+  }
+</style>

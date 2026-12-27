@@ -1,0 +1,207 @@
+<!--
+  The ways to set up a component with `<template *com>`, from an empty one to one with a class, and what its
+  script can give to the template.
+-->
+<template *com="test-define-empty"></template>
+
+<template *com="test-define-html"><b>Only HTML</b></template>
+
+<template *com="test-define-style">
+  <b>Styled</b>
+  <style>
+    b { color: green; }
+  </style>
+</template>
+
+<template *com="test-define-data">
+  <param $step.int=1>
+  <meta $count=0>
+  <button @click="count += step" %count></button>
+</template>
+
+<!-- Only a script. -->
+<template *com="test-define-script">
+  <script>
+    export function connectedCallback() {
+      this.textContent = 'connected'
+    }
+  </script>
+</template>
+
+<!-- Exported functions can be used in the template, and are methods of the element. -->
+<template *com="test-define-functions">
+  <b %="double(4)"></b>
+  <i %="tag()"></i>
+  <script>
+    export const double = n => n * 2
+
+    export function tag() {
+      return this.localName
+    }
+  </script>
+</template>
+
+<template *com="test-define-class">
+  <b %="greet('you')"></b>
+  <script>
+    export default class extends HTMLElement {
+      greeting = 'Hello'
+
+      greet(name) {
+        return `${this.greeting} ${name}`
+      }
+
+      connectedCallback() {
+        this.connected = true
+      }
+    }
+  </script>
+</template>
+
+<!-- A class and functions together. -->
+<template *com="test-define-both">
+  <b %="fromClass() + fromFunction()"></b>
+  <script>
+    export function fromFunction() {
+      return 'b'
+    }
+
+    export function connectedCallback() {
+      this.calls = ['connected']
+    }
+
+    export default class extends HTMLElement {
+      fromClass() {
+        return 'a'
+      }
+
+      disconnectedCallback() {
+        this.calls.push('disconnected')
+      }
+    }
+  </script>
+</template>
+
+<!-- The path of a file, as a server can do.  It gives the name, and is not loaded. -->
+<template *com="/no-such-folder/test-define-path.html"><b>From a path</b></template>
+
+<!-- A name with a digit in its first part, and one with capitals. -->
+<template *com="test1-digit"><b>Digit</b></template>
+<template *com="Test-Define-Capitals"><b>Capitals</b></template>
+
+<div class="place" hidden></div>
+
+<!-- Without a name, the template is replaced by its element. -->
+<div class="unnamed" hidden>
+  <template *com>
+    <b %="hello()"></b>
+    <script>
+      export const hello = () => 'Unnamed'
+    </script>
+  </template>
+  <template *com><i>Same</i></template>
+  <template *com><i>Same</i></template>
+</div>
+
+<p>There is nothing to try by hand.</p>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  // A custom element cannot be undefined again, so each run uses a new name.
+  let runs = 0
+
+  export async function run() {
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const place = this.$querySelector('.place')
+    const add = async name => {
+      const el = document.createElement(name)
+      place.append(el)
+      await wait()
+      return el
+    }
+    const text = (el, selector) => el?.$querySelector?.(selector)?.textContent
+    const isDefined = el => el.matches(':defined')
+
+    // Content
+
+    const empty = await add('test-define-empty')
+    check('An empty template defines a component', isDefined(empty), empty._root?.childNodes.length === 0)
+    check('A template can have only HTML', text(await add('test-define-html'), 'b') === 'Only HTML')
+
+    const styled = await add('test-define-style')
+    const outside = document.createElement('b')
+    place.append(outside)
+    check('A style only applies inside the component',
+      getComputedStyle(styled.$querySelector('b')).color === 'rgb(0, 128, 0)',
+      getComputedStyle(outside).color !== 'rgb(0, 128, 0)')
+
+    const one = await add('test-define-data')
+    const two = await add('test-define-data')
+    two.step = 5
+    one.$querySelector('button').click()
+    two.$querySelector('button').click()
+    await wait()
+    check('Each element has its own content, data and parameters', text(one, 'button') === '1', text(two, 'button') === '5')
+
+    // Scripts
+
+    check('A template can have only a script', (await add('test-define-script')).textContent === 'connected')
+
+    const functions = await add('test-define-functions')
+    check('The template can use exported functions', text(functions, 'b') === '8')
+    check('They are methods, with the element as `this`',
+      text(functions, 'i') === 'test-define-functions', functions.tag() === 'test-define-functions')
+
+    const withClass = await add('test-define-class')
+    check('An exported class is the class of the element, and the template can use its methods',
+      withClass.connected, withClass.greet('me') === 'Hello me', text(withClass, 'b') === 'Hello you')
+
+    const both = await add('test-define-both')
+    both.remove()
+    await wait()
+    check('A class and functions can be exported together',
+      text(both, 'b') === 'ab', both.calls?.join() === 'connected,disconnected')
+
+    // Names
+
+    const path = await add('test-define-path')
+    check('A path gives the name of the component',
+      text(path, 'b') === 'From a path', path.constructor.def?.path.endsWith('/no-such-folder/test-define-path.html'))
+    check('A name may have capitals, and a digit in its first part',
+      text(await add('test-define-capitals'), 'b') === 'Capitals', text(await add('test1-digit'), 'b') === 'Digit')
+
+    const unnamed = [...this.$querySelector('.unnamed').children]
+    check('Without a name, the template is replaced by its element',
+      unnamed.length === 3, unnamed.every(el => /^starcom-/.test(el.localName)), text(unnamed[0], 'b') === 'Unnamed')
+    check('Unnamed templates with the same content share one component',
+      unnamed[1]?.localName === unnamed[2]?.localName, unnamed[0]?.localName !== unnamed[1]?.localName,
+      text(unnamed[2], 'i') === 'Same')
+
+    // Templates which are added to the page later
+
+    const addTemplate = async name => {
+      const template = document.createElement('template')
+      template.setAttribute('*com', name)
+      template.innerHTML = `<b>Later ${runs}</b>`
+      document.body.append(template)
+      await wait()
+    }
+    const name = `test-define-${++runs}`
+    const later = await add(name)
+    const waits = !isDefined(later)
+    await addTemplate(name)
+    check('An element waits for a template which is added later', waits, isDefined(later), text(later, 'b') === `Later ${runs}`)
+
+    await addTemplate('')
+    const app = document.body.lastElementChild
+    check('An unnamed template which is added later runs at once',
+      /^starcom-/.test(app.localName), text(app, 'b') === `Later ${runs}`)
+    if (/^starcom-/.test(app.localName)) {
+      app.remove()
+    }
+
+    return checks
+  }
+</script>

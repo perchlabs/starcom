@@ -1,0 +1,99 @@
+<!--
+  `?` on an ordinary element, or for a name which is not a parameter of a component.  It sets an attribute, with
+  special cases for `class`, `style`, `aria-` and the value of a form control.
+-->
+<template *com="test-attribute-plain"></template>
+
+<meta $text="'a'" $zero=0 $yes=true $no=false $none="null" $typed="'one'" $checked=false $pick="'b'" $size=3
+  $classes="{on: true, off: false}" $styles="{'--myVar': 3, fontWeight: 400, color: null}">
+<div hidden>
+  <a class="names" ?href="text" ?data-id="zero" ?title="''" ?hidden="yes" ?download="no" ?rel="none"></a>
+  <test-attribute-plain ?aria-label="text" ?data-id="text"></test-attribute-plain>
+  <button class="aria" ?aria-expanded="no" ?aria-current="typed" ?disabled="no"></button>
+
+  <input class="text" ?value="typed">
+  <input class="check" type="checkbox" ?checked>
+  <textarea ?value="typed"></textarea>
+  <select ?value="pick"><option>a</option><option>b</option></select>
+  <input class="range" type="range" ?max="500" ?value="300">
+
+  <i id="classes" class="fixed" ?class="classes"></i>
+  <svg class="fixed" ?class="text"></svg>
+  <i class="styles" style="margin: 1px" ?style="styles"></i>
+</div>
+
+<p>There is nothing to try by hand.</p>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  export async function run() {
+    const {$data} = this
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const find = selector => this.$querySelector(selector)
+    const attrs = (selector, ...names) => names.map(name => find(selector).getAttribute(name))
+    await wait()
+
+    // Attributes
+
+    check('A value is written as text, also 0 and an empty text', attrs('.names', 'href', 'data-id', 'title').join('|') === 'a|0|')
+    check('true is an empty attribute', attrs('.names', 'hidden')[0] === '')
+    check('false, null and undefined have no attribute',
+      ...attrs('.names', 'download', 'rel').map(value => value === null), attrs('.aria', 'disabled')[0] === null)
+    check('A component gets an attribute for a name which is not a parameter',
+      attrs('test-attribute-plain', 'aria-label', 'data-id').join() === 'a,a')
+
+    const ariaBefore = attrs('.aria', 'aria-expanded', 'aria-current').join() === 'false,one'
+    $data.no = true
+    $data.typed = null
+    await wait()
+    check('An aria- attribute is written as true or false, and null removes it',
+      ariaBefore, attrs('.aria', 'aria-expanded')[0] === 'true', attrs('.aria', 'aria-current')[0] === null)
+    check('Another attribute is added when its value becomes true', attrs('.aria', 'disabled')[0] === '')
+
+    // Form controls, which the user has changed
+
+    const input = find('.text')
+    const area = find('textarea')
+    const select = find('select')
+    const box = find('.check')
+    const picked = select.value === 'b' && find('.range').value === '300'
+    const emptied = input.value === '' && area.value === ''
+    input.value = area.value = 'edited'
+    select.value = 'b'
+    box.click()
+    box.click()
+    $data.typed = 'two'
+    $data.pick = 'a'
+    $data.checked = true
+    await wait()
+    check('?value sets a text, a selection and a range', picked, emptied)
+    check('?value and ?checked update a control which was edited',
+      input.value === 'two', area.value === 'two', select.value === 'a', box.checked)
+
+    // Classes and styles
+
+    const classes = find('#classes')
+    const objectClasses = classes.className === 'fixed on'
+    $data.classes = 'one two'
+    await wait()
+    const textClasses = classes.className === 'fixed one two'
+    $data.classes = {off: true}
+    await wait()
+    check('?class adds the names of an object or a text to its own classes',
+      objectClasses, textClasses, classes.className === 'fixed off')
+    check('?class works on an SVG element', attrs('svg', 'class')[0] === 'fixed a')
+
+    const {style} = find('.styles')
+    check('?style keeps the capitals of a CSS variable and converts other names',
+      style.getPropertyValue('--myVar') === '3', style.getPropertyValue('--my-var') === '', style.fontWeight === '400')
+    const own = style.marginTop === '1px' && style.color === ''
+    $data.styles = 'color: red'
+    await wait()
+    check('?style keeps the own styles, and replaces the ones it has set',
+      own, style.marginTop === '1px', style.color === 'red', style.fontWeight === '')
+
+    return checks
+  }
+</script>

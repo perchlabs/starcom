@@ -1,0 +1,88 @@
+<!--
+  Which variable a name refers to: the nearest one of the scopes around it.  A function is a variable like any
+  other.
+-->
+<template *com="test-scope-function">
+  <meta $price=2 $format="v => v.toFixed(1)">
+  <b %="format(price)"></b>
+  <i %="describe()"></i>
+  <button @click="format = v => `$${v}`; describe = () => 'new'"></button>
+
+  <script>
+    export default class extends HTMLElement {
+      describe() { return this.localName }
+    }
+  </script>
+</template>
+
+<template *com="test-scope-nested">
+  <meta $far=1 $same="'outer'" $rows="[1, 2]">
+  <p $near=1 $same="'inner'">
+    <button @click="far = 5; near = 6; same = 'changed'" %="[far, near, same].join()"></button>
+    <i *each="row in rows" +key="`${row}${far}`" $own="row * 10" %="[far, near, row, own].join()"></i>
+  </p>
+  <b %="[far, same, typeof near].join()"></b>
+</template>
+
+<template *com="test-scope-empty"></template>
+
+<!-- An effect on the element of a *use.  Only the current element runs it. -->
+<template *com="test-scope-use">
+  <meta $which="'test-scope-empty'" $value=0>
+  <template *use="which" ()="count(value)"></template>
+
+  <script>
+    export default class extends HTMLElement {
+      count() { this.calls = (this.calls ?? 0) + 1 }
+    }
+  </script>
+</template>
+
+<div hidden>
+  <test-scope-function></test-scope-function>
+  <test-scope-nested></test-scope-nested>
+  <test-scope-use></test-scope-use>
+</div>
+
+<p>There is nothing to try by hand.</p>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  export async function run() {
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const find = name => this.$querySelector(name)
+    await wait()
+
+    const nested = find('test-scope-nested')
+    const texts = () => [...nested.$querySelectorAll('button, i, b')].map(el => el.textContent).join(' ')
+    check('A nested scope finds the nearest variable of a name',
+      texts() === '1,1,inner 1,1,1,10 1,1,2,20 1,outer,undefined')
+    nested.$querySelector('button').click()
+    await wait()
+    check('Setting a variable in a nested scope changes the one which it finds',
+      texts() === '5,6,changed 5,6,1,10 5,6,2,20 5,outer,undefined')
+
+    const functions = find('test-scope-function')
+    const shown = () => ['b', 'i'].map(name => functions.$querySelector(name).textContent).join()
+    check('Variables and methods can be called', shown() === '2.0,test-scope-function')
+    functions.$querySelector('button').click()
+    await wait()
+    check('Replacing a function updates what uses it', shown() === '$2,new')
+
+    const use = find('test-scope-use')
+    for (const name of ['test-scope-function', 'test-scope-empty', 'test-scope-function']) {
+      use.$data.which = name
+      await wait()
+    }
+    const {calls} = use
+    use.$data.value++
+    await wait()
+    check('An effect on the element of a *use only runs for the current element',
+      use.calls === calls + 1,
+      use.$querySelectorAll('test-scope-function').length === 1)
+
+    return checks
+  }
+</script>

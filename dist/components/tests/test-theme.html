@@ -65,6 +65,13 @@
   </style>
 </template>
 
+<!-- `$--` declares a variable and sets the CSS variable in one step. -->
+<template *com="test-theme-declare">
+  <meta $--main-color="'green'" $--later $--size=3 $--double.calc="() => size * 2" $--label.escape="'a;b'">
+  <button @click="mainColor = 'blue'; later = 'red'; size++" %="[mainColor, size, double].join()"></button>
+  <b $--main-color="'red'"><i %main-color></i></b>
+</template>
+
 <!-- Sets nothing, so it shows what it inherits. -->
 <template *com="test-theme-plain">
   <i></i>
@@ -137,8 +144,8 @@
   <test-theme-fallback></test-theme-fallback>
 </section>
 
-<section class="styles">
-  <b class="box styled" ?style="{'--myVar': size, '--color': color, fontWeight: 400}">green</b>
+<section class="declare">
+  <test-theme-declare></test-theme-declare>
 </section>
 
 <section class="components">
@@ -233,11 +240,28 @@
       fallbackSet,
       fallbackColors() === `${RED}|${RED}`,
       read(fallback, '--with-default') === 'gray')
-    check('?style keeps the capitals of a variable and converts other names',
-      read(find('.styled'), '--myVar') === '3',
-      read(find('.styled'), '--my-var') === '',
-      color('.styled') === 'green',
-      style(find('.styled'), 'fontWeight') === '400')
+
+    // Declared with `$--`
+
+    const declare = find('test-theme-declare')
+    const button = declare.$querySelector('button')
+    const declared = (...names) => names.map(name => read(declare, `--${name}`)).join()
+    check('$-- declares a variable and sets the CSS variable of the component',
+      button.textContent === 'green,3,6',
+      declared('main-color', 'later', 'size') === 'green,,3',
+      read(button, '--main-color') === 'green')
+    check('It works with .calc and .escape',
+      declared('double') === '6',
+      declared('label').replace(/\\/g, '') === '"a;b"')
+    check('On an element it only applies there',
+      inside('test-theme-declare', 'b > i', '--main-color') === 'red',
+      declare.$querySelector('b > i').textContent === 'red')
+    button.click()
+    await wait()
+    check('Changing the variable changes the CSS variable',
+      button.textContent === 'blue,4,8',
+      declared('main-color', 'later', 'size', 'double') === 'blue,red,4,8',
+      inside('test-theme-declare', 'b > i', '--main-color') === 'red')
 
     // Components
 

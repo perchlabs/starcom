@@ -1,12 +1,11 @@
 <!--
-  Values which are passed to a component with `?`.  A parameter receives the value itself, such as an array, and
-  only one with `.reflect` also writes it to its attribute.  To try it by hand, add items and share the count.
+  The parameters of a component, which are set with an attribute or a property, and the modifiers which convert
+  their values.  A flag is true whenever its attribute is present, whatever its text is.
 -->
-<template *com="test-param-list">
-  <param $items="[]" $label="'none'" $long-name $save $size.int=0 $open.flag>
-  <b %="items.length"></b>
-  <i %="[label, longName, size, open].join()"></i>
-  <button @click="save('saved')">Save</button>
+<template *com="test-param-types">
+  <param $text="'none'" $plain $long-name="'long'" $items="[]">
+  <param $count.int=1 $ratio.num=0.5 $zero.num $points.json="[]" $open.flag>
+  <b %="[text, count, ratio + 1, points.length, open].join()"></b>
 
   <script>
     export function connectedCallback() {
@@ -15,175 +14,118 @@
   </script>
 </template>
 
-<template *com="test-param-reflect">
-  <param $count.int.reflect=1 $open.flag.reflect $item.reflect="'text'">
-  <button @click="count++; open = !open" %count></button>
-</template>
-
-<!-- Changes the data of another component, which it is given as an object or as a signal. -->
-<template *com="test-param-share">
-  <param $store $cell>
-  <button class="store" @click="store.shared++" %="store.shared"></button>
-  <button class="cell" @click="cell(cell() + 1)" %="cell()"></button>
-</template>
-
-<meta $testing=true $items="[1, 2]" $label="'a'" $long-name="'long'" $size=2 $open=true $told="''" $id="'x'"
-  $typed="'one'" $checked=false $shared=1 $cell $item="{a: 1}" $save="v => told = v">
-<div *if="testing" hidden>
-  <test-param-list class="list" ?items ?label ?long-name ?size ?open ?save ?aria-label="label" ?data-id="id"></test-param-list>
-  <test-param-list class="default"></test-param-list>
-  <test-param-list class="default"></test-param-list>
-  <test-param-reflect class="reflect"></test-param-reflect>
-  <test-param-reflect class="object" ?item></test-param-reflect>
-  <button class="aria" ?aria-expanded="checked" ?aria-current="typed" ?disabled="checked"></button>
-  <input class="text" ?value="typed">
-  <input class="check" type="checkbox" ?checked>
-  <test-param-late ?items ?title="label" ?aria-label="label"></test-param-late>
+<div hidden>
+  <test-param-types class="default"></test-param-types>
+  <test-param-types class="other"></test-param-types>
+  <test-param-types class="given" text="given" long-name="x" count="2.6" ratio="0.25" points='[3, {"b": 5}]' open></test-param-types>
+  <!-- The invalid JSON logs an error. -->
+  <test-param-types class="wrong" count="text" ratio="text" points="[7" open="false"></test-param-types>
+  <div class="place"></div>
 </div>
-<div class="place" hidden></div>
 
 <h4>Try it</h4>
-<button @click="items = [...items, 0]">Add an item</button>
-<test-param-list ?items ?save></test-param-list>
-<test-param-share *if="cell" class="share" ?store="$data" ?cell></test-param-share>
-Outside it is <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
+<meta $yes=true>
+<button @click="yes = !yes">Toggle the flag</button>
+<test-param-types ?open="yes"></test-param-types>
 
 <script>
-  const LATE = 'test-param-late'
   const wait = () => new Promise(resolve => setTimeout(resolve, 100))
 
-  export function connectedCallback() {
-    this.$data.cell ??= this.$signal(1)
-  }
-
   export async function run() {
-    const {$data} = this
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const find = name => this.$querySelector(`.${name}`)
+    const shown = el => el.$querySelector('b').textContent
     await wait()
-    const find = selector => this.$querySelector(selector)
-    const text = (el, selector) => el.$querySelector(selector).textContent
 
-    const list = find('.list')
-    const object = list.items === $data.items && text(list, 'b') === '2'
-    const raw = list.size === 2 && list.open === true && text(list, 'i') === 'a,long,2,true'
-    const noAttributes = ['items', 'label', 'long-name', 'size', 'open', 'save'].every(name => !list.hasAttribute(name))
-    const others = list.getAttribute('aria-label') === 'a' && list.getAttribute('data-id') === 'x'
-    list.$querySelector('button').click()
-    const called = $data.told === 'saved'
+    const preset = find('default')
+    const other = find('other')
+    const given = find('given')
+    const wrong = find('wrong')
 
-    $data.items.push(3)
-    this.$trigger(() => $data.items)
-    await wait()
-    const inPlace = text(list, 'b') === '3'
-    $data.label = undefined
-    $data.items = [1]
-    await wait()
-    const replaced = text(list, 'b') === '1' && list.label === 'none'
-    $data.label = 'a'
+    // Defaults and text
 
-    const [one, two] = this.$querySelectorAll('.default')
-    const ownDefault = Array.isArray(one.items) && one.items !== two.items
+    check('A parameter has its default without an attribute', shown(preset) === 'none,1,1.5,0,false')
+    check('Without a default it is an empty text, or 0 for a number', preset.plain === '', preset.zero === 0)
+    check('Each component has its own default array',
+      Array.isArray(preset.items), preset.items !== other.items, preset.points !== other.points)
+    check('An attribute sets the parameter', shown(given) === 'given,3,1.25,2,true')
+    check('.int rounds to a whole number', given.count === 3)
+    check('A name with a dash is a property in camel case', given.longName === 'x', preset.longName === 'long')
 
-    const reflect = find('.reflect')
-    const attributes = el => ['count', 'open'].map(name => el.getAttribute(name)).join()
-    const first = attributes(reflect) === '1,'  && !reflect.hasAttribute('open')
-    reflect.$querySelector('button').click()
+    given.setAttribute('text', 'changed')
     await wait()
-    const written = first && reflect.getAttribute('count') === '2' && reflect.getAttribute('open') === ''
-    reflect.setAttribute('count', '8')
-    reflect.removeAttribute('open')
+    const attributeChanged = given.text === 'changed' && shown(given).startsWith('changed,')
+    given.removeAttribute('text')
     await wait()
-    const readBack = reflect.count === 8 && reflect.open === false && text(reflect, 'button') === '8'
-    const keptObject = find('.object').item === $data.item
+    check('Changing the attribute changes the parameter, and removing it gives the default',
+      attributeChanged, given.text === 'none')
 
-    const aria = find('.aria')
-    const states = () => ['aria-expanded', 'aria-current', 'disabled'].map(name => aria.getAttribute(name))
-    const ariaFalse = states().join('|') === 'false|one|'  && !aria.disabled
+    given.text = 'property'
+    given.count = '7.2'
+    await wait()
+    check('A parameter is a property of the element, which is converted too',
+      given.count === 7, given.$data.count === 7, shown(given).startsWith('property,7,'))
+    given.text = null
+    const fromNull = given.text === 'none'
+    given.text = 'property'
+    given.text = undefined
+    check('Setting null or undefined gives the default', fromNull, given.text === 'none')
 
-    const input = find('.text')
-    const check = find('.check')
-    input.value = 'edited'
-    check.click()
-    check.click()
-    $data.typed = 'two'
-    $data.checked = true
-    await wait()
-    const form = input.value === 'two' && check.checked
-    $data.typed = null
-    await wait()
-    const ariaStates = ariaFalse && states()[0] === 'true' && states()[1] === null && states()[2] === ''
-    const emptied = form && input.value === ''
+    // Numbers and JSON
 
-    const late = find(LATE)
-    if (!customElements.get(LATE)) {
-      const template = document.createElement('template')
-      template.setAttribute('*com', LATE)
-      template.innerHTML = `<param $items $title>
-        <script>export function connectedCallback() { this.first = [this.$data.items, this.$data.title] }<\/script>`
-      document.body.append(template)
-    }
-    await wait()
-    const lateValue = late.first?.[0] === $data.items && late.first[1] === 'a' && !late.hasAttribute('title')
-    const lateOther = late.getAttribute('aria-label') === 'a'
-    $data.items = [4, 5]
-    await wait()
-    const lateFollows = late.items === $data.items
+    check('.num keeps the decimals', given.ratio === 0.25)
+    check('Text which is not a number gives 0', wrong.count === 0, wrong.ratio === 0)
+    check('.json parses the attribute', given.points[0] === 3, given.points[1].b === 5)
+    check('.json gives the default for invalid JSON', Array.isArray(wrong.points), wrong.points.length === 0)
 
-    const early = document.createElement('test-param-list')
-    const given = [7]
-    early.setAttribute('size', '3')
-    early.items = given
-    early.size = 4
-    const earlyRead = early.items === given
-    find('.place').append(early)
+    const list = [1]
+    given.points = list
+    const keptList = given.points === list
+    given.setAttribute('points', '[7, 8, 9]')
     await wait()
-    const earlyKept = earlyRead && early.firstItems === given && early.size === 4
-    early.size = 5
-    early.setAttribute('label', 'text')
+    check('.json keeps an array which is set as a property, and parses a new attribute',
+      keptList, given.points.join() === '7,8,9', shown(given).split(',')[3] === '3')
+
+    // Flags
+
+    check('.flag is true when the attribute is present, also as open="false"',
+      preset.open === false, given.open === true, wrong.open === true)
+    check('Only false, null and undefined make a flag false',
+      ...[[true, true], [0, true], ['', true], ['false', true], [false, false], [null, false], [undefined, false]]
+        .map(([value, expected]) => {
+          // Starts from the opposite, so that a value which is ignored is noticed.
+          other.open = !expected
+          const isOpposite = other.open === !expected
+          other.open = value
+          return isOpposite && other.open === expected
+        }))
+    other.setAttribute('open', 'false')
     await wait()
-    const earlyWorks = early.$data.size === 5 && early.label === 'text'
+    const added = other.open === true && shown(other).endsWith('true')
+    other.removeAttribute('open')
+    await wait()
+    check('Adding and removing the attribute changes the flag', added, other.open === false, shown(other).endsWith('false'))
+
+    // Properties which are set before the element is in the page
+
+    const early = document.createElement('test-param-types')
+    const items = [7]
+    early.setAttribute('count', '3')
+    early.items = items
+    early.count = 4
+    const earlyRead = early.items === items
+    find('place').append(early)
+    await wait()
+    check('Properties set before it is in the page are kept, and win over attributes',
+      earlyRead, early.firstItems === items, early.count === 4)
+    early.count = 5
+    early.setAttribute('text', 'later')
+    await wait()
+    check('They work as normal afterwards', early.$data.count === 5, shown(early).startsWith('later,5,'))
     early.remove()
 
-    const share = find('.share')
-    const store = $data.shared
-    share.$querySelector('.store').click()
-    await wait()
-    const sharedUp = $data.shared === store + 1 && text(share, '.store') === `${store + 1}`
-    $data.shared = store
-    await wait()
-    const sharedStore = sharedUp && text(share, '.store') === `${store}`
-
-    const cell = $data.cell()
-    share.$querySelector('.cell').click()
-    await wait()
-    const cellUp = $data.cell() === cell + 1 && find('b.cell').textContent === `${cell + 1}`
-    $data.cell(cell)
-    await wait()
-    const sharedCell = cellUp && text(share, '.cell') === `${cell}`
-
-    $data.testing = false
-
-    return [
-      ['A parameter receives the same array which is passed with ?', object],
-      ['Numbers and booleans are passed as they are, also with the short form', raw],
-      ['A parameter without .reflect does not write its attribute', noAttributes],
-      ['A name which is not a parameter sets an attribute', others],
-      ['An aria- attribute is written as true or false, and null removes it', ariaStates],
-      ['A function can be passed and called', called],
-      ['$trigger also updates a component which was given the array', inPlace],
-      ['A new array replaces the old one, and undefined gives the default', replaced],
-      ['Each component has its own default array', ownDefault],
-      ['.reflect writes changes from inside the component to the attribute', written],
-      ['Changing a reflected attribute still sets the parameter', readBack],
-      ['An object stays an object when it is reflected', keptObject],
-      ['?value and ?checked update an input which was edited', emptied],
-      ['A component which loads later has the values when it starts', lateValue],
-      ['Its other attributes are set once it is loaded', lateOther],
-      ['It follows later changes', lateFollows],
-      ['Properties set before it is in the page are kept, and win over attributes', earlyKept],
-      ['They work as normal afterwards', earlyWorks],
-      ['A component can change the data of another one through its $data', sharedStore],
-      ['A signal can be passed and changed on both sides', sharedCell],
-    ]
+    return checks
   }
 </script>
 
