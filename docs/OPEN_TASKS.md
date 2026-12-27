@@ -21,7 +21,6 @@ In suggested order within each group.
 | B20 | `?style` changes the name of a CSS variable with capitals | |
 | **Needs a decision** | | |
 | D5 | `@import` inside `<style *com>` is ignored | |
-| D6 | Component options (`+mode`) are not documented or checked | |
 | D7 | Second and later scripts run globally | |
 | D8 | Unknown event modifiers are ignored | |
 | **Other** | | |
@@ -67,16 +66,6 @@ The README shows this form, but constructed stylesheets do not allow `@import`.
 
 **Decide:** copy the rules of each imported stylesheet, or remove the example and recommend `<link *com>`.
 
-### D6. Component options are not documented or checked
-
-Options on a `<param>` can be set since `388784e`.  `+mode="open"`, `+slot-assignment="manual"`, `+delegates-focus` and `+internals` work, but the README does not mention them.
-
-- `+mode` without a value, or with a wrong one, breaks every instance.  The error does not name the component.
-- An unknown option, such as `+bogus`, is ignored without a warning.
-- `+extends="p"` only works when the class in the script extends `HTMLParagraphElement`.  `+extends="button"` fails, because a button cannot have a shadow root.  Safari does not support customized built-in elements, and `*com` and `*use` do not create them.
-
-**Decide:** keep or remove `+extends`, and whether to warn about wrong options.  Then document the options.
-
 ### D7. Second and later scripts run globally
 
 Only the first `<script>` of an inline component becomes its module.  The others stay in the template and run in the page's global scope, once for each instance.
@@ -119,7 +108,7 @@ There is no automated test suite.  Use the Test route in `dist/`, and small HTML
 
 - Use a new Firefox profile for each run, and delete it afterwards.  Profiles are large, and `/tmp` may be held in memory.
 - Many small pages can run at once as iframes of one page, which is much faster than starting Firefox for each.
-- Shadow roots are closed by default (see D6).  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
+- Shadow roots are closed by default.  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
 - Wrap `console.warn` and `console.error` before Starcom loads too, because it keeps the versions which exist at that moment.
 - `./build.sh --dev` serves the bundle from memory and does not write `dist/starcom.js`.  Run `./build.sh` before measuring, testing or committing the bundle.
 - `gzip` stores the file name, so compare gzip sizes of files with the same name.
@@ -153,6 +142,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **D2** | Setting a param property early fails.  It is now kept until the element connects, and wins over the attribute. | `0be3d0d` |
 | **D3** | `?name` cannot pass objects, does not update an edited input, and removes an `aria-` attribute when it is false | `0be3d0d` |
 | **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
+| **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | – |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `c836b2d` |

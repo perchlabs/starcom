@@ -37,7 +37,9 @@ import {
   safeNodeName,
   reComponentPath,
   hashContent,
+  camelToKebab,
   logError,
+  logWarn,
 } from './common.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
@@ -166,6 +168,16 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     }
   }
 
+  // For an option with two possible values.  Any other value would make every instance fail, so it gives the
+  // default instead.
+  const choose = <T extends string>(key: string, preset: T, other: T): T => {
+    const value = modes[key]
+    if (key in modes && value !== preset && value !== other) {
+      logWarn(`<${name}> +${camelToKebab(key)} must be "${preset}" or "${other}"`)
+    }
+    return value === other ? other : preset
+  }
+
   const Com = createComponentConstructor(
     man,
     plugins,
@@ -173,8 +185,8 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     Raw,
     frag,
     {
-      mode: modes.mode as ShadowRootMode ?? 'closed',
-      slotAssignment: modes.slotAssignment as SlotAssignmentMode,
+      mode: choose<ShadowRootMode>('mode', 'closed', 'open'),
+      slotAssignment: choose<SlotAssignmentMode>('slotAssignment', 'named', 'manual'),
       delegatesFocus: 'delegatesFocus' in modes,
     },
     'internals' in modes,
@@ -254,10 +266,9 @@ const createComponentConstructor = (
       if (!this.#live) {
         this.#live = true
         plugins[CONNECTED](this.#params)
-        // Child components connect as soon as the content is added.  By now the directives on them are set
-        // up, so a child has the values passed with `?` before its own effects run.
-        //
-        // The content is only added once.  If the element is removed and put back, this adds nothing.
+        // Add the content after the plugins have set up its directives.  Adding it connects the child
+        // components, which then already have the values passed to them with `?`.  When the element is put
+        // back after a removal, the content is already in place and this adds nothing.
         this._root.append(this.#content)
         await super[CONNECTED]?.()
       } else {

@@ -314,6 +314,30 @@ A `.flag` parameter works like `disabled` in HTML: it is true when the attribute
 
 With `.reflect`, `true` writes the attribute as `open=""` and `false` removes it.
 
+#### Component options
+
+Set options of the component itself with `+` on a `<param>`.
+
+| Option | Description |
+| ------ | ----------- |
+| `+mode="open"` | open the shadow root, which is closed by default |
+| `+slot-assignment="manual"` | fill slots from a script with `slot.assign()` |
+| `+delegates-focus` | focusing the component focuses its first input |
+| `+internals` | add [`this._internals`](https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals), such as for form fields |
+| `+extends="p"` | extend a built-in element, used as `<p is="my-note">` (not in Safari) |
+
+```html
+<template *com="my-note">
+  <param +mode="open" +extends="p">
+  <slot></slot>
+  <script>
+    export default class extends HTMLParagraphElement {}
+  </script>
+</template>
+
+<p is="my-note">Hello</p>
+```
+
 #### Share data between components
 
 `?` passes the current value and passes it again when it changes.  When the component changes its parameter, the value outside stays the same.  Use an event to send it back, or share live data in one of these ways:
