@@ -142,7 +142,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **D2** | Setting a param property early fails.  It is now kept until the element connects, and wins over the attribute. | `0be3d0d` |
 | **D3** | `?name` cannot pass objects, does not update an edited input, and removes an `aria-` attribute when it is false | `0be3d0d` |
 | **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
-| **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | – |
+| **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | `da81f29` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `c836b2d` |
