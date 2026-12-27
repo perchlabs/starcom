@@ -150,8 +150,8 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
 | **D1** | Putting a removed component back breaks it.  It now keeps its data and elements, and an effect only runs again if its data has changed or if it had a cleanup. | `45bffdd` |
-| **D2** | Setting a param property early fails.  It is now kept until the element connects, and wins over the attribute. | – |
-| **D3** | `?name` cannot pass objects, does not update an edited input, and removes an `aria-` attribute when it is false | – |
+| **D2** | Setting a param property early fails.  It is now kept until the element connects, and wins over the attribute. | `0be3d0d` |
+| **D3** | `?name` cannot pass objects, does not update an edited input, and removes an `aria-` attribute when it is false | `0be3d0d` |
 | **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |

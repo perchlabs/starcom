@@ -104,8 +104,8 @@ export default {
             }
           } else {
             // Not connected yet, so keep it for `makeContextData`.
-            // This allows programmatic creation of elements with assigned attributes before they're connected,
-            // which would otherwise be ignored.
+            // This allows programmatic creation of elements with assigned attributes
+            // before they're connected, which would otherwise be ignored.
             setEarly(this, camel, value)
           }
         },

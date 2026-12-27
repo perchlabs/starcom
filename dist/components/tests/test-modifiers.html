@@ -1,0 +1,170 @@
+<!--
+  The `.flag` and `.reflect` modifiers of a parameter.  A flag is true whenever its attribute is present, whatever
+  its text is, and only `?` can pass `false`.  To try it by hand, toggle the flag and compare both components.
+-->
+<template *com="test-flag">
+  <param $open.flag>
+  <button @click="open = !open" %="`${open}`"></button>
+</template>
+
+<template *com="test-reflect">
+  <param $open.flag.reflect $size.int.reflect=1 $long-name.reflect="'none'">
+  <button @click="open = !open" %="`${open}`"></button>
+</template>
+
+<meta $testing=true $yes=true $no=false $name="'a'">
+<div *if="testing" hidden>
+  <test-flag class="absent"></test-flag>
+  <test-flag class="present" open></test-flag>
+  <test-flag class="text" open="false"></test-flag>
+  <test-flag class="yes" ?open="yes"></test-flag>
+  <test-flag class="no" ?open="no"></test-flag>
+  <test-flag class="string" ?open="'false'"></test-flag>
+
+  <test-reflect class="r-absent"></test-reflect>
+  <test-reflect class="r-text" open="false"></test-reflect>
+  <test-reflect class="r-yes" ?open="yes"></test-reflect>
+  <test-reflect class="r-no" ?open="no"></test-reflect>
+  <test-reflect class="r-name" ?long-name="name"></test-reflect>
+</div>
+<div class="place" hidden></div>
+
+<h4>Try it</h4>
+<button class="toggle" @click="yes = !yes">Toggle the flag</button>
+<test-flag class="try" ?open="yes"></test-flag>
+<test-reflect class="try" ?open="yes"></test-reflect>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  export async function run() {
+    const {$data} = this
+    $data.testing = $data.yes = true
+    $data.no = false
+    $data.name = 'a'
+    await wait()
+
+    const find = name => this.$querySelector(`.${name}`)
+    const shown = el => el.$querySelector('button').textContent
+    // The property, what the template prints and the data must all agree.
+    const isOpen = (el, value) => el.open === value && el.$data.open === value && shown(el) === `${value}`
+    const attr = (el, name = 'open') => el.getAttribute(name)
+
+    const absent = isOpen(find('absent'), false)
+    const present = isOpen(find('present'), true)
+    const text = isOpen(find('text'), true) && attr(find('text')) === 'false'
+    const passed = isOpen(find('yes'), true) && isOpen(find('no'), false)
+    const string = isOpen(find('string'), true)
+    const noAttribute = ['yes', 'no', 'string'].every(name => attr(find(name)) === null)
+
+    // A property which is set follows the same rule as `?`.
+    const flag = find('absent')
+    const values = [[true, true], [0, true], ['', true], ['false', true], [false, false], [null, false], [undefined, false]]
+    const converted = values.every(([value, expected]) => {
+      // Starts from the opposite, so that a value which is ignored is noticed.
+      flag.open = !expected
+      const isOpposite = flag.open === !expected
+      flag.open = value
+      return isOpposite && flag.open === expected
+    })
+
+    // Without `.reflect`, a change from inside leaves the attribute.
+    const plain = find('present')
+    plain.$querySelector('button').click()
+    await wait()
+    const kept = isOpen(plain, false) && attr(plain) === ''
+
+    const changing = find('absent')
+    changing.open = false
+    changing.setAttribute('open', 'false')
+    await wait()
+    const added = isOpen(changing, true)
+    changing.removeAttribute('open')
+    await wait()
+    const attributeChanges = added && isOpen(changing, false)
+
+    const reflectsFlag = attr(find('r-yes')) === '' && attr(find('r-no')) === null && attr(find('r-absent')) === null
+    const normalized = isOpen(find('r-text'), true) && attr(find('r-text')) === ''
+    const defaults = attr(find('r-absent'), 'size') === '1' && attr(find('r-absent'), 'long-name') === 'none'
+
+    const matches = name => find(name).matches('[open]')
+    const selectedBefore = matches('r-yes') && !matches('r-no')
+    $data.yes = false
+    $data.no = true
+    await wait()
+    const followed = selectedBefore && !matches('r-yes') && matches('r-no')
+      && isOpen(find('yes'), false) && isOpen(find('no'), true)
+      && attr(find('yes')) === null && attr(find('no')) === null
+
+    const inside = find('r-absent')
+    inside.$querySelector('button').click()
+    await wait()
+    const opened = isOpen(inside, true) && attr(inside) === ''
+    inside.$querySelector('button').click()
+    await wait()
+    const fromInside = opened && isOpen(inside, false) && attr(inside) === null
+
+    inside.size = '2.6'
+    await wait()
+    const rounded = inside.size === 3 && attr(inside, 'size') === '3'
+
+    const named = find('r-name')
+    const nameBefore = attr(named, 'long-name') === 'a'
+    $data.name = null
+    await wait()
+    const nameDefault = nameBefore && named.longName === 'none' && attr(named, 'long-name') === 'none'
+
+    const early = document.createElement('test-reflect')
+    early.open = true
+    early.size = 4
+    const untouched = !early.hasAttribute('open') && !early.hasAttribute('size')
+    find('place').append(early)
+    await wait()
+    const earlyWritten = untouched && isOpen(early, true) && attr(early) === '' && attr(early, 'size') === '4'
+
+    // An element which is out of the page catches up when it is put back.
+    early.remove()
+    await wait()
+    early.open = false
+    find('place').append(early)
+    await wait()
+    const caughtUp = earlyWritten && isOpen(early, false) && attr(early) === null
+    early.remove()
+
+    $data.yes = true
+    $data.testing = false
+
+    return [
+      ['.flag is false without the attribute', absent],
+      ['.flag is true when the attribute is present', present],
+      ['open="false" is true, because the attribute is present', text],
+      ['?open passes true and false', passed],
+      ['?open with the text "false" is true', string],
+      ['?open does not write the attribute without .reflect', noAttribute],
+      ['Only false, null and undefined make the property of a flag false', converted],
+      ['Without .reflect, a change from inside leaves the attribute', kept],
+      ['Adding and removing the attribute changes the flag', attributeChanges],
+      ['.reflect writes a true flag as an empty attribute, and no attribute for false', reflectsFlag],
+      ['.reflect writes open="false" as an empty attribute', normalized],
+      ['.reflect writes defaults to the attribute', defaults],
+      ['A flag follows ?, and a CSS selector matches it with .reflect', followed],
+      ['.reflect adds and removes the attribute for changes from inside', fromInside],
+      ['.int.reflect writes the rounded number', rounded],
+      ['.reflect writes to a name with a dash, and null writes the default', nameDefault],
+      ['Properties set before it is in the page are written when it connects', earlyWritten],
+      ['Changes made while it is out of the page are written when it is put back', caughtUp],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+  test-reflect[open] {
+    outline: 2px solid;
+  }
+</style>

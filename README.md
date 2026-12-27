@@ -293,15 +293,14 @@ On a component, `?` sets the property of a parameter to the value itself, so it 
 ```
 
 - An array or object is shared, not copied.  Replace it to update both components (`list = [...list, 'c']`), or call `this.$trigger(() => this.$data.list)` after changing it in place.
-- `null` and `undefined` give the default.  Each component gets its own copy of a default such as `[]`.
-- A property which is set before the component is loaded or in the page is kept, and wins over the attribute.
+- `null` and `undefined` give the default.
 - Any other name sets an attribute, such as `?href` or `?aria-label`.  `false`, `null` and `undefined` remove it.
 - An `aria-` attribute is written as `"true"` or `"false"`, such as `?aria-expanded="open"`.  Only `null` and `undefined` remove it.
 - On an `<input>`, `<select>` or `<textarea>`, `?value` and `?checked` set the property, so they also update what the user has edited.  Put `?value` after `?min` and `?max`.
 
 #### Flags
 
-A plain attribute is always text, and `?` passes the value of an expression.  So a `.flag` parameter is true whenever the plain attribute is present, whatever its text is, as with `disabled` in HTML.  Use `?` to pass `false`.
+A `.flag` parameter works like `disabled` in HTML: it is true when the attribute is present, even as `open="false"`.  To pass `false`, leave the attribute out or use an expression with the `?` directive, such as `?open="false"`.
 
 | Usage | Value of `open` |
 | ----- | --------------- |
