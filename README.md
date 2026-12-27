@@ -263,6 +263,7 @@ Add component object properties, which can also be set with html attributes, wit
 | -------- | ----------- |
 | `.int` | round the incoming value to a whole number |
 | `.num` | convert the incoming value to a number, such as `0.5` |
+| `.json` | read the attribute as JSON, such as `points="[3, 5]"` |
 | `.flag` | true for any value except `false`, `null` and `undefined`, like a boolean attribute |
 | `.reflect` | also write the value to the attribute whenever it changes, such as for a CSS selector |
 

@@ -31,6 +31,8 @@ import {
   isUserKey,
   uniqueArr,
   logWarn,
+  attempt,
+  isString,
   getAttr,
   toAttrText,
   writeAttr,
@@ -131,10 +133,10 @@ export default {
     const def = Com[PropsIndex][kebab]
 
     if (data && def) {
-      const [camel, convert] = def
+      const [camel, convert, , toText] = def
       // Nothing changes when the attribute already matches, as when `.reflect` has just written it.  Its text
       // must not replace the real value.
-      if (toAttrText(untracked(() => data[camel])) !== newValue) {
+      if (toText(untracked(() => data[camel])) !== newValue) {
         data[camel] = convert(newValue)
       }
     }
@@ -153,9 +155,9 @@ export default {
         $effect(fn: EffectFunc) { el[ConnectionIndex].effect(fn, '$effect') }
       })
       walkChildren(ctx, content)
-      ObjectEntriesEach(Com[PropsIndex], ([kebab, [camel, , isReflected]]) => {
+      ObjectEntriesEach(Com[PropsIndex], ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
-          ctx.effect(() => writeAttr(el, kebab, ctx.data[camel]), kebab)
+          ctx.effect(() => writeAttr(el, kebab, toText(ctx.data[camel])), kebab)
         }
       })
     }
@@ -180,6 +182,7 @@ const parseParams = (params: ComponentParams): PropDefs => {
       // A default cannot use the data or the functions of the component.  It is evaluated each time, so that
       // instances do not share one array or object.
       const getDefault = () => exp ? evaluate(exp) : ''
+      const isJson = 'json' in mods
       let convert: (v: any) => any
 
       if ('flag' in mods) {
@@ -190,14 +193,21 @@ const parseParams = (params: ComponentParams): PropDefs => {
         // Only a missing attribute (null), or a property set to false, null or undefined, is false.
         convert = v => (v ?? false) !== false
       } else {
-        const toValue = (v: any) => v ?? getDefault()
+        // Only text is parsed, because `?` passes the value itself.  Invalid JSON is logged and gives the default.
+        const parse = (v: any) => isJson && isString(v) ? attempt(() => JSON.parse(v), full) : v
+        const toValue = (v: any) => parse(v) ?? getDefault()
         const toNumber = (v: any) => Number(toValue(v)) || 0
         convert = 'int' in mods
           ? v => Math.round(toNumber(v))
           : 'num' in mods ? toNumber : toValue
       }
 
-      propDefs[kebab] = [camel!, convert, 'reflect' in mods]
+      propDefs[kebab] = [
+        camel!,
+        convert,
+        'reflect' in mods,
+        isJson ? v => JSON.stringify(v) ?? null : toAttrText,
+      ]
     }
   }
 

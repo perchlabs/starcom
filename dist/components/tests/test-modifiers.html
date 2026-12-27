@@ -1,6 +1,6 @@
 <!--
-  The `.flag`, `.num` and `.reflect` modifiers of a parameter.  A flag is true whenever its attribute is present, whatever
-  its text is, and only `?` can pass `false`.  To try it by hand, toggle the flag and compare both components.
+  The `.flag`, `.num`, `.json` and `.reflect` modifiers of a parameter.  A flag is true whenever its attribute is
+  present, whatever its text is, and only `?` can pass `false`.  To try it by hand, toggle the flag and compare both components.
 -->
 <template *com="test-flag">
   <param $open.flag>
@@ -17,7 +17,12 @@
   <b %="ratio + 1"></b>
 </template>
 
-<meta $testing=true $yes=true $no=false $name="'a'">
+<template *com="test-json">
+  <param $points.json="[]" $shape.json.reflect="{a: 1}">
+  <b %="points.length"></b>
+</template>
+
+<meta $testing=true $yes=true $no=false $name="'a'" $list="[1, 2, 3]">
 <div *if="testing" hidden>
   <test-flag class="absent"></test-flag>
   <test-flag class="present" open></test-flag>
@@ -35,6 +40,10 @@
   <test-num class="n-default"></test-num>
   <test-num class="n-text" ratio="0.25"></test-num>
   <test-num class="n-passed" ?ratio="'1.75'"></test-num>
+
+  <test-json class="j-default"></test-json>
+  <test-json class="j-text" points='[3, {"b": 5}]' shape='{ "a": [2] }'></test-json>
+  <test-json class="j-passed" ?points="list"></test-json>
 </div>
 <div class="place" hidden></div>
 
@@ -137,6 +146,27 @@
     await wait()
     const numReset = numWritten && number.ratio === 0.5
 
+    const json = find('j-text')
+    const count = el => el.$querySelector('b').textContent
+    const parsed = Array.isArray(json.points) && json.points[1].b === 5 && count(json) === '2'
+    const jsonPassed = find('j-passed').points === $data.list && count(find('j-passed')) === '3'
+    const jsonDefault = Array.isArray(find('j-default').points) && attr(find('j-default'), 'shape') === '{"a":1}'
+    const jsonWritten = json.shape.a[0] === 2 && attr(json, 'shape') === '{"a":[2]}'
+
+    const {shape} = json
+    shape.a.push(3)
+    json.shape = shape
+    await wait()
+    const jsonInPlace = attr(json, 'shape') === '{"a":[2,3]}' && json.shape === shape
+
+    json.setAttribute('points', '[7]')
+    json.setAttribute('shape', '{"a": 9}')
+    await wait()
+    const jsonChanged = json.points[0] === 7 && count(json) === '1' && json.shape.a === 9
+    json.setAttribute('points', '[7')
+    await wait()
+    const jsonInvalid = jsonChanged && Array.isArray(json.points) && json.points.length === 0
+
     const early = document.createElement('test-reflect')
     early.open = true
     early.size = 4
@@ -177,6 +207,13 @@
       ['.num makes a number of text and keeps its decimals', decimals],
       ['.num gives 0 for text which is not a number', invalid],
       ['.num.reflect writes the number, and removing the attribute gives the default', numReset],
+      ['.json parses the attribute', parsed],
+      ['.json keeps an array which is passed with ?', jsonPassed],
+      ['.json uses its default without the attribute', jsonDefault],
+      ['.json.reflect writes JSON', jsonWritten],
+      ['.json.reflect also writes an object which was changed in place, and keeps the object', jsonInPlace],
+      ['Changing the attribute parses it again', jsonChanged],
+      ['.json gives the default for invalid JSON', jsonInvalid],
       ['.reflect writes to a name with a dash, and null writes the default', nameDefault],
       ['Properties set before it is in the page are written when it connects', earlyWritten],
       ['Changes made while it is out of the page are written when it is put back', caughtUp],

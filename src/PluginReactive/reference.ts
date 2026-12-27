@@ -14,6 +14,8 @@ export type PropDef = [
   // Turns a value which is passed in, or the text of an attribute, into the value of the parameter.
   convert: (v: any) => any,
   isReflected: boolean,
+  // The text which the attribute has for a value, or null when it has no attribute.
+  toText: (v: any) => string | null,
 ]
 
 export type EffectFunc =
