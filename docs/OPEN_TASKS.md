@@ -20,8 +20,6 @@ In suggested order within each group.
 | B19 | Text in a style or script which looks like an import is changed | |
 | B20 | `?style` changes the name of a CSS variable with capitals | |
 | **Needs a decision** | | |
-| D2 | Setting a param property early fails | |
-| D3 | `?name` cannot pass objects, and does not update an edited input | |
 | D5 | `@import` inside `<style *com>` is ignored | |
 | D6 | Component options (`+mode`) are not documented or checked | |
 | D7 | Second and later scripts run globally | |
@@ -62,22 +60,6 @@ In the component file `/sub/my-comp.html`, both `@import url("./x.css")` and `@i
 **Fix (not tested):** keep names which start with `--`.
 
 ## Decisions needed
-
-### D2. Setting a param property early fails
-
-Before the element is connected, `el.count = 5` throws.  Before the component is defined, it makes an ordinary property which hides the real one for good.
-
-**Idea:** keep early values and use them when the element connects.  **Decide:** if both a property and an attribute are set, which one wins?
-
-### D3. `?name` cannot pass objects, and does not update an edited input
-
-The README says that `?` sets properties, but it only sets attributes:
-
-- `<my-list ?items="arr">` receives text, and an object becomes `[object Object]`.
-- `<input ?value="text">` stops following `text` once the user has typed.  `?checked` sets its attribute in the same way.
-- `?aria-expanded="open"` removes the attribute when `open` is false, but ARIA needs `"false"`.
-
-**Decide:** set the property when the element has one, add separate syntax for properties, or correct the README.
 
 ### D5. `@import` inside `<style *com>` is ignored
 
@@ -161,14 +143,16 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B10** | `:key` reads an outer variable of the same name | `4a9c16f` |
 | **B11** | `*use` does not stop the old element's directives | `2d7d10d` |
 | **B12** | Branch directives rerun for variables they do not use | `108a90d` |
-| **B13** | Setting a `.bool` property to `false` makes it `true` | `4a9c16f` |
+| **B13** | Setting a `.flag` property to `false` makes it `true` | `4a9c16f` |
 | **B15** | Component names with a digit in the first part fail | `758ddec` |
 | **B16** | A lower-case `<!doctype>` page is registered as a component | `e40344f` |
 | **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
 | **D1** | Putting a removed component back breaks it.  It now keeps its data and elements, and an effect only runs again if its data has changed or if it had a cleanup. | `45bffdd` |
-| **D4** | Instances share one default array or object.  Defaults are now text, or a number with `.int`. | `4a9c16f` |
+| **D2** | Setting a param property early fails.  It is now kept until the element connects, and wins over the attribute. | – |
+| **D3** | `?name` cannot pass objects, does not update an edited input, and removes an `aria-` attribute when it is false | – |
+| **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `c836b2d` |
@@ -184,7 +168,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **S12** | Remove `?.` after `modes`, and two `?? undefined` | `030171e` |
 | **S14** | Share the code of `.sync` and `.save` | `ece795a` |
 | **S15** | Run `().once` as an untracked effect | `47734e0` |
-| **S23** | Shorten log messages.  Done for receivers, `.bool`, `()`, `<meta>` and the fetch URL, not for the others. | `7708f37` |
+| **S23** | Shorten log messages.  Done for receivers, `.flag`, `()`, `<meta>` and the fetch URL, not for the others. | `7708f37` |
 | – | Run plugin lifecycle callbacks with one shared function | `4fad901` |
 | – | Replace the alien-signals API with a store of our own | `02d9291` |
 | – | Add the rows of long `*each` lists in parts, so that the browser can paint in between | `a312894` |

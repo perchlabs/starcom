@@ -68,6 +68,20 @@ export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
 
 export const getAttr = (el: Element, name: string) => el.getAttribute(name)
 
+// The text of a value in an attribute, or null when it has none.  False, null and undefined have none.  Other
+// values do, including 0 and ''.
+export const toAttrText = (value: unknown) =>
+  value == null || value === false ? null : value === true ? '' : `${value}`
+
+export const writeAttr = (el: Element, name: string, value: unknown) => {
+  const text = toAttrText(value)
+  if (text === null) {
+    el.removeAttribute(name)
+  } else {
+    el.setAttribute(name, text)
+  }
+}
+
 export const pullAttr = (el: Element, name: string) => {
   let val = getAttr(el, name)
   if (val != null) {

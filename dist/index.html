@@ -35,7 +35,7 @@
   <nav>
     <a *each="{loc, tab} in tabs"
       ?href="loc"
-      ?aria-current="loc === current && 'page'"
+      ?aria-current="loc === current ? 'page' : null"
       %tab
     ></a>
   </nav>

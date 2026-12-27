@@ -1,0 +1,197 @@
+<!--
+  Values which are passed to a component with `?`.  A parameter receives the value itself, such as an array, and
+  only one with `.reflect` also writes it to its attribute.  To try it by hand, add items and share the count.
+-->
+<template *com="test-param-list">
+  <param $items="[]" $label="'none'" $long-name $save $size.int=0 $open.flag>
+  <b %="items.length"></b>
+  <i %="[label, longName, size, open].join()"></i>
+  <button @click="save('saved')">Save</button>
+
+  <script>
+    export function connectedCallback() {
+      this.firstItems = this.$data.items
+    }
+  </script>
+</template>
+
+<template *com="test-param-reflect">
+  <param $count.int.reflect=1 $open.flag.reflect $item.reflect="'text'">
+  <button @click="count++; open = !open" %count></button>
+</template>
+
+<!-- Changes the data of another component, which it is given as an object or as a signal. -->
+<template *com="test-param-share">
+  <param $store $cell>
+  <button class="store" @click="store.shared++" %="store.shared"></button>
+  <button class="cell" @click="cell(cell() + 1)" %="cell()"></button>
+</template>
+
+<meta $testing=true $items="[1, 2]" $label="'a'" $long-name="'long'" $size=2 $open=true $told="''" $id="'x'"
+  $typed="'one'" $checked=false $shared=1 $cell $item="{a: 1}" $save="v => told = v">
+<div *if="testing" hidden>
+  <test-param-list class="list" ?items ?label ?long-name ?size ?open ?save ?aria-label="label" ?data-id="id"></test-param-list>
+  <test-param-list class="default"></test-param-list>
+  <test-param-list class="default"></test-param-list>
+  <test-param-reflect class="reflect"></test-param-reflect>
+  <test-param-reflect class="object" ?item></test-param-reflect>
+  <button class="aria" ?aria-expanded="checked" ?aria-current="typed" ?disabled="checked"></button>
+  <input class="text" ?value="typed">
+  <input class="check" type="checkbox" ?checked>
+  <test-param-late ?items ?title="label" ?aria-label="label"></test-param-late>
+</div>
+<div class="place" hidden></div>
+
+<h4>Try it</h4>
+<button @click="items = [...items, 0]">Add an item</button>
+<test-param-list ?items ?save></test-param-list>
+<test-param-share *if="cell" class="share" ?store="$data" ?cell></test-param-share>
+Outside it is <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
+
+<script>
+  const LATE = 'test-param-late'
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  export function connectedCallback() {
+    this.$data.cell ??= this.$signal(1)
+  }
+
+  export async function run() {
+    const {$data} = this
+    await wait()
+    const find = selector => this.$querySelector(selector)
+    const text = (el, selector) => el.$querySelector(selector).textContent
+
+    const list = find('.list')
+    const object = list.items === $data.items && text(list, 'b') === '2'
+    const raw = list.size === 2 && list.open === true && text(list, 'i') === 'a,long,2,true'
+    const noAttributes = ['items', 'label', 'long-name', 'size', 'open', 'save'].every(name => !list.hasAttribute(name))
+    const others = list.getAttribute('aria-label') === 'a' && list.getAttribute('data-id') === 'x'
+    list.$querySelector('button').click()
+    const called = $data.told === 'saved'
+
+    $data.items.push(3)
+    this.$trigger(() => $data.items)
+    await wait()
+    const inPlace = text(list, 'b') === '3'
+    $data.label = undefined
+    $data.items = [1]
+    await wait()
+    const replaced = text(list, 'b') === '1' && list.label === 'none'
+    $data.label = 'a'
+
+    const [one, two] = this.$querySelectorAll('.default')
+    const ownDefault = Array.isArray(one.items) && one.items !== two.items
+
+    const reflect = find('.reflect')
+    const attributes = el => ['count', 'open'].map(name => el.getAttribute(name)).join()
+    const first = attributes(reflect) === '1,'  && !reflect.hasAttribute('open')
+    reflect.$querySelector('button').click()
+    await wait()
+    const written = first && reflect.getAttribute('count') === '2' && reflect.getAttribute('open') === ''
+    reflect.setAttribute('count', '8')
+    reflect.removeAttribute('open')
+    await wait()
+    const readBack = reflect.count === 8 && reflect.open === false && text(reflect, 'button') === '8'
+    const keptObject = find('.object').item === $data.item
+
+    const aria = find('.aria')
+    const states = () => ['aria-expanded', 'aria-current', 'disabled'].map(name => aria.getAttribute(name))
+    const ariaFalse = states().join('|') === 'false|one|'  && !aria.disabled
+
+    const input = find('.text')
+    const check = find('.check')
+    input.value = 'edited'
+    check.click()
+    check.click()
+    $data.typed = 'two'
+    $data.checked = true
+    await wait()
+    const form = input.value === 'two' && check.checked
+    $data.typed = null
+    await wait()
+    const ariaStates = ariaFalse && states()[0] === 'true' && states()[1] === null && states()[2] === ''
+    const emptied = form && input.value === ''
+
+    const late = find(LATE)
+    if (!customElements.get(LATE)) {
+      const template = document.createElement('template')
+      template.setAttribute('*com', LATE)
+      template.innerHTML = `<param $items $title>
+        <script>export function connectedCallback() { this.first = [this.$data.items, this.$data.title] }<\/script>`
+      document.body.append(template)
+    }
+    await wait()
+    const lateValue = late.first?.[0] === $data.items && late.first[1] === 'a' && !late.hasAttribute('title')
+    const lateOther = late.getAttribute('aria-label') === 'a'
+    $data.items = [4, 5]
+    await wait()
+    const lateFollows = late.items === $data.items
+
+    const early = document.createElement('test-param-list')
+    const given = [7]
+    early.setAttribute('size', '3')
+    early.items = given
+    early.size = 4
+    const earlyRead = early.items === given
+    find('.place').append(early)
+    await wait()
+    const earlyKept = earlyRead && early.firstItems === given && early.size === 4
+    early.size = 5
+    early.setAttribute('label', 'text')
+    await wait()
+    const earlyWorks = early.$data.size === 5 && early.label === 'text'
+    early.remove()
+
+    const share = find('.share')
+    const store = $data.shared
+    share.$querySelector('.store').click()
+    await wait()
+    const sharedUp = $data.shared === store + 1 && text(share, '.store') === `${store + 1}`
+    $data.shared = store
+    await wait()
+    const sharedStore = sharedUp && text(share, '.store') === `${store}`
+
+    const cell = $data.cell()
+    share.$querySelector('.cell').click()
+    await wait()
+    const cellUp = $data.cell() === cell + 1 && find('b.cell').textContent === `${cell + 1}`
+    $data.cell(cell)
+    await wait()
+    const sharedCell = cellUp && text(share, '.cell') === `${cell}`
+
+    $data.testing = false
+
+    return [
+      ['A parameter receives the same array which is passed with ?', object],
+      ['Numbers and booleans are passed as they are, also with the short form', raw],
+      ['A parameter without .reflect does not write its attribute', noAttributes],
+      ['A name which is not a parameter sets an attribute', others],
+      ['An aria- attribute is written as true or false, and null removes it', ariaStates],
+      ['A function can be passed and called', called],
+      ['$trigger also updates a component which was given the array', inPlace],
+      ['A new array replaces the old one, and undefined gives the default', replaced],
+      ['Each component has its own default array', ownDefault],
+      ['.reflect writes changes from inside the component to the attribute', written],
+      ['Changing a reflected attribute still sets the parameter', readBack],
+      ['An object stays an object when it is reflected', keptObject],
+      ['?value and ?checked update an input which was edited', emptied],
+      ['A component which loads later has the values when it starts', lateValue],
+      ['Its other attributes are set once it is loaded', lateOther],
+      ['It follows later changes', lateFollows],
+      ['Properties set before it is in the page are kept, and win over attributes', earlyKept],
+      ['They work as normal afterwards', earlyWorks],
+      ['A component can change the data of another one through its $data', sharedStore],
+      ['A signal can be passed and changed on both sides', sharedCell],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

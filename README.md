@@ -257,7 +257,13 @@ Only use `%%` with content which you trust, because it can run scripts.  Use `%`
 
 ### Parameters
 
-Add component object properties and html attributes with `<param>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element) using the normal `$` operator.  Modifiers `int` and `bool` can be used to cast the incoming value.
+Add component object properties, which can also be set with html attributes, with `<param>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element) using a slightly different `$` operator.
+
+| Modifier | Description |
+| -------- | ----------- |
+| `.int` | round the incoming value to a whole number |
+| `.flag` | true for any value except `false`, `null` and `undefined`, like a boolean attribute |
+| `.reflect` | also write the value to the attribute whenever it changes, such as for a CSS selector |
 
 ```html
 <template *com="my-counter">
@@ -271,6 +277,58 @@ Add component object properties and html attributes with `<param>` [void element
 <my-counter $count=5 ?count="count"></my-counter>
 <!-- If the property and variable have the same name then it can be shortened -->
 <my-counter $count=5 ?count></my-counter>
+```
+
+On a component, `?` sets the property of a parameter to the value itself, so it can be an array, an object or a function.  The attribute only changes with `.reflect`.
+
+```html
+<template *com="my-list">
+  <param $items="[]" $save $open.flag.reflect>
+  <p *each="item in items" %item></p>
+  <button @click="save(items)">Save</button>
+</template>
+
+<meta $list="['a', 'b']" $store="items => console.log(items)">
+<my-list ?items="list" ?save="store" ?open="true"></my-list>
+```
+
+- An array or object is shared, not copied.  Replace it to update both components (`list = [...list, 'c']`), or call `this.$trigger(() => this.$data.list)` after changing it in place.
+- `null` and `undefined` give the default.  Each component gets its own copy of a default such as `[]`.
+- A property which is set before the component is loaded or in the page is kept, and wins over the attribute.
+- Any other name sets an attribute, such as `?href` or `?aria-label`.  `false`, `null` and `undefined` remove it.
+- An `aria-` attribute is written as `"true"` or `"false"`, such as `?aria-expanded="open"`.  Only `null` and `undefined` remove it.
+- On an `<input>`, `<select>` or `<textarea>`, `?value` and `?checked` set the property, so they also update what the user has edited.  Put `?value` after `?min` and `?max`.
+
+#### Flags
+
+A plain attribute is always text, and `?` passes the value of an expression.  So a `.flag` parameter is true whenever the plain attribute is present, whatever its text is, as with `disabled` in HTML.  Use `?` to pass `false`.
+
+| Usage | Value of `open` |
+| ----- | --------------- |
+| `<my-list></my-list>` | `false` |
+| `<my-list open></my-list>` | `true` |
+| `<my-list open="false"></my-list>` | `true`, because the attribute is present |
+| `<my-list ?open="true"></my-list>` | `true` |
+| `<my-list ?open="false"></my-list>` | `false` |
+
+With `.reflect`, `true` writes the attribute as `open=""` and `false` removes it.
+
+#### Share data between components
+
+`?` passes the current value and passes it again when it changes.  When the component changes its parameter, the value outside stays the same.  Use an event to send it back, or share live data in one of these ways:
+
+```html
+<!-- Give access to all of the variables: the component can use `store.count` and `store.count++` -->
+<my-child ?store="$data"></my-child>
+
+<!-- Give a single signal: the component reads it with `cell()` and writes it with `cell(5)` -->
+<meta $cell>
+<my-child *if="cell" ?cell></my-child>
+<script>
+  export function connectedCallback() {
+    this.$data.cell ??= this.$signal(0)
+  }
+</script>
 ```
 
 ### Reactive Effect

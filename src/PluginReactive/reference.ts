@@ -6,6 +6,16 @@ import type {
 export type DataRecord = Record<string | symbol, any>
 export type ComputedFunction = () => any
 
+// The parameters of a component by the name of their attribute, which its constructor has under `PropsIndex`.
+export const PropsIndex = Symbol()
+export type PropDefs = Record<string, PropDef>
+export type PropDef = [
+  camel: string,
+  // Turns a value which is passed in, or the text of an attribute, into the value of the parameter.
+  convert: (v: any) => any,
+  isReflected: boolean,
+]
+
 export type EffectFunc =
   (() => void) |
   (() => (() => void)) |

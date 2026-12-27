@@ -1,8 +1,10 @@
 import type {
   Context,
   DirectiveHandler,
+  PropDefs,
 } from '../reference.ts'
-import { DIR_EXP, DIR_KEBAB } from '../../reference.ts'
+import { PropsIndex } from '../reference.ts'
+import { setEarly } from '../utils.ts'
 import {
   isObject,
   isString,
@@ -11,15 +13,14 @@ import {
   camelToKebab,
   split,
   getAttr,
+  toAttrText,
+  writeAttr,
 } from '../../common.ts'
 
 export const _attribute: DirectiveHandler = (
   ctx,
   el,
-  {
-    [DIR_EXP]: exp,
-    [DIR_KEBAB]: attrName,
-  },
+  [exp, camel, , , attrName],
 ) => {
   if (!attrName) {
     return
@@ -35,16 +36,45 @@ export const _attribute: DirectiveHandler = (
     return bindStyle(ctx, el as Element & ElementCSSInlineStyle, exp)
   }
 
-  // General attribute binding
-  const exprReal = exp || attrName
-  ctx.effect(() => {
-    const value = ctx.eval(exprReal)
+  const target = el as Element & Record<string, unknown>
+  let value: unknown
 
-    // False, null and undefined remove the attribute.  Other values set it, including 0 and ''.
-    if (value == null || value === false) {
-      el.removeAttribute(attrName)
+  type MaybeComponent = {[PropsIndex]?: PropDefs}
+  const isParam = () => (el.constructor as MaybeComponent)[PropsIndex]?.[attrName]
+
+  const write = () => {
+    if (isParam()) {
+      // Passed as it is, so it can be an object or a function.
+      target[camel!] = value
+    } else if (/^(value|checked)$/.test(attrName) && el.matches('input,select,textarea')) {
+      // The attribute is only the initial value, which has no effect once the user has changed it.
+      const next = attrName === 'value' ? toAttrText(value) ?? '' : !!value
+      // Setting the same value again would remove a number which is only half typed, such as `-`.
+      if (target[attrName] !== next) {
+        target[attrName] = next
+      }
     } else {
-      el.setAttribute(attrName, value === true ? '' : `${value}`)
+      // ARIA needs the text "true" or "false", where other attributes are only present or missing.
+      const isAriaBool = attrName.startsWith('aria-') && typeof value === 'boolean'
+      writeAttr(el, attrName, isAriaBool ? `${value}` : value)
+    }
+  }
+
+  ctx.effect(() => {
+    value = ctx.eval(exp || camel!)
+
+    if (el.matches(':defined')) {
+      write()
+    } else {
+      // Only the component knows its parameters, and it may still be loading.  It takes this value when it
+      // connects, before its own code runs.
+      setEarly(el, camel!, value)
+      customElements.whenDefined(el.localName).then(() => {
+        if (!isParam()) {
+          delete target[camel!]
+          write()
+        }
+      })
     }
   })
 }

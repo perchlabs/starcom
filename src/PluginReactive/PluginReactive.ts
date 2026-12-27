@@ -14,7 +14,9 @@ import type {
   Context,
   DataRecord,
   EffectFunc,
+  PropDefs,
 } from './reference.ts'
+import { PropsIndex } from './reference.ts'
 import {
   ATTRIBUTE_CHANGED,
   CONNECTED,
@@ -30,23 +32,26 @@ import {
   uniqueArr,
   logWarn,
   getAttr,
+  toAttrText,
+  writeAttr,
 } from '../common.ts'
 import {
   createComputed,
   createSignal as $signal,
   trigger as $trigger,
+  untracked,
 } from './store.ts'
 import {
   ObjectDefineProperty,
   ObjectDescriptors,
 } from '../common.ts'
 import { createRootContext } from './context.ts'
+import { setEarly } from './utils.ts'
 import { evaluate } from './expression.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
 const FunctionsIndex = Symbol()
-const PropsIndex = Symbol()
 
 //////////////////////////
 // Instance constants.
@@ -55,8 +60,6 @@ const DataIndex = '$data'
 const ContextIndex = Symbol()
 // Of one connection, for `$effect`, because `connectedCallback` runs again when the element is put back.
 const ConnectionIndex = Symbol()
-
-// const PROP_REFLECT_DEFAULT = true
 
 export default {
   async define({Com, Raw, params}: PluginDefineParams) {
@@ -84,21 +87,28 @@ export default {
       ObjectKeys(propDefs),
     )
 
-    ObjectEntriesEach(propDefs, ([_kebab, [camel, pipe]]) => {
+    ObjectEntriesEach(propDefs, ([_kebab, [camel, convert]]) => {
       ObjectDefineProperty(proto, camel, {
         get() {
-          return this[DataIndex][camel]
+          return this[DataIndex]?.[camel]
         },
-        set(newValue) {
-          this[DataIndex][camel] = pipe(newValue)
+        set(value) {
+          const data = this[DataIndex]
+          if (data) {
+            const next = convert(value)
+            // The same object again means that it was changed in place, which the signal does not notice.
+            if (Object(next) === next && next === untracked(() => data[camel])) {
+              $trigger(() => data[camel])
+            } else {
+              data[camel] = next
+            }
+          } else {
+            // Not connected yet, so keep it for `makeContextData`.
+            // This allows programmatic creation of elements with assigned attributes before they're connected,
+            // which would otherwise be ignored.
+            setEarly(this, camel, value)
+          }
         },
-        // set(newValue) {
-        //   if (propDefs[k].reflect) {
-        //     this.setAttribute(k, newValue)
-        //   } else {
-        //     this[DataIndex][k] = pipe(newValue)
-        //   }
-        // },
       })
 
     })
@@ -121,8 +131,12 @@ export default {
     const def = Com[PropsIndex][kebab]
 
     if (data && def) {
-      const [camel, pipe] = def
-      data[camel] = pipe(newValue)
+      const [camel, convert] = def
+      // Nothing changes when the attribute already matches, as when `.reflect` has just written it.  Its text
+      // must not replace the real value.
+      if (toAttrText(untracked(() => data[camel])) !== newValue) {
+        data[camel] = convert(newValue)
+      }
     }
   },
 
@@ -139,6 +153,11 @@ export default {
         $effect(fn: EffectFunc) { el[ConnectionIndex].effect(fn, '$effect') }
       })
       walkChildren(ctx, content)
+      ObjectEntriesEach(Com[PropsIndex], ([kebab, [camel, , isReflected]]) => {
+        if (isReflected) {
+          ctx.effect(() => writeAttr(el, kebab, ctx.data[camel]), kebab)
+        }
+      })
     }
     el[ConnectionIndex] = ctx.scope()
   },
@@ -158,24 +177,25 @@ const parseParams = (params: ComponentParams): PropDefs => {
     if (op === '$' && kebab) {
       params.delete(dir)
 
-      // A default is a simple value, so it cannot use the data or the functions of the component.
-      let pipe: (v: any) => any
+      // A default cannot use the data or the functions of the component.  It is evaluated each time, so that
+      // instances do not share one array or object.
+      const getDefault = () => exp ? evaluate(exp) : ''
+      let convert: (v: any) => any
 
-      if ('bool' in mods) {
+      if ('flag' in mods) {
         if (exp) {
-          logWarn(`<param> [${full}] bool default not allowed.`)
+          logWarn(`<param> [${full}] flag default not allowed.`)
         }
         // Like a boolean attribute: any value is true, even '' or 'false'.
         // Only a missing attribute (null), or a property set to false, null or undefined, is false.
-        pipe = v => (v ?? false) !== false
+        convert = v => (v ?? false) !== false
       } else {
-        const eVal = exp ? evaluate(exp, {}) : ''
-        pipe = 'int' in mods
-          ? v => Math.round(Number(v ?? eVal) || 0)
-          : v => v ?? `${eVal}`
-      } 
+        convert = 'int' in mods
+          ? v => Math.round(Number(v ?? getDefault()) || 0)
+          : v => v ?? getDefault()
+      }
 
-      propDefs[kebab] = [camel!, pipe]
+      propDefs[kebab] = [camel!, convert, 'reflect' in mods]
     }
   }
 
@@ -190,19 +210,16 @@ const makeContextData = (
   el: UpgradeComponent,
 ) => {
   const data: DataRecord = {...funcs}
-  ObjectEntriesEach(propDefs, ([kebab, [camel, pipe]]) => {
-    data[camel] = pipe(getAttr(el, kebab))
+  ObjectEntriesEach(propDefs, ([kebab, [camel, convert]]) => {
+    // A property which was set before now is on the element itself, where it hides the one of the class.  It
+    // wins over the attribute.
+    data[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
+    delete (el as DataRecord)[camel]
   })
   return data
 }
 
 type FunctionRecord = Record<string, (...args: any[]) => any>
-
-type PropDefs = Record<string, PropDef>
-type PropDef = [
-  camel: string,
-  pipe: (v: string | null) => any,
-]
 
 interface UpgradeComponent extends WebComponent {
   [ContextIndex]: Context
