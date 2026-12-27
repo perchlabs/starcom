@@ -117,11 +117,11 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B11** | `*use` does not stop the old element's directives | `2d7d10d` |
 | **B12** | Branch directives rerun for variables they do not use | `108a90d` |
 | **B13** | Setting a `.flag` property to `false` makes it `true` | `4a9c16f` |
-| **B14** | An undefined CSS property hides the fallback.  Without a value it is no longer set, so a default in a style works too. | – |
+| **B14** | An undefined CSS property hides the fallback.  Without a value it is no longer set, so a default in a style works too. | `17fa9b7` |
 | **B15** | Component names with a digit in the first part fail | `758ddec` |
 | **B16** | A lower-case `<!doctype>` page is registered as a component | `e40344f` |
 | **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
-| **B20** | `?style` changes the name of a CSS variable with capitals | – |
+| **B20** | `?style` changes the name of a CSS variable with capitals | `17fa9b7` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
 | **D1** | Putting a removed component back breaks it.  It now keeps its data and elements, and an effect only runs again if its data has changed or if it had a cleanup. | `45bffdd` |
