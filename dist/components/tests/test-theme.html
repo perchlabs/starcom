@@ -49,6 +49,22 @@
   </style>
 </template>
 
+<!-- Without a color it uses its default, or the fallback of `var()`. -->
+<template *com="test-theme-fallback">
+  <param $color>
+  <meta --color --other="color || null" --with-default="color">
+  <i></i>
+  <style>
+    :host {
+      --with-default: gray;
+    }
+    i {
+      color: var(--color, red);
+      background: var(--other, red);
+    }
+  </style>
+</template>
+
 <!-- Sets nothing, so it shows what it inherits. -->
 <template *com="test-theme-plain">
   <i></i>
@@ -61,6 +77,9 @@
   $rows="['red', 'green', 'blue']"
   $text="`it's } { ; a &quot;test&quot;`"
   $size=3
+  $none="undefined"
+  $empty="''"
+  $cleared="'blue'"
 >
 
 <h4>Try it</h4>
@@ -105,6 +124,21 @@
 <section class="values">
   <b class="box several"><meta --color="'red'" --other --size> red</b>
   <b class="box text"><meta --text.escape> <i></i></b>
+</section>
+
+<!-- A variable without a value is not set, so these are red. -->
+<section class="fallbacks">
+  <b class="box fallback"><meta --color="none"> red</b>
+  <b class="box fallback"><meta --color="empty"> red</b>
+  <b class="box fallback" --color="none">red</b>
+  <b class="box fallback" --color="empty">red</b>
+  <b class="box cleared" --color="cleared">changes</b>
+  <b class="escaped"><meta --none.escape --empty.escape></b>
+  <test-theme-fallback></test-theme-fallback>
+</section>
+
+<section class="styles">
+  <b class="box styled" ?style="{'--myVar': size, '--color': color, fontWeight: 400}">green</b>
 </section>
 
 <section class="components">
@@ -169,6 +203,41 @@
     check('A number can be used in a calculation', getComputedStyle(find('.several')).order === '6')
     check('Escaped text stays text',
       getComputedStyle(find('.text > i'), '::before').content.replace(/\\/g, '') === JSON.stringify($data.text).replace(/\\/g, ''))
+
+    const RED = 'rgb(255, 0, 0)'
+    const style = (el, name) => getComputedStyle(el)[name]
+    check('A variable without a value is not set, so the fallback is used',
+      this.$querySelectorAll('.fallback').map(el => style(el, 'color')).join('|') === [RED, RED, RED, RED].join('|'))
+    const clearedColors = []
+    for (const value of ['blue', undefined, 'blue', '', 'blue']) {
+      $data.cleared = value
+      await wait()
+      clearedColors.push(style(find('.cleared'), 'color'))
+    }
+    const BLUE = 'rgb(0, 0, 255)'
+    check('A variable on an element is removed when its value is cleared',
+      clearedColors.join('|') === [BLUE, RED, BLUE, RED, BLUE].join('|'))
+    check('With .escape, undefined is not set and an empty text is',
+      read(find('.escaped'), '--none') === '',
+      read(find('.escaped'), '--empty') === '""')
+    const fallback = find('test-theme-fallback')
+    const fallbackColors = () => ['color', 'backgroundColor'].map(name => style(fallback.$querySelector('i'), name)).join('|')
+    const fallbackBefore = fallbackColors() === `${RED}|${RED}` && read(fallback, '--with-default') === 'gray'
+    fallback.color = 'blue'
+    await wait()
+    const fallbackSet = fallbackColors() === 'rgb(0, 0, 255)|rgb(0, 0, 255)' && read(fallback, '--with-default') === 'blue'
+    fallback.color = ''
+    await wait()
+    check('A component without a value uses its default or the fallback', fallbackBefore)
+    check('The same after a value was set and removed',
+      fallbackSet,
+      fallbackColors() === `${RED}|${RED}`,
+      read(fallback, '--with-default') === 'gray')
+    check('?style keeps the capitals of a variable and converts other names',
+      read(find('.styled'), '--myVar') === '3',
+      read(find('.styled'), '--my-var') === '',
+      color('.styled') === 'green',
+      style(find('.styled'), 'fontWeight') === '400')
 
     // Components
 
@@ -294,6 +363,9 @@
   }
   .with-default {
     --color: gray;
+  }
+  .fallback, .cleared {
+    color: var(--color, red);
   }
   .page {
     --color: purple;

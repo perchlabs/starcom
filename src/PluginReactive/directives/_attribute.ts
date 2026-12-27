@@ -122,8 +122,9 @@ const bindStyle = (ctx: Context, el: Element & ElementCSSInlineStyle, exp: strin
       // Object: { color: 'red', fontSize: '14px' }
       ObjectEntriesEach(value, ([prop, val]) => {
         if (val != null) {
-          // Convert camelCase to kebab-case (fontSize -> font-size)
-          el.style.setProperty(camelToKebab(prop), `${val}`)
+          // Convert camelCase to kebab-case (fontSize -> font-size).  The name of a CSS variable is kept, because
+          // capitals matter in it.
+          el.style.setProperty(prop.startsWith('--') ? prop : camelToKebab(prop), `${val}`)
         }
       })
     }

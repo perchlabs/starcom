@@ -15,10 +15,8 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Wrong result** | | |
-| B14 | An undefined CSS property hides the fallback | +11 / +9 |
 | B18 | `@import url(...)` and `@import "x.css"` use the folder of the page | |
 | B19 | Text in a style or script which looks like an import is changed | |
-| B20 | `?style` changes the name of a CSS variable with capitals | |
 | **Needs a decision** | | |
 | D5 | `@import` inside `<style *com>` is ignored | |
 | D7 | Second and later scripts run globally | |
@@ -27,12 +25,6 @@ In suggested order within each group.
 | I2–I11 | [Improvements](#improvements) | |
 
 ## Bugs
-
-### B14. An undefined CSS property hides the fallback
-
-`<meta --color>` sets `--color: undefined` when `color` is undefined, and an empty `--color` when it is `''`, as with `<param $color>` without a value.  In both cases `var(--color, red)` does not use `red`.
-
-**Fix:** in [_cssprop.ts](../src/PluginReactive/directives/_cssprop.ts), use `'initial'` when the value is null, undefined or `''`.  The size was measured without `''`, which is not tested.
 
 ### B18. `@import url(...)` and `@import "x.css"` use the folder of the page
 
@@ -49,14 +41,6 @@ In the component file `/sub/my-comp.html`, both `@import url("./x.css")` and `@i
 **Cause:** [PluginRelative.ts](../src/PluginRelative.ts) searches the raw text for `import` or `from`, in styles as well as scripts.
 
 **Fix (not tested):** only match `@import` in styles.  Strings in a script cannot be told apart from imports without a parser, so document that limit.
-
-### B20. `?style` changes the name of a CSS variable with capitals
-
-`?style="{'--myVar': '3px'}"` sets `--my-var`.
-
-**Cause:** `bindStyle` in [_attribute.ts](../src/PluginReactive/directives/_attribute.ts) converts every name with `camelToKebab`.
-
-**Fix (not tested):** keep names which start with `--`.
 
 ## Decisions needed
 
@@ -133,9 +117,11 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B11** | `*use` does not stop the old element's directives | `2d7d10d` |
 | **B12** | Branch directives rerun for variables they do not use | `108a90d` |
 | **B13** | Setting a `.flag` property to `false` makes it `true` | `4a9c16f` |
+| **B14** | An undefined CSS property hides the fallback.  Without a value it is no longer set, so a default in a style works too. | – |
 | **B15** | Component names with a digit in the first part fail | `758ddec` |
 | **B16** | A lower-case `<!doctype>` page is registered as a component | `e40344f` |
 | **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
+| **B20** | `?style` changes the name of a CSS variable with capitals | – |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
 | **D1** | Putting a removed component back breaks it.  It now keeps its data and elements, and an effect only runs again if its data has changed or if it had a cleanup. | `45bffdd` |
