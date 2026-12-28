@@ -26,6 +26,15 @@
   <form @submit.prevent="log.push('submit')"><button></button></form>
 </template>
 
+<template *com="test-event-self">
+  <meta $log="[]">
+  <div class="without" @test-event="log.push('run')"><b></b></div>
+  <div class="self" @test-event.self="log.push('run')"><b></b></div>
+  <div class="once" @test-event.self.once="log.push('run')"><b></b></div>
+  <div class="prevent" @test-event.self.prevent="log.push('run')"><b></b></div>
+  <div class="meta"><meta @test-event.self="log.push('run')"><b></b></div>
+</template>
+
 <template *com="test-event-window">
   <meta $log="[]" $on=false>
   <meta @test-event.window="log.push('meta')">
@@ -123,6 +132,27 @@
     prevent.$querySelector('form button').click()
     check('A form can be submitted without loading a page', submitted, prevent.$data.log.join() === 'submit')
     prevent.remove()
+
+    // Events from an element inside
+
+    const self = await add(document.createElement('test-event-self'))
+    // Sends an event which bubbles, and gives whether it was prevented and how often the handler ran.
+    const bubble = async selector => {
+      self.$data.log.length = 0
+      const event = new Event('test-event', {bubbles: true, cancelable: true})
+      self.$querySelector(selector).dispatchEvent(event)
+      await wait()
+      return [event.defaultPrevented, self.$data.log.length].join()
+    }
+    check('.self ignores events from an element inside',
+      await bubble('.without b') === 'false,1', await bubble('.self b') === 'false,0',
+      await bubble('.self') === 'false,1')
+    check('An ignored event is not prevented and does not use up .once',
+      await bubble('.prevent b') === 'false,0', await bubble('.prevent') === 'true,1',
+      await bubble('.once b') === 'false,0', await bubble('.once') === 'false,1', await bubble('.once') === 'false,0')
+    check('On a <meta>, .self is about its container',
+      await bubble('.meta b') === 'false,0', await bubble('.meta') === 'false,1')
+    self.remove()
 
     // The window
 

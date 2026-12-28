@@ -1,7 +1,7 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
-import { MOD_ONCE, MOD_DEBOUNCE, MOD_THROTTLE, MOD_WINDOW, MOD_PREVENT } from '../reference.ts'
+import { MOD_ONCE, MOD_DEBOUNCE, MOD_THROTTLE, MOD_WINDOW, MOD_PREVENT, MOD_SELF } from '../reference.ts'
 import { isFunction, isMetaElement } from '../../common.ts'
 import { toFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
@@ -56,14 +56,17 @@ export const _event: DirectiveHandler = (
       // `.once` is not left to the browser, because the window is listened to again when the component is back.
       let handled = false
       const onEvent: handlerFunc = event => {
-        // Also for an event which is not handled because of `.once`, `.debounce` or `.throttle`.  Otherwise the
-        // second submit of a form would still load a page.
-        if (MOD_PREVENT in mods) {
-          event.preventDefault()
-        }
-        if (!(handled && MOD_ONCE in mods)) {
-          handled = true
-          listener(event)
+        // Checked first, so that an event from an element inside is not prevented and does not use up `.once`.
+        if (!(MOD_SELF in mods) || event.target === event.currentTarget) {
+          // Also for an event which is not handled because of `.once`, `.debounce` or `.throttle`.  Otherwise the
+          // second submit of a form would still load a page.
+          if (MOD_PREVENT in mods) {
+            event.preventDefault()
+          }
+          if (!(handled && MOD_ONCE in mods)) {
+            handled = true
+            listener(event)
+          }
         }
       }
       // The window outlives the component, so this must also stop while the component is away, as an effect does.

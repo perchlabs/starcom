@@ -3,7 +3,7 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.2k` minified
+- `21.3k` minified
 - `10.3k` gzipped
 
 **Notice** This technology is currently unversioned.
@@ -144,6 +144,14 @@ Use `.prevent` to stop what the browser does by default, such as loading a page 
 ```html
 <form @submit.prevent="save()">...</form>
 <div @contextmenu.prevent>No menu here</div>
+```
+
+Use `.self` to ignore events which come from an element inside, such as to close a dialog with a click next to it.
+
+```html
+<div class="backdrop" @click.self="open = false">
+  <div class="dialog">A click in here does not close it</div>
+</div>
 ```
 
 Use the `.window` modifier to handle an event of the window, such as a key which is pressed anywhere on the page.
