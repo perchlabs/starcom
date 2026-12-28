@@ -1,7 +1,7 @@
 <!--
   An `*await` must follow its value when it is given another promise.  The checks have their own
   blocks.  To try it by hand, start a slow promise and click another button before it is done: its late
-  result must not show up.
+  result must not show up.  Without a value nothing is shown.
 -->
 
 <!-- For the checks.  Removed when they are done. -->
@@ -9,6 +9,7 @@
   $testing=true
   $promise
   $id=1
+  $url
 >
 <div *if="testing" hidden>
   <div class="blocks">
@@ -21,6 +22,11 @@
   </div>
   <div class="call">
     <div *await="load(id)" *then="value" %value></div>
+  </div>
+  <div class="fetch">
+    <div *get="url">pending</div>
+    <div *then="res">then: <meta %="res.status"></div>
+    <div *catch="err">catch: <meta %="err.status"></div>
   </div>
 </div>
 
@@ -62,10 +68,16 @@
     }
     await wait()
 
-    const isUndefined = has('.blocks', 'then:')
+    const waits = has('.blocks', '') && has('.single', '') && has('.fetch', '')
     $data.promise = 'plain'
     await wait()
-    const plain = isUndefined && has('.blocks', 'then: plain')
+    const plain = has('.blocks', 'then: plain')
+    $data.promise = Promise.resolve(null)
+    await wait()
+    const givesNull = has('.blocks', 'then:')
+    $data.promise = null
+    await wait()
+    const cleared = has('.blocks', '')
 
     // Sees the pending block even when it is removed again at once.
     let flashed = false
@@ -104,6 +116,29 @@
     const ignored = stillPending && has('.blocks', 'then: newest')
     const singleAgain = single && has('.single', 'newest')
 
+    const late = await start()
+    $data.promise = undefined
+    await wait()
+    late.resolve('late')
+    await wait()
+    const lateIgnored = has('.blocks', '')
+
+    // A slow server gets a few seconds.
+    const fetched = async (url, text) => {
+      $data.url = url
+      for (let i = 0; i < 25 && !has('.fetch', text); i++) {
+        await wait()
+      }
+      return has('.fetch', text)
+    }
+    const fetches = await fetched('/content.html', 'then: 200') && await fetched('/does-not-exist', 'catch: 404') &&
+      await fetched(null, '') && await fetched('/content.html', 'then: 200')
+    // Stopped before its response is there.
+    $data.url = '/does-not-exist'
+    $data.url = undefined
+    await wait()
+    const fetchCleared = has('.fetch', '')
+
     const called = has('.call', 'item 1')
     $data.id = 2
     await wait()
@@ -112,7 +147,12 @@
     $data.testing = false
 
     return [
-      ['A value which is not a promise counts as resolved, also undefined', plain],
+      ['Without a value nothing is shown', waits],
+      ['A value which is not a promise counts as resolved', plain],
+      ['A promise can give null', givesNull],
+      ['Without a value the last result is removed, and a late one is ignored', cleared && lateIgnored],
+      ['A fetch starts when it gets a URL', fetches],
+      ['A fetch is stopped and removed without a URL', fetchCleared],
       ['A promise which is already resolved does not show the pending block', noPending],
       ['A new promise shows pending, then its result', resolved],
       ['The next promise shows pending again, then its error', rejected],

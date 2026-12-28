@@ -3,7 +3,7 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `22.1k` minified
+- `22.2k` minified
 - `10.8k` gzipped
 
 **Notice** This technology is currently unversioned.
@@ -628,6 +628,17 @@ A variable made on the row element, such as `$up="c.toUpperCase()"`, keeps its f
 <div *then>
   resolved
 </div>
+```
+
+While the value is `null` or `undefined` nothing is shown.  So a button can start a promise, or a fetch.
+
+```html
+<meta $url>
+<button @click="url = '/content.html'">Load</button>
+<button @click="url = null">Clear</button>
+
+<div *get="url">Loading</div>
+<div *then="res" %%res></div>
 ```
 
 `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `%%` raw html directive can be used to print it.

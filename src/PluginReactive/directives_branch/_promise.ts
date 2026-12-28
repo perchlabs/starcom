@@ -112,10 +112,15 @@ export const _promise: BranchDirectiveHandler = (
 
   let controller: AbortController | undefined
 
-  // Replace the block on display with `key`'s block, if there is one.
-  const show = (key: Block, value?: unknown) => {
+  // Remove the block on display.
+  const clear = () => {
     ctx?.teardown()
     ctx = undefined
+  }
+
+  // Replace the block on display with `key`'s block, if there is one.
+  const show = (key: Block, value?: unknown) => {
+    clear()
     if (blkSpecs[key]) {
       const [el, exp] = blkSpecs[key]
       const data: DataRecord = {}
@@ -138,33 +143,38 @@ export const _promise: BranchDirectiveHandler = (
     const {signal} = controller = new AbortController
 
     try {
-      let promise: Promise<unknown>
-      if (method) {
-        const url = isSimplePath(expRoot) ? expRoot : ctxRoot.eval(expRoot)
-        if (!isString(url)) {
-          throw `[${op}] URL is not a string`
-        }
-        // An HTTP error rejects with its response, so that `*catch` can read the status and the body.
-        promise = fetch(url, {method, signal}).then(res => res.ok ? res : Promise.reject(res))
+      const source = method && isSimplePath(expRoot) ? expRoot : ctxRoot.eval(expRoot)
+      if (source == null) {
+        // There is nothing to wait for yet, or not anymore.
+        clear()
       } else {
-        promise = Promise.resolve(ctxRoot.eval(expRoot))
-      }
-
-      if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
-        show(Block.Promise)
-      }
-
-      let key = Block.Then as Block
-      const value = await promise.catch(err => {
-        key = Block.Catch
-        return err
-      })
-      if (!signal.aborted) {
-        // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
-        if (key === Block.Catch && !blkSpecs[key]) {
-          logError(`[${op}] `, value)
+        let promise: Promise<unknown>
+        if (method) {
+          if (!isString(source)) {
+            throw `[${op}] URL is not a string`
+          }
+          // An HTTP error rejects with its response, so that `*catch` can read the status and the body.
+          promise = fetch(source, {method, signal}).then(res => res.ok ? res : Promise.reject(res))
+        } else {
+          promise = Promise.resolve(source)
         }
-        show(key, value)
+
+        if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
+          show(Block.Promise)
+        }
+
+        let key = Block.Then as Block
+        const value = await promise.catch(err => {
+          key = Block.Catch
+          return err
+        })
+        if (!signal.aborted) {
+          // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
+          if (key === Block.Catch && !blkSpecs[key]) {
+            logError(`[${op}] `, value)
+          }
+          show(key, value)
+        }
       }
     } catch (err) {
       logError(err)
