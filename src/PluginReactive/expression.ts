@@ -20,11 +20,11 @@ export const toFunctionExp = (exp: string, param = '()') =>
 // It has no prototype, so that an expression such as `valueOf` is not found in it.
 const compiled: Record<string, Function> = ObjectCreate(null)
 
-export const evaluate = (exp: string, $data: DataRecord): unknown => {
+export const evaluate = (exp: string, $data: DataRecord = {}): unknown => {
   try {
     const fn = compiled[exp] ??= new Function('$data', `with($data) { return ${exp}; }`)
     return fn($data)
   } catch (err) {
-    logError('[run] ', exp, err)
+    logError('[eval] ', exp, err)
   }
 }

@@ -1,0 +1,139 @@
+<!--
+  The parameters of a component, which are set with an attribute or a property, and the modifiers which convert
+  their values.  A flag is true whenever its attribute is present, whatever its text is.
+-->
+<template *com="test-param-types">
+  <param $text="'none'" $plain $long-name="'long'" $items="[]">
+  <param $count.int=1 $ratio.num=0.5 $zero.num $points.json="[]" $open.flag>
+  <b %="[text, count, ratio + 1, points.length, open].join()"></b>
+
+  <script>
+    export function connectedCallback() {
+      this.firstItems = this.$data.items
+    }
+  </script>
+</template>
+
+<div hidden>
+  <test-param-types class="default"></test-param-types>
+  <test-param-types class="other"></test-param-types>
+  <test-param-types class="given" text="given" long-name="x" count="2.6" ratio="0.25" points='[3, {"b": 5}]' open></test-param-types>
+  <!-- The invalid JSON logs an error. -->
+  <test-param-types class="wrong" count="text" ratio="text" points="[7" open="false"></test-param-types>
+  <div class="place"></div>
+</div>
+
+<h4>Try it</h4>
+<meta $yes=true>
+<button @click="yes = !yes">Toggle the flag</button>
+<test-param-types ?open="yes"></test-param-types>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  export async function run() {
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const find = name => this.$querySelector(`.${name}`)
+    const shown = el => el.$querySelector('b').textContent
+    await wait()
+
+    const preset = find('default')
+    const other = find('other')
+    const given = find('given')
+    const wrong = find('wrong')
+
+    // Defaults and text
+
+    check('A parameter has its default without an attribute', shown(preset) === 'none,1,1.5,0,false')
+    check('Without a default it is an empty text, or 0 for a number', preset.plain === '', preset.zero === 0)
+    check('Each component has its own default array',
+      Array.isArray(preset.items), preset.items !== other.items, preset.points !== other.points)
+    check('An attribute sets the parameter', shown(given) === 'given,3,1.25,2,true')
+    check('.int rounds to a whole number', given.count === 3)
+    check('A name with a dash is a property in camel case', given.longName === 'x', preset.longName === 'long')
+
+    given.setAttribute('text', 'changed')
+    await wait()
+    const attributeChanged = given.text === 'changed' && shown(given).startsWith('changed,')
+    given.removeAttribute('text')
+    await wait()
+    check('Changing the attribute changes the parameter, and removing it gives the default',
+      attributeChanged, given.text === 'none')
+
+    given.text = 'property'
+    given.count = '7.2'
+    await wait()
+    check('A parameter is a property of the element, which is converted too',
+      given.count === 7, given.$data.count === 7, shown(given).startsWith('property,7,'))
+    given.text = null
+    const fromNull = given.text === 'none'
+    given.text = 'property'
+    given.text = undefined
+    check('Setting null or undefined gives the default', fromNull, given.text === 'none')
+
+    // Numbers and JSON
+
+    check('.num keeps the decimals', given.ratio === 0.25)
+    check('Text which is not a number gives 0', wrong.count === 0, wrong.ratio === 0)
+    check('.json parses the attribute', given.points[0] === 3, given.points[1].b === 5)
+    check('.json gives the default for invalid JSON', Array.isArray(wrong.points), wrong.points.length === 0)
+
+    const list = [1]
+    given.points = list
+    const keptList = given.points === list
+    given.setAttribute('points', '[7, 8, 9]')
+    await wait()
+    check('.json keeps an array which is set as a property, and parses a new attribute',
+      keptList, given.points.join() === '7,8,9', shown(given).split(',')[3] === '3')
+
+    // Flags
+
+    check('.flag is true when the attribute is present, also as open="false"',
+      preset.open === false, given.open === true, wrong.open === true)
+    check('Only false, null and undefined make a flag false',
+      ...[[true, true], [0, true], ['', true], ['false', true], [false, false], [null, false], [undefined, false]]
+        .map(([value, expected]) => {
+          // Starts from the opposite, so that a value which is ignored is noticed.
+          other.open = !expected
+          const isOpposite = other.open === !expected
+          other.open = value
+          return isOpposite && other.open === expected
+        }))
+    other.setAttribute('open', 'false')
+    await wait()
+    const added = other.open === true && shown(other).endsWith('true')
+    other.removeAttribute('open')
+    await wait()
+    check('Adding and removing the attribute changes the flag', added, other.open === false, shown(other).endsWith('false'))
+
+    // Properties which are set before the element is in the page
+
+    const early = document.createElement('test-param-types')
+    const items = [7]
+    early.setAttribute('count', '3')
+    early.items = items
+    early.count = 4
+    const earlyRead = early.items === items
+    find('place').append(early)
+    await wait()
+    check('Properties set before it is in the page are kept, and win over attributes',
+      earlyRead, early.firstItems === items, early.count === 4)
+    early.count = 5
+    early.setAttribute('text', 'later')
+    await wait()
+    check('They work as normal afterwards', early.$data.count === 5, shown(early).startsWith('later,5,'))
+    early.remove()
+
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

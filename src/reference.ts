@@ -16,7 +16,6 @@ type PluginConstruct = (params: PluginConstructParams) => void
 
 export type PluginCallbackParams = {
   Com: WebComponentConstructor,
-  Raw: RawComponentConstructor,
   el: WebComponent,
   root: ShadowRoot,
   // A copy of the template content.  It becomes empty when it's added to root because its elements are transferred.
@@ -64,16 +63,19 @@ export interface PluginManager extends PluginCallbacks {
 }
 
 export interface ComponentManager {
-  lazy: {[key: string]: ComponentIdentity},
-  start: () => Promise<void>,
   define: ComponentDefiner,
   get: ComponentImporter,
   resolve: ComponentResolver,
   has: (name: string) => boolean
+  defer: (ident: ComponentIdentity) => void
+  loadLazy: (name: string) => void
 }
-export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement, path?: string) => Promise<ComponentDef | undefined>
-export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement, base?: string) => Promise<ComponentDef | undefined> 
-export type ComponentResolver = (url: string, base?: string) => ComponentIdentity
+// Where relative paths start from: a URL, or the file of a component.  The component can be given as its element
+// or its definition.
+export type ComponentBase = string | WebComponent | ComponentDef
+export type ComponentDefiner = (tpl: HTMLTemplateElement, ref?: string | null, base?: ComponentBase) => Promise<ComponentDef>
+export type ComponentImporter = (ref: string, base?: ComponentBase) => Promise<ComponentDef | undefined> 
+export type ComponentResolver = (ref: string, base?: ComponentBase) => ComponentIdentity
 
 export type PluginParseParams = {
   man: ComponentManager,
@@ -91,7 +93,6 @@ export type PluginDefineParams = {
 export type PluginConstructParams = {
   man: ComponentManager,
   Com: WebComponentConstructor
-  Raw: RawComponentConstructor,
   el: WebComponent,
   root: ShadowRoot,
 }
@@ -139,6 +140,7 @@ export interface RawComponentConstructor {
 
 // Plugins which add to either WebComponent or its constructor should create an Upgrade interface for it.
 export interface WebComponent extends RawComponent {
+  constructor: WebComponentConstructor
 }
 export interface WebComponentConstructor extends RawComponentConstructor {
   new (...args: any[]): WebComponent

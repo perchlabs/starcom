@@ -2,25 +2,38 @@ import type {
   BranchDirectiveHandler,
   Context,
 } from '../reference.ts'
+import type { ComponentIdentity } from '../../reference.ts'
 import {
-  isString,
+  attempt,
+  attributeEntries,
+  cloneTemplateContent,
+  createComponent,
   isTemplateElement,
-  isValidComponentName,
   logWarn,
-  reComponentPath,
 } from '../../common.ts'
-import {
-  makeElementAs,
-} from '../utils.ts'
-import { untracked } from '../store.ts'
 import { walk } from '../walk.ts'
+
+// Load the component of a name or a URL, and give its name once the browser knows it.  Gives nothing for an empty
+// value, or for one which cannot be resolved, which is logged.
+const load = async ({man, host}: Context, ref: string): Promise<string | undefined> => {
+  const ident = ref && attempt(() => man.resolve(ref, host), '*use') as ComponentIdentity | undefined
+  if (ident) {
+    const {name} = ident
+    // An element which is not from Starcom has no file.
+    if (!man.has(name)) {
+      man.get(ref, host)
+    }
+    // It may also be defined later.
+    await customElements.whenDefined(name)
+    return name
+  }
+}
 
 export const _use: BranchDirectiveHandler = (
   ctx,
   el,
   [exp],
 ) => {
-  const {man} = ctx
   if (!exp) {
     logWarn(`[*use] empty expression`)
     return
@@ -30,42 +43,30 @@ export const _use: BranchDirectiveHandler = (
     return
   }
 
-  let current: HTMLElement | undefined
+  let current: Element | undefined
   // The directives of the current element, which end when it is replaced.
   let currentCtx: Context | undefined
+  let lastRun: object | undefined
 
-  ctx.effect(() => {
-    const value = ctx.eval(exp)
-    untracked(() => {
+  ctx.effect(async () => {
+    const run = lastRun = {}
+    const name = await load(ctx, ctx.eval(exp) as string)
+
+    // While it was loading the value may have changed, or the block of the template may have been removed.
+    if (run === lastRun) {
       currentCtx?.teardown()
       current?.remove()
       current = currentCtx = undefined
 
-      if (!isString(value)) {
-        return
+      if (name) {
+        const next = current = createComponent(name)
+        attributeEntries(el).forEach(e => next.setAttribute(...e))
+        next.append(cloneTemplateContent(el))
+        currentCtx = ctx.scope()
+        walk(currentCtx, next)
+        el.before(next)
       }
-
-      let tagName: string
-      if (isValidComponentName(value)) {
-        tagName = value
-      } else if (reComponentPath.test(value)) {
-        try {
-          const {name, path} = man.resolve(value)
-          tagName = name
-          if (!man.has(tagName)) {
-           man.get(path)
-          }
-        } catch (e) {
-          return
-        }
-      } else {
-        return
-      }
-
-      current = makeElementAs(el, tagName)
-      currentCtx = ctx.scope()
-      walk(currentCtx, current)
-      el.before(current)
-    })
+    }
   })
+  ctx.onTeardown(() => lastRun = undefined)
 }

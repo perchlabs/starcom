@@ -16,11 +16,11 @@ PORT="${PORT:-8000}"
 # Property names which are only used inside Starcom.  Esbuild shortens them everywhere in the bundle,
 # so never add a name which a template, a component or the browser uses.  Some are common words.  Remove
 # a name from here before using a browser property with the same name, such as `option.label`.
-MANGLE="deps|depsTail|subs|subsTail|nextDep|prevDep|nextSub|prevSub|dep|sub|flags"
+MANGLE="deps|depsTail|subs|subsTail|nextDep|prevDep|nextSub|prevSub|dep|sub|link|prev|flags"
 MANGLE+="|propagate|shallowPropagate|checkDirty|unlink|unwatched"
-MANGLE+="|touched|checkConnection|onTeardown|teardown|registry"
-MANGLE+="|mount|scope|label|effect|eval"
-MANGLE+="|man|lazy|frag|root|el|Com|Raw|params|exports|construct|register"
+MANGLE+="|touched|checkConnection|onTeardown|teardown|listen"
+MANGLE+="|mount|scope|host|end|label|effect|eval"
+MANGLE+="|man|defer|loadLazy|frag|root|el|Com|Raw|params|exports|construct"
 MANGLE+="|notify|update|version|fn"
 
 case "$TOOL${DEV_MODE:+-dev}" in

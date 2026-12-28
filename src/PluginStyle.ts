@@ -39,9 +39,9 @@ const loadSheets = async (): Promise<CSSStyleSheet[]> => {
     )
 
   return (await Promise.allSettled(loading))
-    .filter(v => v.status === 'fulfilled')
-    .map(v => {
-      const domSheet = v.value as CSSStyleSheet
+    // A theme which failed to load has no `value`, and is left out.
+    .flatMap(v => (v as PromiseFulfilledResult<CSSStyleSheet>).value ?? [])
+    .map(domSheet => {
       // Shadowdom can only use constructable style sheets.
       const sheet = new CSSStyleSheet()
       // The rules of another origin cannot be read without CORS.  One such theme must not stop the others.

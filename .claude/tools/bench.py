@@ -17,7 +17,7 @@ from browser import BROWSERS, page, read_build, run_page
 # 1,500 elements with two effects each, and a list of 600 rows.
 PAGE = page('''
 <template *com="x-block"><meta $on=false $n=0><div *if="on">ELEMENTS</div></template>
-<template *com="x-list"><meta $rows="[]"><p *each="r in rows" :key="r"><b %%r></b><i ?title="r"></i></p></template>
+<template *com="x-list"><meta $rows="[]"><p *each="r in rows" :key="r"><b %r></b><i ?title="r"></i></p></template>
 <script>
 (async () => {
   await Promise.all(['x-block', 'x-list'].map(name => customElements.whenDefined(name)))
@@ -66,7 +66,7 @@ PAGE = page('''
   const median = list => list.slice(4).sort((a, b) => a - b)[(list.length - 4) >> 1]
   report(Object.fromEntries(Object.entries(times).map(([step, list]) => [step, median(list)])))
 })()
-</script>'''.replace('ELEMENTS', '<b %%="n + 1" ?title="n"></b>' * 1500))
+</script>'''.replace('ELEMENTS', '<b %="n + 1" ?title="n"></b>' * 1500))
 
 STEPS = ['mount', 'update', 'unmount', 'rows', 'clear', 'away', 'back']
 
@@ -90,7 +90,7 @@ def main():
 
 def keeps_state(browser, build):
     return run_page(browser, build, {'/': page('''
-<template *com="x-state"><meta $n=0><b %%n></b></template>
+<template *com="x-state"><meta $n=0><b %n></b></template>
 <script>
 (async () => {
   await customElements.whenDefined('x-state')

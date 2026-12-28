@@ -4,7 +4,7 @@ import type {
   RawComponentConstructor,
   WebComponent,
   ModuleExports,
-  ComponentParams,
+  ComponentBase,
   ComponentIdentity,
   WebComponentConstructor,
   PluginManager,
@@ -33,22 +33,33 @@ import {
 import {
   ArrayFrom,
   createTemplate,
+  isElement,
+  isString,
   cloneTemplateContent,
   safeNodeName,
   reComponentPath,
   hashContent,
+  camelToKebab,
   logError,
+  logWarn,
 } from './common.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
 
 const AUTO_NAME_PREFIX = 'starcom'
 
-export default (pluginsRaw: Plugin[]) => {
+// The URL of a base, or of the page without one.  An element is told apart by its type, because it can have a
+// `path` parameter.
+const baseURL = (base: ComponentBase = document.baseURI) =>
+  isString(base) ? base : (isElement(base as Node) ? (base as WebComponent).constructor.def : base as ComponentDef).path
+
+// Create the component manager, and start the plugins once the page is read.
+export default async (pluginsRaw: Plugin[]) => {
   const plugins = plugMan(pluginsRaw)
 
   const idents: Record<string, Promise<ComponentDef>> = {}
-  const lazy: Record<string, ComponentIdentity> = {}
+  // The paths of lazy components by their name, until they are loaded.
+  const lazy: Record<string, string> = {}
 
   const defineActual = (path: string, name: string, tpl: HTMLTemplateElement) => {
     delete lazy[name]
@@ -56,74 +67,81 @@ export default (pluginsRaw: Plugin[]) => {
   }
 
   const man: ComponentManager = {
-    lazy,
-
-    async start() {
-      if (document.readyState === 'loading') {
-        await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve))
-      }
-      return plugins.start(man)
+    // Remember where a lazy component is, for when it is used.
+    defer({name, path}: ComponentIdentity) {
+      lazy[name] = path
     },
 
+    // Load a component if it is a lazy one.
+    loadLazy(name: string) {
+      if (lazy[name]) {
+        man.get(name)
+      }
+    },
+
+    // The name must be in lower case, as `resolve` gives it.
     has(name: string): boolean {
-      name = name.toLowerCase()
       return name in idents || !!customElements.get(name)
     },
 
-    // A relative path is resolved against the base, which is normally the path of the component it is used in.
-    resolve(url: string, base = document.baseURI): ComponentIdentity {
-      const matches = reComponentPath.exec(url)
+    // Give the name and the path of a component.  `ref` is its URL, or only its name, which stands for a file next to
+    // the base.  The base is normally the component which it is used in, and the page when there is none.
+    resolve(ref: string, base?: ComponentBase): ComponentIdentity {
+      const matches = reComponentPath.exec(ref)
       if (!matches) {
-        throw Error(`Resolve '${url}'`)
+        throw Error(`Resolve '${ref}'`)
       }
 
-      const [,name,,, postfix] = matches
+      const [,name,, postfix] = matches
       // `/my-component` is `/my-component.html`, and `/my-component/` is `/my-component/my-component.html`.
       if (postfix !== FILE_POSTFIX) {
-        url += (postfix ? name : '') + FILE_POSTFIX
+        ref += (postfix ? name : '') + FILE_POSTFIX
       }
 
       return {
-        name,
-        // `import.meta.resolve` alone would use the location of this script.  It is needed for import maps.
-        path: import.meta.resolve(/^[./]/.test(url) ? new URL(url, base).href : url),
+        name: name.toLowerCase(),
+        // `import.meta.resolve` alone would use the location of this script.  It is needed for import maps, which
+        // only apply to a URL with a folder, such as `@com/my-component`.
+        path: import.meta.resolve(/^([./]|[^/]*$)/.test(ref) ? new URL(ref, baseURL(base)).href : ref),
       }
     },
 
-    // Define a component by name.  Relative imports are resolved against the path, which is only given for a
-    // template inside of another component.  If name is null then create a name based upon the hash of the folder and
-    // the template contents, because the same contents can import different files from another folder.  The rest of the
-    // path is left out, because the query and hash of a page can change, and `.save` uses the name.
-    async define(name: string | null, tpl: HTMLTemplateElement, path?: string) {
-      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent((path ? new URL('.', path) : '') + tpl.innerHTML)}`
-      return idents[name] ??= defineActual(path ?? document.baseURI, name, tpl)
+    // Define a component from a template.  `ref` is what `*com` contains: a name, a URL or nothing.  With a URL the
+    // component is the same as if it was loaded from that file, so a server can include (inline) it in the page.
+    async define(tpl: HTMLTemplateElement, ref?: string | null, base?: ComponentBase) {
+      const {name, path} = ref ? man.resolve(ref, base) : {
+        // Without a name, one is made from a hash of the contents and the folder path, because the same contents can import other
+        // files in another folder.
+        name: `${AUTO_NAME_PREFIX}-${hashContent((base ? new URL('.', baseURL(base)) : '') + tpl.innerHTML)}`,
+        path: baseURL(base),
+      }
+      return idents[name] ??= defineActual(path, name, tpl)
     },
 
-    // Import a component.  Providing the optional template argument prevents a fetch operation.  This is useful
-    // for inlining components on the server (with a plugin providing this functionality).  The URL is useful in
-    // this case for allowing relative imports according to the public web path of the component.
-    async get(url: string, tpl?: HTMLTemplateElement, base?: string) {
+    // Give the component of a name or a URL, and download it first if needed.
+    async get(ref: string, base?: ComponentBase) {
       try {
-        const {name, path} = man.resolve(url, base)
+        const {name, path} = man.resolve(ref, base)
+        const file = lazy[name] ?? path
         // Saved before the download finishes, so that other requests share it.
-        return await (idents[name] ??= tpl
-          ? defineActual(path, name, tpl)
-          : fetchTemplate(path).then(
-            tpl => defineActual(path, name, tpl),
-            e => {
-              // Forget a failed download, so that a later request tries again.
-              delete idents[name]
-              throw e
-            },
-          )
-        )
+        return await (idents[name] ??= fetchTemplate(file).then(
+          tpl => defineActual(file, name, tpl),
+          e => {
+            // Forget a failed download, so that a later request tries again.
+            delete idents[name]
+            throw e
+          },
+        ))
       } catch (e) {
         logError(e)
       }
     },
   }
 
-  return man
+  if (document.readyState === 'loading') {
+    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve))
+  }
+  plugins.start(man)
 }
 
 const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
@@ -143,7 +161,7 @@ const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
 }
 
 const throwFetchError = (path: string, reason: string): never => {
-  throw new Error(`Component '${path}', ${reason}`)
+  throw Error(`Component '${path}', ${reason}`)
 }
 
 const defineComponent = async (man: ComponentManager, plugins: PluginManager, def: ComponentDef) => {
@@ -154,41 +172,6 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   await plugins.parse({man, def, frag})
 
-  const [Raw, exports, params] = await processFragment(path, frag)
-
-  const modes: Record<string, string | undefined> = {}
-  for (const dir of params) {
-    const [exp, camel, , op] = dir
-
-    if (op === '+' && camel) {
-      params.delete(dir)
-      modes[camel] = exp
-    }
-  }
-
-  const Com = createComponentConstructor(
-    man,
-    plugins,
-    def,
-    Raw,
-    frag,
-    {
-      mode: modes.mode as ShadowRootMode ?? 'closed',
-      slotAssignment: modes.slotAssignment as SlotAssignmentMode,
-      delegatesFocus: 'delegatesFocus' in modes,
-    },
-    'internals' in modes,
-  )
-
-  await plugins.define({man, Com, Raw, frag, exports, params})
-  customElements.define(name, Com, {
-    extends: modes.extends,
-  })
-
-  return def
-}
-
-const processFragment = async (path: string, frag: DocumentFragment): Promise<ParsedFragment> => {
   const script = frag.querySelector('script')
   script?.remove()
 
@@ -206,7 +189,7 @@ const processFragment = async (path: string, frag: DocumentFragment): Promise<Pa
   URL.revokeObjectURL(blobURL)
 
   const {
-    default: Raw = class extends HTMLElement implements WebComponent {},
+    default: Raw = class extends HTMLElement {} as RawComponentConstructor,
     ...exports
   } = module as {default: RawComponentConstructor} & ModuleExports
 
@@ -217,19 +200,39 @@ const processFragment = async (path: string, frag: DocumentFragment): Promise<Pa
       return getDirectives(el)
     })
 
-  return [Raw, exports, new Set(paramArr)]
-}
+  const params = new Set(paramArr)
 
-const createComponentConstructor = (
-  man: ComponentManager,
-  plugins: PluginManager,
-  def: ComponentDef,
-  Raw: RawComponentConstructor,
-  frag: DocumentFragment,
-  shadowRootOpts: ShadowRootInit,
-  hasInternals: boolean,
-): WebComponentConstructor => {
+  const modes: Record<string, string | undefined> = {}
+  for (const dir of params) {
+    const [exp, camel, , op] = dir
+
+    if (op === '+' && camel) {
+      params.delete(dir)
+      modes[camel] = exp
+    }
+  }
+
+  // For an option with two possible values.  Any other value would make every instance fail, so it gives the
+  // default instead.
+  const choose = <T extends string>(key: string, preset: T, other: T): T => {
+    const value = modes[key]
+    if (key in modes && value !== preset && value !== other) {
+      logWarn(`<${name}> +${camelToKebab(key)} must be "${preset}" or "${other}"`)
+    }
+    return value === other ? other : preset
+  }
+
+  const shadowRootOpts: ShadowRootInit = {
+    mode: choose<ShadowRootMode>('mode', 'closed', 'open'),
+    slotAssignment: choose<SlotAssignmentMode>('slotAssignment', 'named', 'manual'),
+    delegatesFocus: 'delegatesFocus' in modes,
+  }
+
   const Com = class extends Raw implements WebComponent {
+    // Only a type, because TypeScript gives every class a plain `Function` here.  The brackets are needed, as
+    // without them it would be the constructor method.
+    declare ['constructor']: WebComponentConstructor
+
     static [STATIC_OBSERVED_ATTRIBUTES] = Raw[STATIC_OBSERVED_ATTRIBUTES] ?? []
 
     static def = def
@@ -237,7 +240,7 @@ const createComponentConstructor = (
     #live = false
     #content = frag.cloneNode(true) as DocumentFragment
     _root = this.attachShadow(shadowRootOpts)
-    _internals = hasInternals ? this.attachInternals() : undefined
+    _internals = 'internals' in modes ? this.attachInternals() : undefined
 
     constructor() {
       super()
@@ -254,10 +257,9 @@ const createComponentConstructor = (
       if (!this.#live) {
         this.#live = true
         plugins[CONNECTED](this.#params)
-        // Child components connect as soon as the content is added.  By now the directives on them are set
-        // up, so a child has the values passed with `?` before its own effects run.
-        //
-        // The content is only added once.  If the element is removed and put back, this adds nothing.
+        // Add the content after the plugins have set up its directives.  Adding it connects the child
+        // components, which then already have the values passed to them with `?`.  When the element is put
+        // back after a removal, the content is already in place and this adds nothing.
         this._root.append(this.#content)
         await super[CONNECTED]?.()
       } else {
@@ -298,7 +300,6 @@ const createComponentConstructor = (
     get #params(): PluginCallbackParams {
       return {
         Com,
-        Raw,
         man,
         el: this,
         root: this._root,
@@ -306,11 +307,11 @@ const createComponentConstructor = (
       }
     }
   }
-  return Com
-}
 
-type ParsedFragment = [
-  Raw: RawComponentConstructor,
-  exports: ModuleExports,
-  params: ComponentParams,
-]
+  await plugins.define({man, Com, Raw, frag, exports, params})
+  customElements.define(name, Com, {
+    extends: modes.extends,
+  })
+
+  return def
+}

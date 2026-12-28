@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `19.1k` minified
-- `9.3k` gzipped
+- `21.2k` minified
+- `10.3k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -83,29 +83,38 @@ Element IDs are sandboxed via shadow dom.
 | Symbol | Description |
 | ------ | ----------- |
 | [`$`](#reactive-data) | reactive data |
-| [`@`](#event-handler) | event handler |
-| [`%%`](#print-clean-text) | text (clean text) |
-| [`!!`](#print-raw-html) | html (unescaped HTML) |
+| [`@`](#event-handler) | event handler (of the element, of the container on a `<meta>`, or of the window with `.window`) |
+| [`%`](#print-clean-text) | text (clean text) |
+| [`%%`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
 | [`?`](#parameters) | parameter (offers special case ?class and ?style) |
+| [`?@`](#two-way-binding) | parameter or form field in both directions |
 | [`()`](#reactive-effect) | effect runner |
-| [`#`](#piping)<br>[`##`](#piping) | receiver (local / global) |
-| [`\|%%`](#piping)<br>[`\|!!`](#piping) | pipe text / html to a receiver |
+| [`$\|`](#piping) | declare a pipe |
+| [`\|`](#piping) | send to a pipe |
+| [`%\|`](#piping)<br>[`%%\|`](#piping) | print the messages of a pipe as text / html |
+| [`@\|`](#piping) | handle the messages of a pipe |
 
 ### Essential Examples
 
 ```html
 <!-- Declare count to zero, prints count, increments count on click -->
-<div $count=0 %%count @click="count++"></div>
+<div $count=0 %count @click="count++"></div>
 ```
 
-If normal directives are used on a `<meta>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element) then its effect will be injected within the current scope.
+Directives can also be used on a `<meta>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element), which leaves no element behind.
+
+- Its variables and effects belong to the scope around it.
+- `%` and `%%` print in its place.
+- `@` handles [events of its container](#event-handler), or of the window with `.window`.
+- [Branch directives](#branch-directives), such as `*if`, `*each` and `*get`, work as on any other element.
+- `?` has no use on it, because there is no element to set an attribute on.
 
 ```html
 <!-- Use meta block to declare variable for entire scope -->
 <meta $count=0>
 <!-- Print count -->
-<meta %%count>
+<meta %count>
 <!-- Increment count -->
 <div @click="count++">Increment</div>
 ```
@@ -130,7 +139,36 @@ Use `.debounce` to wait until the events stop, and then only handle the last one
 <button @click.throttle(1000)="save()">Save</button>
 ```
 
-A debounced handler runs after the event has finished, so `$event.preventDefault()` has no effect in it.
+Use `.prevent` to stop what the browser does by default, such as loading a page when a form is submitted.  It also works without a handler.
+
+```html
+<form @submit.prevent="save()">...</form>
+<div @contextmenu.prevent>No menu here</div>
+```
+
+Use the `.window` modifier to handle an event of the window, such as a key which is pressed anywhere on the page.
+
+```html
+<input @keydown.window="$event.key === '/' && focusSearch()">
+
+<meta @hashchange.window="route = location.hash">
+<meta *if="open" @resize.window.debounce(100)="measure()">
+```
+
+On a `<meta>` without `.window`, `@` handles the events of the element which contains it.  At the top level of a component that is the component itself.
+
+```html
+<!-- A click anywhere on the component -->
+<meta @click="count++">
+
+<ul>
+  <!-- A click anywhere in the list, but only while it can be edited -->
+  <meta *if="editable" @click="select($event.target)">
+  <li>One</li>
+</ul>
+```
+
+An event handler only listens while the component is in the page, and with an `*if` only while the condition is true.
 
 Event names are always kebab-case, so `@my-event` handles an event named `my-event`.
 
@@ -147,11 +185,11 @@ Event names are always kebab-case, so `@my-event` handles an event named `my-eve
 >
 
 <!-- Print var1 -->
-<meta %%var1><br>
+<meta %var1><br>
 <!-- Print var2 -->
-<div %%var2></div>
+<div %var2></div>
 <!-- Print dynamic expression -->
-<div %%="var1 + var2"></div>
+<div %="var1 + var2"></div>
 
 <div @click="var1++">Increment var1</div>
 <div @click="() => var2++">Increment var2</div>
@@ -168,20 +206,20 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 >
 
 <!-- Normal store counter -->
-<button @click="normal++"><meta %%normal> times</button>
+<button @click="normal++"><meta %normal> times</button>
 
 <!-- Changes will be synchronized across all elements of the same name. -->
-<button @click="share++"><meta %%share> times</button>
+<button @click="share++"><meta %share> times</button>
 
 <!-- Will be both synchronized and persisted across all instances of this web component. -->
-<button @click="persist++" %%="`${persist} times`"></button>
+<button @click="persist++" %="`${persist} times`"></button>
 
-<div>You have clicked a total of <meta %%total> times</div>
+<div>You have clicked a total of <meta %total> times</div>
 ```
 
 ### Text Handling
 
-`%%` and `!!` print after the existing content of their element.  On a `<meta>` they print in its place instead.
+`%` and `%%` print after the existing content of their element.  On a `<meta>` they print in its place instead.
 
 | Modifier | Description |
 | -------- | ----------- |
@@ -190,45 +228,55 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 | `.replace` | remove the existing content, including its directives |
 | `.once` | print the first value and ignore later changes |
 
-`.append`, `.prepend` and `.replace` are ignored on a `<meta>`.  An element can have more than one text directive.
+`.append`, `.prepend` and `.replace` are ignored on a `<meta>`, except when it prints a [pipe](#piping).  An element can have more than one text directive.
 
 ```html
-<div $name="'world'" %%name>Hello </div>
+<div $name="'world'" %name>Hello </div>
 ```
 
 #### Print clean text
 
 ```html
-<div $val="'hello'" %%val></div>
+<div $val="'hello'" %val></div>
 ```
 
 ```html
 <!-- Declare and print on one element -->
-<div $count="0" %%count @click="count++"></div>
+<div $count="0" %count @click="count++"></div>
 ```
 
 ```html
-<div %%="'hello1'"></div>
+<div %="'hello1'"></div>
 ```
 
 #### Print raw html
 
+Only use `%%` with content which you trust, because it can run scripts.  Use `%` for anything else, such as text which a user has entered.
+
 ```html
-<div $val="'<div>hello</div>'" !!val></div>
+<div $val="'<div>hello</div>'" %%val></div>
 ```
 
 ```html
-<div !!="'<div>hello</div>'"></div>
+<div %%="'<div>hello</div>'"></div>
 ```
 
 ### Parameters
 
-Add component object properties and html attributes with `<param>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element) using the normal `$` operator.  Modifiers `int` and `bool` can be used to cast the incoming value.
+Add component object properties, which can also be set with html attributes, with `<param>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element) using a slightly different `$` operator.
+
+| Modifier | Description |
+| -------- | ----------- |
+| `.int` | round the incoming value to a whole number |
+| `.num` | convert the incoming value to a number, such as `0.5` |
+| `.json` | read the attribute as JSON, such as `points="[3, 5]"` |
+| `.flag` | true for any value except `false`, `null` and `undefined`, like a boolean attribute |
+| `.reflect` | also write the value to the attribute whenever it changes, such as for a CSS selector |
 
 ```html
 <template *com="my-counter">
   <param $count.int=0>
-  <button @click="count++"><meta %%count> times</button>
+  <button @click="count++"><meta %count> times</button>
 </template>
 
 <my-counter count="5"></my-counter>
@@ -237,6 +285,96 @@ Add component object properties and html attributes with `<param>` [void element
 <my-counter $count=5 ?count="count"></my-counter>
 <!-- If the property and variable have the same name then it can be shortened -->
 <my-counter $count=5 ?count></my-counter>
+```
+
+On a component, `?` sets the property of a parameter to the value itself, so it can be an array, an object or a function.  The attribute only changes with `.reflect`.
+
+```html
+<template *com="my-list">
+  <param $items="[]" $save $open.flag.reflect>
+  <p *each="item in items" %item></p>
+  <button @click="save(items)">Save</button>
+</template>
+
+<meta $list="['a', 'b']" $store="items => console.log(items)">
+<my-list ?items="list" ?save="store" ?open="true"></my-list>
+```
+
+- An array or object is shared, not copied.  Replace it to update both components (`list = [...list, 'c']`), or call `this.$trigger(() => this.$data.list)` after changing it in place.
+- `null` and `undefined` give the default.
+- Any other name sets an attribute, such as `?href` or `?aria-label`.  `false`, `null` and `undefined` remove it.
+- An `aria-` attribute is written as `"true"` or `"false"`, such as `?aria-expanded="open"`.  Only `null` and `undefined` remove it.
+- On an `<input>`, `<select>` or `<textarea>`, `?value` and `?checked` set the property, so they also update what the user has edited.  Put `?value` after `?min` and `?max`.
+
+#### Two-way binding
+
+Use `?@` to also set the variable when the user changes a form field, or when a component changes its parameter.
+
+```html
+<meta $name="''" $age=18 $agree=false $total=0>
+
+<input ?@value="name">
+<input type="number" ?@value="age">
+<input type="checkbox" ?@checked="agree">
+<my-counter ?@count="total"></my-counter>
+```
+
+A number or range field gives a number, or `null` when it is empty.  Properties work too, such as `?@value="user.name"`.
+
+#### Flags
+
+A `.flag` parameter works like `disabled` in HTML: it is true when the attribute is present, even as `open="false"`.  To pass `false`, leave the attribute out or use an expression with the `?` directive, such as `?open="false"`.
+
+| Usage | Value of `open` |
+| ----- | --------------- |
+| `<my-list></my-list>` | `false` |
+| `<my-list open></my-list>` | `true` |
+| `<my-list open="false"></my-list>` | `true`, because the attribute is present |
+| `<my-list ?open="true"></my-list>` | `true` |
+| `<my-list ?open="false"></my-list>` | `false` |
+
+With `.reflect`, `true` writes the attribute as `open=""` and `false` removes it.
+
+#### Component options
+
+Set options of the component itself with `+` on a `<param>`.
+
+| Option | Description |
+| ------ | ----------- |
+| `+mode="open"` | open the shadow root, which is closed by default |
+| `+slot-assignment="manual"` | fill slots from a script with `slot.assign()` |
+| `+delegates-focus` | focusing the component focuses its first input |
+| `+internals` | add [`this._internals`](https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals), such as for form fields |
+| `+extends="p"` | extend a built-in element, used as `<p is="my-note">` (not in Safari) |
+
+```html
+<template *com="my-note">
+  <param +mode="open" +extends="p">
+  <slot></slot>
+  <script>
+    export default class extends HTMLParagraphElement {}
+  </script>
+</template>
+
+<p is="my-note">Hello</p>
+```
+
+#### Share data between components
+
+`?` passes the current value and passes it again when it changes.  When the component changes its parameter, the value outside stays the same.  Use [`?@`](#two-way-binding) or an event to send it back, or share live data in one of these ways:
+
+```html
+<!-- Give access to all of the variables: the component can use `store.count` and `store.count++` -->
+<my-child ?store="$data"></my-child>
+
+<!-- Give a single signal: the component reads it with `cell()` and writes it with `cell(5)` -->
+<meta $cell>
+<my-child *if="cell" ?cell></my-child>
+<script>
+  export function connectedCallback() {
+    this.$data.cell ??= this.$signal(0)
+  }
+</script>
 ```
 
 ### Reactive Effect
@@ -284,7 +422,7 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
   <meta --color>
 
   <!-- Print the current color of the component -->
-  <meta %%color> color component
+  <meta %color> color component
 
   <!-- Define the Shadow Root Host color using the CSS custom property -->
   <style>
@@ -297,38 +435,72 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 ### Piping
 
-Pipe a value to a receiver element elsewhere, including inside other components.
-
-Declare a receiver with `#name` (local to the component) or `##name` (global to the page).  The name also becomes the element `id`.  Send to it with `|%%` (text) or `|!!` (html), using `#name` or `##name` as the value.
+A pipe sends messages to other parts of the page, including inside other components.  Declare it with `$|name` in each component which uses it, before it is used.  The same name is the same pipe everywhere.
 
 ```html
-<meta $count=0>
+<meta $|cart-pipe $|log-pipe $count=0>
 <button @click="count++">Increment</button>
 
-<!-- Pipe the text of count to the local receiver -->
-<meta |%%count="#count-box">
-<span #count-box></span>
+<!-- Send a value, again on every change -->
+<meta |cart-pipe="`${count} items`" |log-pipe="`<li>${count}</li>`">
 
-<!-- Use .append or .prepend to add each new value instead of replacing the content -->
-<meta $line.calc="() => `<li>${count}</li>`" |!!line.append="#log">
-<ul #log></ul>
+<!-- Send from code -->
+<button @click="cartPipe = 'Added'">Add</button>
+<button @click="cartPipe.send('Added', 5000)">Add</button>
+
+<!-- Print each message as text or raw HTML.  The content stays until the first message. -->
+<div %|cart-pipe>Cart is empty</div>
+<div %%|cart-pipe>Cart is empty</div>
+<!-- Use .append or .prepend to add each message instead of replacing the content -->
+<ul %%|log-pipe.append></ul>
+
+<!-- Handle each message -->
+<meta $lines="[]">
+<meta @|log-pipe="lines = [...lines, $msg]">
 ```
 
-Global receivers can be reached from any component.  An unnamed pipe sends the default store value, so a fetch result can be placed out-of-band.
+An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
 
 ```html
-<div *get="/cart.html" |!!="##cart"></div>
+<meta $|cart-pipe>
+<meta *get="/cart.html" |cart-pipe>
 
 <cart-panel></cart-panel>
 
 <template *com="cart-panel">
-  <div ##cart></div>
+  <meta $|cart-pipe>
+  <div %%|cart-pipe></div>
 </template>
 ```
 
-Use the `.once` modifier to only send the first value.
+- Every listener gets each message once and in order, also when two messages are equal.
+- A promise is sent once it has resolved, and a `Response` is sent as its text.
+- The variable holds the pipe and not its last message, so `%name` does not print the messages.
+- Any component can send to a pipe, so everything sent to a pipe which is printed with `%%|` must be trusted.
+- Use the `.once` modifier to only send, print or handle the first message.  `@|` also takes `.debounce` and `.throttle`.
 
-A receiver that appears later (or reappears with `*if`) receives the latest value.  If several receivers share a name, the newest one receives.
+#### How long a message is valid for
+
+A listener which starts late, or again, gets the messages which the pipe has kept and which it has not had yet.  The sender determines how long that is, in milliseconds.
+
+| Sent with | Kept until |
+| --------- | ---------- |
+| no limit | the next message is sent |
+| `.expire(5000)` or `send(message, 5000)` | 5 seconds have passed, even if newer messages arrive |
+| `.expire(0)` or `send(message, 0)` | not kept, so only current listeners get it |
+
+A listener can also use `.expire`, to only accept younger messages.  The maximum is 10 seconds (`10000`), and a higher value is lowered to it with a warning.  A message which has been printed stays on the page after it expires.
+
+```html
+<meta $|notice-pipe $notice="'Saved'" $count=0>
+
+<!-- The pipe drops the message after 10 seconds -->
+<meta |notice-pipe.expire(10000)="notice">
+<!-- Only accept a message which is less than 1 second old -->
+<div %|notice-pipe.expire(1000)></div>
+<!-- Only messages which are sent while it is listening -->
+<meta @|notice-pipe.expire(0)="count++">
+```
 
 ### Branch Directives
 
@@ -336,6 +508,19 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 - [Promises and Fetch](#promises-and-fetch) (`*await`, `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete`) and (`*then` `*catch`)
 - [*each](#loop-iteration)
 - [*use](#dynamic-component-creation)
+
+Branch directives also work on a `<meta>`, which leaves no element behind.  Only `*use` does not, because it needs a `<template>`.
+
+```html
+<!-- Print, send to a pipe or run an effect only while a condition is true -->
+<meta *if="error" %="error.message">
+<meta *else %="'No errors'">
+
+<!-- Print a list without an element for each row -->
+<meta *each="n in 10" %n>
+```
+
+A variable made on such a `<meta>`, such as `<meta *if="ready" $count=5>`, can only be used on the `<meta>` itself.
 
 ### Conditionals
 
@@ -353,14 +538,14 @@ A receiver that appears later (or reappears with `*if`) receives the latest valu
 ### Loop Iteration
 
 ```html
-<div *each="n in 10" @click="alert(n)" %%n></div>
+<div *each="n in 10" @click="alert(n)" %n></div>
 
 <meta $arr="['a', 'b', 'c']">
-<div *each="c in arr" %%c></div>
+<div *each="c in arr" %c></div>
 
 <!-- Name the index (default `index`).  For an object, the second name is the key and a third is the index. -->
-<div *each="c, i in arr" %%="`${i}: ${c}`"></div>
-<div *each="(value, key, i) in {x: 1, y: 2}" %%="`${i}. ${key} = ${value}`"></div>
+<div *each="c, i in arr" %="`${i}: ${c}`"></div>
+<div *each="(value, key, i) in {x: 1, y: 2}" %="`${i}. ${key} = ${value}`"></div>
 ```
 
 When the source changes, rows are kept and updated instead of rebuilt, so their elements keep their state, such as the text and focus of an input.  Rows are matched by position, or by a `+key` expression when one is given.  With a key, a reordered row moves with its item.  Focus is only kept in browsers which support [moveBefore](https://developer.mozilla.org/en-US/docs/Web/API/Element/moveBefore).
@@ -369,7 +554,7 @@ When the source changes, rows are kept and updated instead of rebuilt, so their 
 <meta $todos="[{id: 1, text: 'one'}, {id: 2, text: 'two'}]">
 <button @click="todos = [...todos].reverse()">Reverse</button>
 <label *each="todo in todos" +key="todo.id">
-  <meta %%="todo.text"> <input>
+  <meta %="todo.text"> <input>
 </label>
 ```
 
@@ -395,20 +580,43 @@ A variable made on the row element, such as `$up="c.toUpperCase()"`, keeps its f
 </div>
 ```
 
-`*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `!!` raw html directive can be used to print it.
+`*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
 
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->
-<!-- !! prints raw html from the default store value -->
-<div *get="/content.html" !!></div>
+<!-- %% prints raw html from the default store value -->
+<div *get="/content.html" %%></div>
 ```
 
 A response with an error status (any status outside 200-299) goes to `*catch` with the `Response` as its value.  A network failure also goes to `*catch`, but its value is an `Error`, which has no `status`.  Without a `*catch` nothing is shown and the error is logged to the console.
 
 ```html
 <div *get="/content.html">Loading</div>
-<div *then="res" !!res></div>
-<div *catch="err">Failed: <meta %%="err.status"> <meta !!err></div>
+<div *then="res" %%res></div>
+<div *catch="err">Failed: <meta %="err.status"> <meta %%err></div>
+```
+
+Promise directives on a `<meta>` are useful to send a result to a [pipe](#piping).
+
+```html
+<meta $|cart-pipe $|error-pipe>
+
+<!-- Send the response to a pipe -->
+<meta *get="/cart.html" |cart-pipe>
+
+<!-- Send the error to another pipe -->
+<meta *get="/cart.html">
+<meta *then="res" |cart-pipe="res">
+<meta *catch="err" |error-pipe="err.status">
+
+<!-- Print the response in this place -->
+<meta *get="/content.html">
+```
+
+A fetch without a `*then`, a `*catch`, or a directive which prints or pipes, prints its response as raw HTML.  Add an empty `*then` to prevent that.
+
+```html
+<meta *post="/log" *then ()="console.log('logged')">
 ```
 
 #### Dynamic Component Creation
@@ -481,7 +689,7 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
 }</script>
 
 <template *com>
-  <source src="widget-component-one" lazy>
+  <source src="@com/widget-component-one" lazy>
   <base href="@com/" lazy>
   <source src="widget-component-two">
   <source src="widget-component-three">
@@ -491,6 +699,31 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
   <widget-component-three></widget-component-three>
 </template>
 ```
+
+#### Importing from a script
+
+`this.$import` takes a path, or an element which contains `source` and `base` elements.  The element can be a `<slot>`, a `<template>`, a `DocumentFragment` or any other element.  For a `<slot>` the elements assigned to it are read.
+
+It removes the elements which it reads, and returns the `ident` (`name` and `path`) and the `attributes` of each `source`.
+
+```html
+<template class="pages">
+  <base href="@com/pages/" lazy>
+  <source src="page-one" title="One">
+  <source src="page-two" title="Two">
+</template>
+
+<script>
+  export default class extends HTMLElement {
+    async connectedCallback() {
+      const pages = await this.$import(this.$querySelector('.pages'))
+      console.log(pages.map(({ident, attributes}) => [ident.name, attributes.title]))
+    }
+  }
+</script>
+```
+
+Relative paths in the component's own elements are relative to its file.  In a `<slot>`, or in the children of the component, they are relative to the page.
 
 ### Importing Components As Directory
 
@@ -560,7 +793,7 @@ In a template without a path, relative imports are resolved against the page, or
   <!-- Inline calculation -->
   Exponential:
   <div *each="n in 5">
-    <meta %%n>, <meta %%="n**2">, <meta %%="n**3">
+    <meta %n>, <meta %="n**2">, <meta %="n**3">
   </div>
 
   <!-- Precalculate (saved to the current sub-scope) -->
@@ -571,7 +804,7 @@ In a template without a path, relative imports are resolved against the page, or
     $n2="n**2"
     $n3="n**3"
   >
-    <meta %%n1>, <meta %%n2>, <meta %%n3>
+    <meta %n1>, <meta %n2>, <meta %n3>
   </div>
 </template>
 ```

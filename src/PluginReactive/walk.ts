@@ -11,8 +11,8 @@ import type {
 } from './reference.ts'
 import {
   isMetaElement,
-  ObjectFromEntries,
   ObjectKeys,
+  prefixRegExp,
 } from '../common.ts'
 import {
   getDirectives,
@@ -30,17 +30,17 @@ import {
 } from './directives_branch/_promise.ts'
 import { _use } from './directives_branch/_use.ts'
 
-import { _text, _html, _clearOnReplace } from './directives/_text.ts'
-import { _event } from './directives/_event.ts'
+import { _text, _html, _clearContent } from './directives/_text.ts'
+import { _event, OP_EVENT_PIPE } from './directives/_event.ts'
 import { _attribute } from './directives/_attribute.ts'
+import { _bind } from './directives/_bind.ts'
 
 import { _data } from './directives/_data.ts'
 import { _cssprop } from './directives/_cssprop.ts'
 import { _data_cssprop } from './directives/_data_cssprop.ts'
 import { _effect } from './directives/_effect.ts'
-import { _ignored } from './directives/_ignored.ts'
-import { _receiver } from './directives/_receiver.ts'
-import { _pipe, OP_PIPE_TEXT, OP_PIPE_HTML } from './directives/_pipe.ts'
+import { _contentContext } from './directives/_contentContext.ts'
+import { _dataPipe, _pipe, _pipeText, _pipeHtml } from './directives/_pipe.ts'
 
 type HandlerMap = Record<string, DirectiveHandler>
 type WalkDefinition = [RegExp, HandlerMap]
@@ -50,16 +50,14 @@ type WalkDefinitions = [pre: WalkDefinition, post: WalkDefinition]
 export const walk = (ctx: Context, el: Element): WalkableReturn => {
   let def: DirectiveDef | undefined
 
-  const isContainer = !isMetaElement(el)
-  if (isContainer) {
-    for (const [key, handler] of branchDirs) {
-      if (def = pullDir(el, key)) {
-        ctx.label = def[DIR_FULL]
-        return handler(ctx, el, def)
-      }
+  for (const [key, handler] of branchDirs) {
+    if (def = pullDir(el, key)) {
+      ctx.label = def[DIR_FULL]
+      return handler(ctx, el, def)
     }
   }
 
+  const isContainer = !isMetaElement(el)
   const walkDefList = isContainer ? containerWalk : voidWalk
   const defLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
 
@@ -71,9 +69,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   const run = (step: number) => defLists[step].forEach(def => {
     // Labels the current lifecycle for effect logging.
     ctx.label = def[DIR_FULL]
-    // Branch directives are literal names, but the filter only checks how a name starts.
-    // So on a `<meta>` it also finds names such as `*iffy`, which is no directive and has no handler.
-    walkDefList[step][1][def[DIR_OP]]?.(ctx, el, def)
+    walkDefList[step][1][def[DIR_OP]](ctx, el, def)
   })
   run(0)
   if (isContainer) {
@@ -96,7 +92,7 @@ export const walkChildren = (ctx: Context, node: ContextableNode) => {
 }
 
 const makeWalkDefinition = (map: HandlerMap): WalkDefinition => [
-  new RegExp(`^(${ObjectKeys(map).map(RegExp.escape).join('|')})`),
+  prefixRegExp(ObjectKeys(map)),
   map,
 ]
 
@@ -112,45 +108,38 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
 export const hasBranchDir = (el: Element) => branchDirs.some(([key]) => el.hasAttribute(key))
 
 // Directives which work the same on a `<meta>` as on any other element.
-const sharedPostWalk: HandlerMap = {
-  '()': _effect,
-  '--': _cssprop,
-  '%%': _text,
-  '!!': _html,
-  [OP_PIPE_TEXT]: _pipe,
-  [OP_PIPE_HTML]: _pipe,
+const sharedPreWalk: HandlerMap = {
+  $: _data,
+  '$--': _data_cssprop,
+  '$|': _dataPipe,
 }
+const postWalk = makeWalkDefinition({
+  '()': _effect,
+  '@': _event,
+  '?': _attribute,
+  '?@': _bind,
+  '--': _cssprop,
+  '%': _text,
+  '%%': _html,
+  '|': _pipe,
+  '%|': _pipeText,
+  '%%|': _pipeHtml,
+  [OP_EVENT_PIPE]: _event,
+})
 
 const containerWalk: WalkDefinitions = [
   makeWalkDefinition({
-    $: _data,
-    '$--': _data_cssprop,
-
-    '#': _receiver,
-    '##': _receiver,
-
-    '%%': _clearOnReplace,
-    '!!': _clearOnReplace,
+    ...sharedPreWalk,
+    '%': _clearContent,
+    '%%': _clearContent,
+    '%|': _contentContext,
+    '%%|': _contentContext,
   }),
-  makeWalkDefinition({
-    ...sharedPostWalk,
-    '?': _attribute,
-    '@': _event,
-  }),
+  postWalk,
 ]
 
 // A `<meta>` has no children, but its data is still set up first.
 const voidWalk: WalkDefinitions = [
-  makeWalkDefinition({
-    $: _data,
-    '$--': _data_cssprop,
-  }),
-  makeWalkDefinition({
-    ...sharedPostWalk,
-    '#': _ignored,
-    '##': _ignored,
-    '?': _ignored,
-    '@': _ignored,
-    ...ObjectFromEntries(branchDirs.map(([op]) => [op, _ignored])),
-  }),
+  makeWalkDefinition(sharedPreWalk),
+  postWalk,
 ]

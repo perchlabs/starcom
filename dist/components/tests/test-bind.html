@@ -1,0 +1,192 @@
+<!--
+  `?@` keeps a variable the same as a form field or the parameter of a component, in both directions.  To try it
+  by hand, change the fields and click the counter: the text below them must follow.
+-->
+<template *com="test-bind-counter">
+  <param $count.int=1 $list="[]">
+  <button @click="count++" %count></button>
+  <i @click="list = [...list, 1]"></i>
+</template>
+
+<meta $name="'Ann'" $age=18 $level=20 $agree=false $color="'green'" $note="'one'" $colors="['red', 'green', 'blue']"
+  $user="{name: 'Bob', tags: ['x']}" $value="'short'" $seen="''"
+  $total=5 $unset $rounded="'7.2'" $given="[0]" $made $box="{n: 3}" $later=4 $odd="NaN">
+
+<div class="fields">
+  <label>Text <input class="name" ?@value="name"></label>
+  <label>Number <input class="age" type="number" step="any" ?@value="age"></label>
+  <label>Range <input class="level" type="range" ?@value="level"></label>
+  <label>Checkbox <input class="agree" type="checkbox" ?@checked="agree"></label>
+  <label>Select <select class="color" ?@value="color"><option *each="c in colors" %c></option></select></label>
+  <label>Textarea <textarea class="note" ?@value="note"></textarea></label>
+  <label>Property <input class="user" ?@value="user.name"></label>
+  <label>Component <test-bind-counter class="total" ?@count="total"></test-bind-counter></label>
+</div>
+<p class="shown" %="[name, age, level, agree, color, note, user.name, total].join()"></p>
+
+<div hidden>
+  <input class="same" ?@value="name">
+  <input class="tag" ?@value="user.tags[0]"><b class="tags" %="user.tags.join()"></b>
+  <input class="short" ?@value><b class="value" %value></b>
+  <input class="handler" ?@value="note" @input="seen = note"><b class="seen" %seen></b>
+  <input class="plain" ?value="name">
+  <template *each="n in [1, 2]"><meta $text="`row ${n}`"><input class="row" ?@value="text"><b class="row-text" %text></b></template>
+
+  <test-bind-counter class="total2" ?@count="total"></test-bind-counter>
+  <test-bind-counter class="one-way" ?count="total"></test-bind-counter>
+  <test-bind-counter class="unset" ?@count="unset" ?@list="made"></test-bind-counter>
+  <test-bind-counter class="rounded" ?@count="rounded" ?@list="given"></test-bind-counter>
+  <test-bind-counter class="box" ?@count="box.n"></test-bind-counter><b class="box-text" %="box.n"></b>
+  <!-- NaN is not equal to itself. -->
+  <test-bind-counter ?@list="odd"></test-bind-counter>
+  <!-- Defined later. -->
+  <test-bind-late ?@size="later"></test-bind-late>
+
+  <!-- These log a warning. -->
+  <i class="wrong" ?@title="name"></i>
+  <test-bind-counter class="wrong2" ?@title="name"></test-bind-counter>
+</div>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  export async function run() {
+    const {$data} = this
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const find = name => this.$querySelector(`.${name}`)
+    // As the browser does when the user changes a field.
+    const enter = async (name, value, key = 'value') => {
+      const el = find(name)
+      el[key] = value
+      el.dispatchEvent(new Event('input', {bubbles: true}))
+      await wait()
+    }
+    const shown = () => find('shown').textContent
+    await wait()
+
+    check('Fields start with the value of the variable',
+      find('name').value === 'Ann', find('age').value === '18', find('level').value === '20',
+      find('agree').checked === false, find('color').value === 'green', find('note').value === 'one',
+      find('user').value === 'Bob')
+
+    await enter('name', 'Cid')
+    check('Entering text sets the variable, and every field which uses it',
+      $data.name === 'Cid', shown().startsWith('Cid,'), find('same').value === 'Cid', find('plain').value === 'Cid')
+    await enter('plain', 'x')
+    check('With only `?` the variable stays the same', $data.name === 'Cid')
+    $data.name = 'Dee'
+    await wait()
+    check('Setting the variable changes the fields', find('name').value === 'Dee', find('plain').value === 'Dee')
+
+    await enter('age', '20.5')
+    await enter('level', '30')
+    check('Number and range fields give a number', $data.age === 20.5, $data.level === 30)
+    await enter('age', '1.0')
+    check('A number which is still being typed is not rewritten', $data.age === 1, find('age').value === '1.0')
+    $data.age = 2
+    await wait()
+    const changed = find('age').value === '2'
+    $data.age = 1
+    await wait()
+    check('It is when the variable is set by something else', changed, find('age').value === '1')
+    await enter('age', '')
+    check('An empty number is null', $data.age === null, find('age').value === '')
+
+    const box = find('agree')
+    box.click()
+    await wait()
+    const on = $data.agree === true
+    box.click()
+    await wait()
+    check('A checkbox sets true and false', on, $data.agree === false)
+    await enter('color', 'blue')
+    await enter('note', 'two')
+    check('A select and a textarea work too', $data.color === 'blue', $data.note === 'two')
+
+    await enter('user', 'Eve')
+    await enter('tag', 'y')
+    check('A property of an object can be bound, and what shows it is updated',
+      $data.user.name === 'Eve', shown().endsWith('Eve,5'), find('tags').textContent === 'y')
+    await enter('short', 'long')
+    check('The short form uses the variable with the name of the attribute', $data.value === 'long', find('value').textContent === 'long')
+
+    await enter('handler', 'three')
+    check('@input on the same field sees the new value', $data.note === 'three', find('seen').textContent === 'three')
+
+    const [first, second] = this.$querySelectorAll('.row')
+    first.value = 'changed'
+    first.dispatchEvent(new Event('input'))
+    await wait()
+    check('Rows of an *each have their own values', second.value === 'row 2',
+      this.$querySelectorAll('.row-text').map(el => el.textContent).join() === 'changed,row 2')
+
+    check('On anything else it still sets the attribute',
+      find('wrong').getAttribute('title') === $data.name, find('wrong2').getAttribute('title') === $data.name)
+
+    // Components
+
+    const press = async (name, selector = 'button') => {
+      find(name).$querySelector(selector).click()
+      await wait()
+    }
+    const total = find('total')
+    const first5 = total.count === 5 && $data.total === 5
+    await press('total')
+    check('A change inside a component sets the variable, and every component which uses it',
+      first5, $data.total === 6, shown().endsWith(',6'), find('total2').count === 6, find('one-way').count === 6)
+    $data.total = 10
+    await wait()
+    check('Setting the variable changes the components', total.count === 10, find('total2').count === 10)
+    await press('one-way')
+    check('With only `?` a component does not change the variable', find('one-way').count === 11, $data.total === 10)
+    check('A variable without a value gets the default',
+      $data.unset === 1, Array.isArray($data.made), $data.made === find('unset').list)
+    check('The variable gets the converted value, and the same object',
+      $data.rounded === 7, $data.given === find('rounded').list)
+    await press('rounded', 'i')
+    check('A new array inside the component is passed out', $data.given.join() === '0,1')
+    await press('box')
+    check('A property of an object can be bound to a parameter', $data.box.n === 4, find('box-text').textContent === '4')
+
+    if (!customElements.get('test-bind-late')) {
+      const template = document.createElement('template')
+      template.setAttribute('*com', 'test-bind-late')
+      template.innerHTML = '<param $size.int=1><button @click="size++"></button>'
+      document.body.append(template)
+      await wait()
+    }
+    const late = this.$querySelector('test-bind-late')
+    const lateFirst = late.size === 4 && $data.later === 4
+    late.$querySelector('button').click()
+    await wait()
+    check('A component which loads later is bound too, and does not reset the variable', lateFirst, $data.later === 5)
+
+    total.remove()
+    await wait()
+    $data.total = 20
+    await wait()
+    find('fields').append(total)
+    await wait()
+    await press('total')
+    check('It still works after the component was removed and put back', total.count === 21, $data.total === 21)
+
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  .fields {
+    display: grid;
+    gap: 0.4rem;
+    justify-content: start;
+  }
+  label {
+    display: grid;
+    grid-template-columns: 6rem 14rem;
+    align-items: center;
+  }
+</style>

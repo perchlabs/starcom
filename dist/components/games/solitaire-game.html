@@ -19,12 +19,12 @@
 <header>
   <button @click="newGame()">New game</button>
   <button @click="undo()" ?disabled="!canUndo || finishing">Undo</button>
-  <button @click="draw = draw === 1 ? 3 : 1" %%="`Draw ${draw}`" title="Cards to turn over at a time"></button>
+  <button @click="draw = draw === 1 ? 3 : 1" %="`Draw ${draw}`" title="Cards to turn over at a time"></button>
   <button *if="canFinish(game) && !finishing" @click="finish()">Finish</button>
   <span class="numbers">
-    Moves <b class="moves" %%="game?.moves ?? 0"></b>
-    Wins <b %%wins></b>
-    Fewest moves <b %%="fewest || '–'"></b>
+    Moves <b class="moves" %="game?.moves ?? 0"></b>
+    Wins <b %wins></b>
+    Fewest moves <b %="fewest || '–'"></b>
   </span>
 </header>
 
@@ -48,9 +48,9 @@
   >
     <span class="sides">
       <span class="front">
-        <span class="corner"><meta %%="card.rank"><br><meta %%="card.suit"></span>
-        <span class="picture" %%="card.picture"></span>
-        <span class="corner bottom"><meta %%="card.rank"><br><meta %%="card.suit"></span>
+        <span class="corner"><meta %="card.rank"><br><meta %="card.suit"></span>
+        <span class="picture" %="card.picture"></span>
+        <span class="corner bottom"><meta %="card.rank"><br><meta %="card.suit"></span>
       </span>
       <span class="back"></span>
     </span>
@@ -58,7 +58,7 @@
 
   <div *if="won" class="notice">
     <h3>You won!</h3>
-    <p %%="`${game.moves} moves${game.moves === fewest ? ', your best so far' : ''}`"></p>
+    <p %="`${game.moves} moves${game.moves === fewest ? ', your best so far' : ''}`"></p>
     <button @click="newGame()">New game</button>
   </div>
 </main>

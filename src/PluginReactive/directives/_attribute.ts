@@ -1,101 +1,66 @@
 import type {
   Context,
   DirectiveHandler,
+  PropDef,
+  PropertyElement,
 } from '../reference.ts'
-import { DIR_EXP, DIR_KEBAB } from '../../reference.ts'
-import {
-  isObject,
-  isString,
-  ArrayFrom,
-  ObjectEntriesEach,
-  camelToKebab,
-  split,
-  getAttr,
-} from '../../common.ts'
+import { setEarly } from '../utils.ts'
+import { isField, writeField } from '../field.ts'
+import { withParam } from '../params.ts'
+import { writeAttr } from '../../common.ts'
+import { bindClass, bindStyle } from './_classStyle.ts'
 
+// `?name` passes a value to its element: to a form field, to a parameter of a component, or to an attribute.
 export const _attribute: DirectiveHandler = (
   ctx,
   el,
-  {
-    [DIR_EXP]: exp,
-    [DIR_KEBAB]: attrName,
-  },
+  [exp, camel, , , name, full],
 ) => {
-  if (!attrName) {
-    return
-  }
+  if (name === 'class') {
+    bindClass(ctx, el, exp)
+  } else if (name === 'style') {
+    bindStyle(ctx, el as Element & ElementCSSInlineStyle, exp)
+  } else if (name) {
+    const read = () => ctx.eval(exp || camel!)
 
-  // Special handling for 'class' attribute
-  if (attrName === 'class') {
-    return bindClass(ctx, el, exp)
-  }
-
-  // Special handling for 'style' attribute
-  if (attrName === 'style') {
-    return bindStyle(ctx, el as Element & ElementCSSInlineStyle, exp)
-  }
-
-  // General attribute binding
-  const exprReal = exp || attrName
-  ctx.effect(() => {
-    const value = ctx.eval(exprReal)
-
-    // False, null and undefined remove the attribute.  Other values set it, including 0 and ''.
-    if (value == null || value === false) {
-      el.removeAttribute(attrName)
+    if (isField(el, name)) {
+      bindField(ctx, el, name, read)
     } else {
-      el.setAttribute(attrName, value === true ? '' : `${value}`)
+      withParam(el, name, param => ctx.effect(
+        () => param ? writeParam(el, param, read()) : writeAttribute(el, name, read()),
+        full,
+      ))
     }
-  })
+  }
 }
 
-export const bindClass = (ctx: Context, el: Element, exp: string): undefined => {
-  // Store original classes from HTML.  The attribute is used because `className` is not a string on SVG.
-  const originalClasses = split(getAttr(el, 'class') ?? '')
+const bindField = (ctx: Context, el: Element, name: string, read: () => unknown) => {
+  let value: unknown
+  const write = () => writeField(el, name, value)
 
   ctx.effect(() => {
-    const value = ctx.eval(exp)
-
-    // Start with original classes
-    const classes = new Set(originalClasses)
-
-    if (isObject(value)) {
-      ObjectEntriesEach(value, ([cls, condition]) => {
-        if (condition) {
-          classes.add(cls)
-        }
-      })
-    } else if (isString(value)) {
-      // String (from ternary or direct expression): "bg-blue text-white"
-      split(value).forEach(c => classes.add(c))
-    }
-
-    // Apply the final class list
-    el.setAttribute('class', ArrayFrom(classes).join(' '))
+    value = read()
+    write()
   })
+
+  if (el.matches('select')) {
+    // A value can only be selected once its option is there, and those of an `*each` are added or filled later.
+    new MutationObserver(write).observe(el, {childList: true, subtree: true, characterData: true})
+  }
 }
 
-const bindStyle = (ctx: Context, el: Element & ElementCSSInlineStyle, exp: string): undefined => {
-  // Store original inline styles
-  const originalStyle = getAttr(el, 'style') || ''
+// The value is passed as it is, so it can be an object or a function.
+const writeParam = (el: Element, [camel]: PropDef, value: unknown) => {
+  if (el.matches(':defined')) {
+    (el as PropertyElement)[camel] = value
+  } else {
+    // The component takes it when it connects, before its own code runs.
+    setEarly(el, camel, value)
+  }
+}
 
-  ctx.effect(() => {
-    const value = ctx.eval(exp)
-
-    // Restore original styles first
-    el.setAttribute('style', originalStyle)
-      
-    if (isString(value)) {
-      // String: "color: red; font-size: 14px"
-      el.style.cssText = `${originalStyle}; ${value}`
-    } else if (isObject(value)) {
-      // Object: { color: 'red', fontSize: '14px' }
-      ObjectEntriesEach(value, ([prop, val]) => {
-        if (val != null) {
-          // Convert camelCase to kebab-case (fontSize -> font-size)
-          el.style.setProperty(camelToKebab(prop), `${val}`)
-        }
-      })
-    }
-  })
+const writeAttribute = (el: Element, name: string, value: unknown) => {
+  // ARIA needs the text "true" or "false", where other attributes are only present or missing.
+  const isAriaValue = name.startsWith('aria-') && value != null
+  writeAttr(el, name, isAriaValue ? `${value}` : value)
 }

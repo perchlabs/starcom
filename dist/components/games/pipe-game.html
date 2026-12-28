@@ -20,11 +20,11 @@
 <meta --start-row --end-row>
 
 <header>
-  <span>Level <b class="level" %%level></b></span>
-  <span class="lives" ?aria-label="`${lives} lives`" %%="'♥'.repeat(lives) + '♡'.repeat(3 - lives)"></span>
-  <span>Score <b class="score" %%score></b></span>
-  <span>Best <b %%best></b></span>
-  <button class="sound" @click="sound = !sound" ?aria-pressed="`${sound}`" %%="sound ? '♪ on' : '♪ off'"></button>
+  <span>Level <b class="level" %level></b></span>
+  <span class="lives" ?aria-label="`${lives} lives`" %="'♥'.repeat(lives) + '♡'.repeat(3 - lives)"></span>
+  <span>Score <b class="score" %score></b></span>
+  <span>Best <b %best></b></span>
+  <button class="sound" @click="sound = !sound" ?aria-pressed="`${sound}`" %="sound ? '♪ on' : '♪ off'"></button>
   <button class="rush" @click="openValve()" ?disabled="rush || (phase !== 'countdown' && phase !== 'flow')">
     Open valve (×2)
   </button>
@@ -32,7 +32,7 @@
 
 <main ?class="phase">
   <div class="end tap">
-    <span %%="phase === 'countdown' ? countdown : '🚰'"></span>
+    <span %="phase === 'countdown' ? countdown : '🚰'"></span>
   </div>
 
   <div class="board" @keydown="moveFocus($event)">
@@ -64,18 +64,18 @@
       <button @click="newGame()">Start</button>
     </div>
     <div *else-if="phase === 'won'" class="notice">
-      <h3 %%="coins === 3 ? 'Perfect!' : 'Connected!'"></h3>
-      <p %%="`${coins} of 3 coins`"></p>
+      <h3 %="coins === 3 ? 'Perfect!' : 'Connected!'"></h3>
+      <p %="`${coins} of 3 coins`"></p>
       <button @click="nextLevel()">Next level</button>
     </div>
     <div *else-if="phase === 'leak'" class="notice">
       <h3>It leaks!</h3>
-      <p %%="lives === 1 ? 'This is your last life.' : `${lives} lives left.`"></p>
+      <p %="lives === 1 ? 'This is your last life.' : `${lives} lives left.`"></p>
       <button @click="deal()">Try again</button>
     </div>
     <div *else-if="phase === 'over'" class="notice">
       <h3>Game over</h3>
-      <p %%="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
+      <p %="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
       <button @click="newGame()">Play again</button>
     </div>
   </div>

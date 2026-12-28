@@ -1,0 +1,163 @@
+<!--
+  The component options which are set with `+` on a `<param>`.  To try it by hand, use the last two buttons: only
+  the first component passes the focus on to its input.
+-->
+<template *com="test-mode-default">
+  <input>
+  <slot></slot>
+</template>
+
+<template *com="test-mode-open">
+  <param +mode="open">
+</template>
+
+<template *com="test-mode-closed">
+  <param +mode="closed">
+</template>
+
+<template *com="test-mode-focus">
+  <param +delegates-focus>
+  <b>Text</b>
+  <input>
+</template>
+
+<template *com="test-mode-slot">
+  <param +slot-assignment="manual">
+  <slot></slot>
+</template>
+
+<template *com="test-mode-internals">
+  <param +internals>
+</template>
+
+<!-- Each wrong value logs a warning. -->
+<template *com="test-mode-wrong">
+  <param +mode="opened" +slot-assignment="auto">
+  <slot></slot>
+</template>
+
+<template *com="test-mode-empty">
+  <param +mode +slot-assignment>
+  <slot></slot>
+</template>
+
+<!-- Options and parameters can share one `<param>` or use several. -->
+<template *com="test-mode-mixed">
+  <param $count.int=2 +mode="open" $label="'a'">
+  <param +internals>
+  <b %="label + count"></b>
+</template>
+
+<template *com="test-mode-extends">
+  <param +extends="p">
+  <b>Inside</b>
+  <script>
+    export default class extends HTMLParagraphElement {}
+  </script>
+</template>
+
+<!-- Not `hidden`, because an element which is not rendered cannot have the focus. -->
+<div class="place">
+  <test-mode-default class="default"><i>Slotted</i></test-mode-default>
+  <test-mode-open class="open"></test-mode-open>
+  <test-mode-closed class="closed"></test-mode-closed>
+  <test-mode-focus class="focus"></test-mode-focus>
+  <test-mode-slot class="slot"><i>One</i><i>Two</i></test-mode-slot>
+  <test-mode-internals class="internals"></test-mode-internals>
+  <test-mode-wrong class="wrong"><i>One</i></test-mode-wrong>
+  <test-mode-empty class="empty"><i>One</i></test-mode-empty>
+  <test-mode-mixed class="mixed"></test-mode-mixed>
+</div>
+
+<h4>Try it</h4>
+<button @click="this.$querySelector('.focus').focus()">Focus the first input</button>
+<button @click="this.$querySelector('.default').focus()">Does not focus the other</button>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  // Safari does not have customized built-in elements.
+  const canExtend = () => {
+    const name = 'test-mode-support'
+    if (!customElements.get(name)) {
+      customElements.define(name, class extends HTMLParagraphElement {}, {extends: 'p'})
+    }
+    return document.createElement('p', {is: name}) instanceof customElements.get(name)
+  }
+
+  export async function run() {
+    await wait()
+    const find = name => this.$querySelector(`.${name}`)
+
+    const plain = find('default')
+    const root = plain._root
+    const closed = plain.shadowRoot === null && root.mode === 'closed'
+      && find('closed').shadowRoot === null && find('closed')._root.mode === 'closed'
+    const open = find('open').shadowRoot === find('open')._root && find('open')._root.mode === 'open'
+
+    // Which element inside the component has the focus after focusing the component itself.
+    const focusInside = el => {
+      el.focus()
+      const active = el._root.activeElement
+      active?.blur()
+      return active
+    }
+    const focusOff = !root.delegatesFocus && focusInside(plain) === null
+    const focus = find('focus')
+    const focusOn = focus._root.delegatesFocus && focusInside(focus) === focus.$querySelector('input')
+
+    const assigned = el => el.$querySelector('slot').assignedElements()
+    const named = root.slotAssignment === 'named' && assigned(plain)[0] === plain.firstElementChild
+    const slot = find('slot')
+    const slotEmpty = slot._root.slotAssignment === 'manual' && assigned(slot).length === 0
+    slot.$querySelector('slot').assign(slot.children[1])
+    const manual = slotEmpty && assigned(slot).length === 1 && assigned(slot)[0] === slot.children[1]
+    slot.$querySelector('slot').assign()
+
+    const usesDefaults = el => el._root?.mode === 'closed' && el._root.slotAssignment === 'named'
+      && assigned(el)[0] === el.firstElementChild
+    const fallback = usesDefaults(find('wrong')) && usesDefaults(find('empty'))
+
+    const internals = find('internals')._internals instanceof ElementInternals && plain._internals === undefined
+
+    const mixed = find('mixed')
+    const together = mixed.shadowRoot?.mode === 'open' && mixed._internals instanceof ElementInternals
+      && mixed.count === 2 && mixed.label === 'a' && mixed.$querySelector('b').textContent === 'a2'
+    // An option is for the core only, so it is neither an attribute nor a property.
+    const observed = mixed.constructor.observedAttributes
+    const consumed = [...observed].sort().join() === 'count,label' && !('mode' in mixed) && !('internals' in mixed)
+
+    let extended = true
+    if (canExtend()) {
+      const p = document.createElement('p', {is: 'test-mode-extends'})
+      find('place').append(p)
+      await wait()
+      extended = p instanceof HTMLParagraphElement && p.localName === 'p'
+        && p._root?.querySelector('b')?.textContent === 'Inside'
+      p.remove()
+    }
+
+    return [
+      ['The shadow root is closed by default and with +mode="closed"', closed],
+      ['+mode="open" opens the shadow root', open],
+      ['Focusing a component does not focus its content by default', focusOff],
+      ['+delegates-focus focuses the first element which can have the focus', focusOn],
+      ['Slots are filled automatically by default', named],
+      ['+slot-assignment="manual" leaves slots empty until they are assigned', manual],
+      ['A wrong or missing value of +mode and +slot-assignment gives the default', fallback],
+      ['+internals gives the component its internals, and only then', internals],
+      ['Options work next to parameters and in several <param> elements', together],
+      ['An option does not become an attribute or a property', consumed],
+      ['+extends="p" makes a customized <p>, where the browser supports it', extended],
+    ]
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0.5rem 0 0.3rem;
+  }
+</style>

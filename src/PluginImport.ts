@@ -4,15 +4,18 @@ import type {
   PluginParseParams,
   PluginConstructParams,
   QueryableRoot,
+  ComponentBase,
   ComponentIdentity,
   ComponentManager,
   ComponentDef,
 } from './reference.ts'
 import {
+  isElement,
   isString,
   ArrayFrom,
   ObjectFromEntries,
   safeNodeName,
+  markupName,
   queryAll,
   attributeEntries,
   observeMutations,
@@ -21,18 +24,25 @@ import {
 
 export default {
   async parse({man, def, frag}: PluginParseParams) {
-    await importTopLevelElements(man, ArrayFrom(frag.children), def.path)
+    await importElements(man, ArrayFrom(frag.children), def)
   },
 
-  construct({man, Com, el, root}: PluginConstructParams): void {
-    ;(el as UpgradeComponent).$import = async (ref: unknown) => {
+  construct({man, el, root}: PluginConstructParams): void {
+    (el as UpgradeComponent).$import = async (ref: unknown) => {
       if (isString(ref)) {
-        return man.get(ref, undefined, Com.def.path)
+        return man.get(ref, el)
       }
-      if (ref instanceof HTMLSlotElement) {
-        const dataArr = importTopLevelElements(
+      const isSlot = ref instanceof HTMLSlotElement
+      const children = isSlot
+        ? ref.assignedElements()
+        : (ref instanceof HTMLTemplateElement ? ref.content : ref as ParentNode | undefined)?.children
+      if (children) {
+        const dataArr = importElements(
           man,
-          (ref as HTMLSlotElement).assignedElements?.() ?? ref.children
+          // A copy, because the elements are removed while they are read.
+          ArrayFrom(children),
+          // What is given to the component from outside does not belong to its file.
+          isSlot || el.contains(ref as Node) ? undefined : el,
         )
         loadLazyElements(man, root)
         return dataArr
@@ -46,18 +56,18 @@ export default {
 // Load the lazy components which are used by `root` or by the elements inside it.
 const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
   for (const el of [root as Element, ...queryAll(root, ':not(:defined)')]) {
-    const item = man.lazy[safeNodeName(el)]
-    if (item) {
-      man.get(item.path)
+    // The root can be a shadow root, which has no attributes.
+    if (isElement(el)) {
+      man.loadLazy(markupName(el))
     }
   }
 }
 
-const importTopLevelElements = async (man: ComponentManager, elArr: Element[], base?: string): Promise<ImportComponentData[]> => {
+const importElements = async (man: ComponentManager, elements: Element[], base?: ComponentBase): Promise<ImportComponentData[]> => {
   let urlPrefix = ''
   let lazy = false
 
-  return elArr.flatMap(el => {
+  return elements.flatMap(el => {
     switch (safeNodeName(el)) {
       case 'base':
         el.remove()
@@ -73,7 +83,7 @@ const importTopLevelElements = async (man: ComponentManager, elArr: Element[], b
 
           if (!man.has(name)) {
             if (lazy || el.hasAttribute('lazy')) {
-              man.lazy[name] = ident
+              man.defer(ident)
             } else {
               man.get(path)
             }

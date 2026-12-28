@@ -12,6 +12,7 @@ import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
   isSimplePath,
+  prefixRegExp,
   isPromisePending,
   attempt,
   logError,
@@ -22,8 +23,6 @@ import {
 } from '../../directive.ts'
 
 const OP_AWAIT = '*await'
-const OP_THEN = '*then'
-const OP_CATCH = '*catch'
 export const promiseOps = [OP_AWAIT, '*get', '*query', '*post', '*put', '*patch', '*delete']
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
@@ -42,11 +41,11 @@ type BlockSpec = [
 type BlockSpecs = [promise: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 
 // The directive which marks each result block, indexed by `Block`.  The pending block has none.
-const blockOps = ['', OP_THEN, OP_CATCH]
+const blockOps = ['', '*then', '*catch']
 
-const rePromise = new RegExp(`^(${promiseOps.map(RegExp.escape).join('|')})`)
+const rePromise = prefixRegExp(promiseOps)
 
-const rePrint = /^\|?(%%|!!)/
+const rePrint = /^[%|]/
 
 export const _promise: BranchDirectiveHandler = (
   ctxRoot,
@@ -103,9 +102,9 @@ export const _promise: BranchDirectiveHandler = (
 
   if (method && !blkSpecs[Block.Then] && !blkSpecs[Block.Catch]) {
     blkSpecs[Block.Then] = [elRoot, '']
-    // A piped result is printed by its receiver instead.  (The response body can only be read once.)
+    // A result which is sent to a pipe is printed by the listeners instead.  (The response body can only be read once.)
     if (!getDirectives(elRoot, rePrint).length) {
-      elRoot.setAttribute('!!', '')
+      elRoot.setAttribute('%%', '')
     }
   }
   const hasSeparatePromiseBlock = elRoot !== blkSpecs[Block.Then]?.[0] && elRoot !== blkSpecs[Block.Catch]?.[0]

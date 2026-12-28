@@ -25,12 +25,12 @@ export const ArrayFrom = Array.from
 export const {
   assign: ObjectAssign,
   keys: ObjectKeys,
-  values: ObjectValues,
   entries: ObjectEntries,
   fromEntries: ObjectFromEntries,
   defineProperty: ObjectDefineProperty,
   create: ObjectCreate,
   getOwnPropertyDescriptors: ObjectDescriptors,
+  // values: ObjectValues,
 } = Object
 export const {warn: logWarn, error: logError} = console
 
@@ -51,7 +51,22 @@ export const attempt = (fn: () => unknown, label?: string) => {
 
 export const createElement = document.createElement.bind(document)
 
+// Create the element of a component.  It must be defined already, so wait for that first.
+// Its class knows whether the element is `<my-component>` or, with `+extends`,
+// `<p is="my-component">`.
+export const createComponent = (name: string) => {
+  const el = new (customElements.get(name)!)
+  if (el.localName !== name) {
+    el.setAttribute('is', name)
+  }
+  return el
+}
+
 export const safeNodeName = (node: Node) => node.nodeName.toLowerCase()
+
+// The name which the HTML gives an element: its `is` attribute, or else its tag.  It may not be a component, and
+// an `is` which was given to `createElement` is not found.  For a finished component use `def.name` of its class.
+export const markupName = (el: Element) => getAttr(el, 'is') ?? safeNodeName(el)
 
 export const ObjectEntriesEach = <T>(
   obj: Record<string, T>,
@@ -60,13 +75,31 @@ export const ObjectEntriesEach = <T>(
 
 
 // The last group is the postfix: `.html` or nothing for a file, and `/` for a directory.
-export const reComponentPath = new RegExp(`.*?(([a-z][a-z0-9]*)(\-[a-z0-9]+)+)(${FILE_POSTFIX}|/)?$`)
-export const isValidComponentName = (v: string) => /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/i.test(v)
-export const isSimplePath = (v: string) => v.startsWith('./') || v.startsWith('/')
+// Matches a URL of a component, and also a name alone.
+export const reComponentPath = new RegExp(`.*?([a-z][a-z0-9]*(\-[a-z0-9]+)+)(${FILE_POSTFIX}|/)?$`, 'i')
+export const isSimplePath = (v: string) => /^\.?\//.test(v)
+
+// Matches a text which starts with one of these prefixes.
+export const prefixRegExp = (prefixes: string[]) =>
+  new RegExp(`^(${prefixes.map(RegExp.escape).join('|')})`)
 
 export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
 
 export const getAttr = (el: Element, name: string) => el.getAttribute(name)
+
+// The text of a value in an attribute, or null when it has none.  False, null and undefined have none.  Other
+// values do, including 0 and ''.
+export const toAttrText = (value: unknown) =>
+  value == null || value === false ? null : value === true ? '' : `${value}`
+
+export const writeAttr = (el: Element, name: string, value: unknown) => {
+  const text = toAttrText(value)
+  if (text === null) {
+    el.removeAttribute(name)
+  } else {
+    el.setAttribute(name, text)
+  }
+}
 
 export const pullAttr = (el: Element, name: string) => {
   let val = getAttr(el, name)
@@ -79,9 +112,6 @@ export const pullAttr = (el: Element, name: string) => {
 
 export const attributeEntries = (el: Element): [k: string, v: string][] =>
   ArrayFrom(el.attributes, ({name, value}) => [name, value])
-
-export const uniqueArr = (...arrArr: any[]) =>
-  [...new Set(arrArr.flat())]
 
 export const cloneTemplateContent = (tpl: HTMLTemplateElement) =>
   tpl.content.cloneNode(true) as DocumentFragment

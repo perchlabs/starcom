@@ -1,0 +1,169 @@
+<!--
+  `@` handles an event of its element.  On a `<meta>` it handles those of the container, and with `.window` those
+  of the window.
+-->
+<template *com="test-event-element">
+  <meta $log="[]">
+  <button
+    @click="log.push('text')"
+    @click.once="log.push('once')"
+    @click.debounce(50)="log.push('debounce')"
+    @click.throttle(300)="log.push('throttle')"
+  ></button>
+  <i @test-event="e => log.push(e.type)"></i>
+  <u @test-event="log.push($event.type)"></u>
+</template>
+
+<template *com="test-event-prevent">
+  <meta $log="[]">
+  <a class="without" @test-event="log.push('run')"></a>
+  <a class="prevent" @test-event.prevent="log.push('run')"></a>
+  <a class="empty" @test-event.prevent></a>
+  <a class="once" @test-event.prevent.once="log.push('run')"></a>
+  <a class="debounce" @test-event.prevent.debounce(20)="log.push('run')"></a>
+  <a class="throttle" @test-event.prevent.throttle(1000)="log.push('run')"></a>
+  <p><meta @test-event.prevent="log.push('run')"></p>
+  <form @submit.prevent="log.push('submit')"><button></button></form>
+</template>
+
+<template *com="test-event-window">
+  <meta $log="[]" $on=false>
+  <meta @test-event.window="log.push('meta')">
+  <meta @test-event.window.once="log.push('once')">
+  <meta @test-event.window.debounce(20)="log.push('debounce')">
+  <meta *if="on" @test-event.window="log.push('if')">
+  <b @test-event.window="log.push('window')" @test-event="log.push('own')"></b>
+</template>
+
+<template *com="test-event-container">
+  <meta $log="[]" $on=true>
+  <meta @test-event="log.push('top')">
+  <meta *if="on" @test-event="log.push('top-if')">
+  <p>
+    <meta @test-event="log.push('inner')">
+    <meta *if="on" @test-event="log.push('inner-if')">
+    <template *if="on"><template *if="on"><meta @test-event="log.push('nested')"></template></template>
+    <meta *each="n in 2" @test-event="log.push(`row${n}`)">
+  </p>
+</template>
+
+<div class="place" hidden></div>
+
+<p>There is nothing to try by hand.</p>
+
+<script>
+  const wait = (ms = 100) => new Promise(resolve => setTimeout(resolve, ms))
+
+  export async function run() {
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const place = this.$querySelector('.place')
+    const add = async el => {
+      place.append(el)
+      await wait()
+      return el
+    }
+    // Sends the event, which does not bubble, and gives what the component has logged for it.
+    const fire = async (el, target) => {
+      el.$data.log.length = 0
+      target.dispatchEvent(new Event('test-event'))
+      await wait()
+      return el.$data.log.toSorted().join()
+    }
+
+    // Elements
+
+    const element = await add(document.createElement('test-event-element'))
+    check('A handler can be an expression with $event or a function',
+      await fire(element, element.$querySelector('i')) === 'test-event',
+      await fire(element, element.$querySelector('u')) === 'test-event')
+    const {log} = element.$data
+    const count = name => log.filter(v => v === name).length
+    const button = element.$querySelector('button')
+    log.length = 0
+    button.click()
+    button.click()
+    button.click()
+    const direct = count('text') === 3
+    const throttled = count('throttle') === 1
+    const waiting = count('debounce') === 0
+    await wait(400)
+    check('Each event is handled, and .once only handles the first', direct, count('once') === 1)
+    check('.debounce handles the last event after a pause', waiting, count('debounce') === 1)
+    const ignored = throttled && count('throttle') === 1
+    button.click()
+    check('.throttle handles the first event, and the next one after the wait', ignored, count('throttle') === 2)
+    element.remove()
+
+    // Preventing the default
+
+    const prevent = await add(document.createElement('test-event-prevent'))
+    // Sends the event twice, and gives which ones were prevented and how often the handler ran.
+    const send = async selector => {
+      prevent.$data.log.length = 0
+      const events = [1, 2].map(() => new Event('test-event', {cancelable: true}))
+      events.forEach(event => prevent.$querySelector(selector).dispatchEvent(event))
+      await wait()
+      return [...events.map(event => event.defaultPrevented), prevent.$data.log.length].join()
+    }
+    check('.prevent prevents the default, and still runs the handler',
+      await send('.without') === 'false,false,2', await send('.prevent') === 'true,true,2')
+    check('It works without a handler and on a <meta>',
+      await send('.empty') === 'true,true,0', await send('p') === 'true,true,2')
+    check('It prevents every event, also those which .once, .debounce and .throttle do not handle',
+      await send('.once') === 'true,true,1', await send('.debounce') === 'true,true,1',
+      await send('.throttle') === 'true,true,1')
+    prevent.$data.log.length = 0
+    let submitted
+    prevent.$querySelector('form').addEventListener('submit', event => {
+      submitted = event.defaultPrevented
+      // The page must not be left when the check fails.
+      event.preventDefault()
+    })
+    prevent.$querySelector('form button').click()
+    check('A form can be submitted without loading a page', submitted, prevent.$data.log.join() === 'submit')
+    prevent.remove()
+
+    // The window
+
+    const inWindow = await add(document.createElement('test-event-window'))
+    check('.window handles events of the window, also on a <meta>',
+      await fire(inWindow, window) === 'debounce,meta,once,window')
+    const again = await fire(inWindow, window) === 'debounce,meta,window'
+    check('Without .window it only handles its own', await fire(inWindow, inWindow.$querySelector('b')) === 'own')
+    inWindow.$data.on = true
+    await wait()
+    check('*if on the <meta> decides whether it listens', await fire(inWindow, window) === 'debounce,if,meta,window')
+    inWindow.remove()
+    await wait()
+    const away = await fire(inWindow, window) === ''
+    await add(inWindow)
+    const back = await fire(inWindow, window) === 'debounce,if,meta,window'
+    check('It does not listen while the component is away', away, back)
+    check('.once handles one event of the window, also after the component is put back', again, back)
+    inWindow.remove()
+
+    // The container of a <meta>
+
+    const container = await add(document.createElement('test-event-container'))
+    const p = container.$querySelector('p')
+    const notWindow = await fire(container, window) === ''
+    check('A <meta> at the top level handles events of the component',
+      await fire(container, container) === 'top,top-if', notWindow)
+    check('A <meta> in an element handles events of that element',
+      await fire(container, p) === 'inner,inner-if,nested,row0,row1', notWindow)
+    container.$data.on = false
+    await wait()
+    check('It stops listening with its *if',
+      await fire(container, container) === 'top', await fire(container, p) === 'inner,row0,row1')
+    container.remove()
+    await wait()
+    const containerAway = await fire(container, container) === '' && await fire(container, p) === ''
+    await add(container)
+    check('It does not listen to its container while the component is away', containerAway,
+      await fire(container, container) === 'top', await fire(container, p) === 'inner,row0,row1')
+    container.remove()
+
+    return checks
+  }
+</script>

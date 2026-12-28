@@ -11,6 +11,14 @@ AI agents working on this project are expected and permitted to use `esbuild` an
 - After changing anything in `src/`, rebuild `dist/starcom.js` to see that the build succeeds.
 - Do not commit `dist/starcom.js` after every small change.  A human will do this manually, or an Agent can do it upon special request.
 
+## `<param>` and `<meta>` are different
+`<param>` is the fixed, static way to set up a component, and it is part of the framework itself.  `<meta>` is an ordinary element of the template, which only a plugin gives a meaning.  Do not treat them as two forms of the same thing.
+
+- **`<param>`** is read by the core in `defineComponent` ([component_manager.ts](../src/component_manager.ts)), once per component definition.  Only the top-level `<param>` elements of the template count.  They are removed, and their attributes become a set of directive definitions.
+- **The core consumes its own part first.**  Component options such as `+mode` are taken out of that set before any plugin sees it.
+- **Plugins only receive the rest**, as `params` in their `define` step.  A plugin consumes the entries it handles by deleting them from the set, as `parseParams` in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) does for `$name` parameters.  No plugin sees the `<param>` elements themselves.  Only the earlier `parse` step runs on the raw template, where they are still present.
+- **`<meta>`** stays in the template.  The reactive plugin finds it while walking each instance ([walk.ts](../src/PluginReactive/walk.ts)), and runs its directives in that instance's context.  So a `<meta>` works anywhere in the template, and runs again for every instance.  It takes the same directives as any other element, including branch directives such as `*if` and `*get`, but it is removed afterwards.  So it prints in its own place, and `@` listens to its container (the component itself at the top level), or to the window with `.window`.
+
 ## Code style: avoid early-return guards
 Prefer nesting code inside a positive condition over the "happy path" guard pattern.  Early returns tend to add to the size of the minified `dist/starcom.js`, and keeping the build artifact small is a project goal.
 
@@ -25,6 +33,9 @@ A directive definition (`DirectiveDef` in `src/reference.ts`) is a tuple.  When 
 - If a pattern would need three or more holes in a row, name the fields with the `DIR_*` index constants instead: either an object pattern, `{[DIR_EXP]: exp, [DIR_KEBAB]: attrName}`, or indexing, `def[DIR_OP]`.
 - Use whichever of the two builds smaller at that site.
 - This rule takes priority over saving bytes.  It may make the bundle slightly larger.
+
+## Watch for repeated code
+- The definition of a component is read from its element with `constructor.def` twice in `src/`: in [context.ts](../src/PluginReactive/context.ts), and in `baseURL` in [component_manager.ts](../src/component_manager.ts).  When there are three or four uses, measure a helper for it and propose it.  Do not add it unasked.  To give the component manager a base, pass the element itself.
 
 ## Reducing bundle size
 Keeping `dist/starcom.js` small is a project goal.  When asked to reduce the bundle size, follow this workflow and these rules.

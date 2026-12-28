@@ -1,6 +1,5 @@
 import type {
   ComponentManager,
-  RawComponentConstructor,
   WebComponent,
   WebComponentConstructor,
   Plugin,
@@ -14,6 +13,7 @@ import type {
   Context,
   DataRecord,
   EffectFunc,
+  PropDefs,
 } from './reference.ts'
 import {
   ATTRIBUTE_CHANGED,
@@ -27,26 +27,32 @@ import {
   ObjectKeys,
   ObjectEntriesEach,
   isUserKey,
-  uniqueArr,
   logWarn,
+  attempt,
+  isString,
   getAttr,
+  toAttrText,
+  writeAttr,
 } from '../common.ts'
 import {
   createComputed,
   createSignal as $signal,
   trigger as $trigger,
+  untracked,
 } from './store.ts'
 import {
   ObjectDefineProperty,
   ObjectDescriptors,
+  ObjectCreate,
 } from '../common.ts'
-import { createRootContext } from './context.ts'
+import { makeContext } from './context.ts'
+import { setEarly } from './utils.ts'
+import { params, setParams } from './params.ts'
 import { evaluate } from './expression.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
 const FunctionsIndex = Symbol()
-const PropsIndex = Symbol()
 
 //////////////////////////
 // Instance constants.
@@ -55,8 +61,6 @@ const DataIndex = '$data'
 const ContextIndex = Symbol()
 // Of one connection, for `$effect`, because `connectedCallback` runs again when the element is put back.
 const ConnectionIndex = Symbol()
-
-// const PROP_REFLECT_DEFAULT = true
 
 export default {
   async define({Com, Raw, params}: PluginDefineParams) {
@@ -74,31 +78,34 @@ export default {
     })
 
     const propDefs = parseParams(params)
-    ObjectAssign(Upgrade, {
-      [FunctionsIndex]: funcs,
-      [PropsIndex]: propDefs,
-    })
+    setParams(Com.def.name, propDefs)
+    Upgrade[FunctionsIndex] = funcs
 
-    Com[STATIC_OBSERVED_ATTRIBUTES] = uniqueArr(
-      Com[STATIC_OBSERVED_ATTRIBUTES],
-      ObjectKeys(propDefs),
-    )
+    // A name may be in it twice, because the browser only checks if it contains the name.
+    Com[STATIC_OBSERVED_ATTRIBUTES] = Com[STATIC_OBSERVED_ATTRIBUTES].concat(ObjectKeys(propDefs))
 
-    ObjectEntriesEach(propDefs, ([_kebab, [camel, pipe]]) => {
+    ObjectEntriesEach(propDefs, ([_kebab, [camel, convert]]) => {
       ObjectDefineProperty(proto, camel, {
         get() {
-          return this[DataIndex][camel]
+          return this[DataIndex]?.[camel]
         },
-        set(newValue) {
-          this[DataIndex][camel] = pipe(newValue)
+        set(value) {
+          const data = this[DataIndex]
+          if (data) {
+            const next = convert(value)
+            // The same object again means that it was changed in place, which the signal does not notice.
+            if (Object(next) === next && next === untracked(() => data[camel])) {
+              $trigger(() => data[camel])
+            } else {
+              data[camel] = next
+            }
+          } else {
+            // Not connected yet, so keep it for `makeContextData`.
+            // This allows programmatic creation of elements with assigned attributes
+            // before they're connected, which would otherwise be ignored.
+            setEarly(this, camel, value)
+          }
         },
-        // set(newValue) {
-        //   if (propDefs[k].reflect) {
-        //     this.setAttribute(k, newValue)
-        //   } else {
-        //     this[DataIndex][k] = pipe(newValue)
-        //   }
-        // },
       })
 
     })
@@ -118,11 +125,15 @@ export default {
   ) {
     const data = el[DataIndex]
     // The component class may also observe attributes which are not a `<param>`.
-    const def = Com[PropsIndex][kebab]
+    const def = params[Com.def.name][kebab]
 
     if (data && def) {
-      const [camel, pipe] = def
-      data[camel] = pipe(newValue)
+      const [camel, convert, , toText] = def
+      // Nothing changes when the attribute already matches, as when `.reflect` has just written it.  Its text
+      // must not replace the real value.
+      if (toText(untracked(() => data[camel])) !== newValue) {
+        data[camel] = convert(newValue)
+      }
     }
   },
 
@@ -132,13 +143,18 @@ export default {
       // It was removed and put back.  The data and the elements are still there.
       ctx.checkConnection()
     } else {
-      ctx = createRootContext(man, el, makeContextData(Com, el))
+      ctx = makeContext(man, el, makeContextData(Com, el))
       ObjectAssign(el, {
         [ContextIndex]: ctx,
         [DataIndex]: ctx.data,
         $effect(fn: EffectFunc) { el[ConnectionIndex].effect(fn, '$effect') }
       })
       walkChildren(ctx, content)
+      ObjectEntriesEach(params[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
+        if (isReflected) {
+          ctx.effect(() => writeAttr(el, kebab, toText(ctx.data[camel])), kebab)
+        }
+      })
     }
     el[ConnectionIndex] = ctx.scope()
   },
@@ -150,7 +166,7 @@ export default {
 } as Plugin
 
 const parseParams = (params: ComponentParams): PropDefs => {
-  const propDefs: PropDefs = {}
+  const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
     const [exp, camel, mods, op, kebab, full] = dir
@@ -158,24 +174,35 @@ const parseParams = (params: ComponentParams): PropDefs => {
     if (op === '$' && kebab) {
       params.delete(dir)
 
-      // A default is a simple value, so it cannot use the data or the functions of the component.
-      let pipe: (v: any) => any
+      // A default cannot use the data or the functions of the component.  It is evaluated each time, so that
+      // instances do not share one array or object.
+      const getDefault = () => exp ? evaluate(exp) : ''
+      const isJson = 'json' in mods
+      let convert: (v: any) => any
 
-      if ('bool' in mods) {
+      if ('flag' in mods) {
         if (exp) {
-          logWarn(`<param> [${full}] bool default not allowed.`)
+          logWarn(`<param> [${full}] flag default not allowed.`)
         }
         // Like a boolean attribute: any value is true, even '' or 'false'.
         // Only a missing attribute (null), or a property set to false, null or undefined, is false.
-        pipe = v => (v ?? false) !== false
+        convert = v => (v ?? false) !== false
       } else {
-        const eVal = exp ? evaluate(exp, {}) : ''
-        pipe = 'int' in mods
-          ? v => Math.round(Number(v ?? eVal) || 0)
-          : v => v ?? `${eVal}`
-      } 
+        // Only text is parsed, because `?` passes the value itself.  Invalid JSON is logged and gives the default.
+        const parse = (v: any) => isJson && isString(v) ? attempt(() => JSON.parse(v), full) : v
+        const toValue = (v: any) => parse(v) ?? getDefault()
+        const toNumber = (v: any) => Number(toValue(v)) || 0
+        convert = 'int' in mods
+          ? v => Math.round(toNumber(v))
+          : 'num' in mods ? toNumber : toValue
+      }
 
-      propDefs[kebab] = [camel!, pipe]
+      propDefs[kebab] = [
+        camel!,
+        convert,
+        'reflect' in mods,
+        isJson ? v => JSON.stringify(v) ?? null : toAttrText,
+      ]
     }
   }
 
@@ -185,24 +212,21 @@ const parseParams = (params: ComponentParams): PropDefs => {
 const makeContextData = (
   {
     [FunctionsIndex]: funcs,
-    [PropsIndex]: propDefs,
+    def,
   }: UpgradeComponentConstructor,
   el: UpgradeComponent,
 ) => {
   const data: DataRecord = {...funcs}
-  ObjectEntriesEach(propDefs, ([kebab, [camel, pipe]]) => {
-    data[camel] = pipe(getAttr(el, kebab))
+  ObjectEntriesEach(params[def.name], ([kebab, [camel, convert]]) => {
+    // A property which was set before now is on the element itself, where it hides the one of the class.  It
+    // wins over the attribute.
+    data[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
+    delete (el as DataRecord)[camel]
   })
   return data
 }
 
 type FunctionRecord = Record<string, (...args: any[]) => any>
-
-type PropDefs = Record<string, PropDef>
-type PropDef = [
-  camel: string,
-  pipe: (v: string | null) => any,
-]
 
 interface UpgradeComponent extends WebComponent {
   [ContextIndex]: Context
@@ -217,12 +241,10 @@ interface UpgradeComponent extends WebComponent {
 interface UpgradeComponentConstructor extends WebComponentConstructor {
   new (...args: any[]): UpgradeComponent
   [FunctionsIndex]: FunctionRecord
-  [PropsIndex]: PropDefs
 }
 
 type UpgradedPluginCallbackParams = {
   Com: UpgradeComponentConstructor
-  Raw: RawComponentConstructor
   el: UpgradeComponent
   root: ShadowRoot
   content: DocumentFragment

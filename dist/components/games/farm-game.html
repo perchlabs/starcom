@@ -20,28 +20,28 @@
   $need=0
   $eggs=0
   $bonus="[]"
-  $news="''"
+  $news
 >
 
 <header>
-  <span>Level <b class="level" %%level></b></span>
+  <span>Level <b class="level" %level></b></span>
   <span class="order">
     <span *each="crop in order" +key="crop.kind" ?title="crop.name"
       ?class="`crop ${crop.have >= crop.want ? 'done' : ''}`"
-      %%="`${crop.icon} ${Math.min(crop.have, crop.want)}/${crop.want}`"
+      %="`${crop.icon} ${Math.min(crop.have, crop.want)}/${crop.want}`"
     ></span>
   </span>
-  <span title="Chickens.  Do not lose more than half of them.">🐔 <b ?class="alive <= need ? 'low' : ''" %%="`${alive}/${total}`"></b></span>
-  <span>🥚 <b class="eggs" %%eggs></b></span>
-  <span>Score <b class="score" %%score></b></span>
-  <span>Best <b %%best></b></span>
-  <button class="sound" @click="sound = !sound" ?aria-pressed="`${sound}`" %%="sound ? '♪ on' : '♪ off'"></button>
+  <span title="Chickens.  Do not lose more than half of them.">🐔 <b ?class="alive <= need ? 'low' : ''" %="`${alive}/${total}`"></b></span>
+  <span>🥚 <b class="eggs" %eggs></b></span>
+  <span>Score <b class="score" %score></b></span>
+  <span>Best <b %best></b></span>
+  <button class="sound" @click="sound = !sound" ?aria-pressed="`${sound}`" %="sound ? '♪ on' : '♪ off'"></button>
   <!-- The board must keep the focus, or the game would pause. -->
   <button class="shout" ?disabled="!shouts || phase !== 'playing'"
     @pointerdown="$event.preventDefault()"
     @mousedown="$event.preventDefault()"
     @click="shout()"
-    %%="shouts ? `📣 Shoo! ×${shouts} (space)` : 'Voice is gone'"
+    %="shouts ? `📣 Shoo! ×${shouts} (space)` : 'Voice is gone'"
   ></button>
 </header>
 
@@ -70,17 +70,17 @@
   </div>
   <div *else-if="phase === 'won'" class="notice late">
     <h3>The order is complete!</h3>
-    <p *each="line in bonus" %%line></p>
+    <p *each="line in bonus" %line></p>
     <button @click="nextLevel()">Next level</button>
   </div>
   <div *else-if="phase === 'over'" class="notice late">
     <h3>The dogs ate too many chickens</h3>
-    <p %%="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
+    <p %="score && score === best ? `New best score: ${score}!` : `You scored ${score}.`"></p>
     <button @click="newGame()">Play again</button>
   </div>
 </main>
 
-<p class="news" role="status" %%news></p>
+<p class="news" role="status" %news></p>
 
 <ul>
   <li><canvas data-who="farmer"></canvas><span><b>You</b> tend the garden, and can shout twice</span></li>

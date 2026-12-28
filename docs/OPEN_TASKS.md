@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 19,579 raw and 9,501 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 21,737 raw and 10,554 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -15,27 +15,16 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Wrong result** | | |
-| B14 | An undefined CSS property hides the fallback | +11 / +9 |
 | B18 | `@import url(...)` and `@import "x.css"` use the folder of the page | |
 | B19 | Text in a style or script which looks like an import is changed | |
-| B20 | `?style` changes the name of a CSS variable with capitals | |
 | **Needs a decision** | | |
-| D2 | Setting a param property early fails | |
-| D3 | `?name` cannot pass objects, and does not update an edited input | |
 | D5 | `@import` inside `<style *com>` is ignored | |
-| D6 | Component options (`+mode`) are not documented or checked | |
 | D7 | Second and later scripts run globally | |
 | D8 | Unknown event modifiers are ignored | |
 | **Other** | | |
 | I2–I11 | [Improvements](#improvements) | |
 
 ## Bugs
-
-### B14. An undefined CSS property hides the fallback
-
-`<meta --color>` sets `--color: undefined` when `color` is undefined, and an empty `--color` when it is `''`, as with `<param $color>` without a value.  In both cases `var(--color, red)` does not use `red`.
-
-**Fix:** in [_cssprop.ts](../src/PluginReactive/directives/_cssprop.ts), use `'initial'` when the value is null, undefined or `''`.  The size was measured without `''`, which is not tested.
 
 ### B18. `@import url(...)` and `@import "x.css"` use the folder of the page
 
@@ -53,47 +42,13 @@ In the component file `/sub/my-comp.html`, both `@import url("./x.css")` and `@i
 
 **Fix (not tested):** only match `@import` in styles.  Strings in a script cannot be told apart from imports without a parser, so document that limit.
 
-### B20. `?style` changes the name of a CSS variable with capitals
-
-`?style="{'--myVar': '3px'}"` sets `--my-var`.
-
-**Cause:** `bindStyle` in [_attribute.ts](../src/PluginReactive/directives/_attribute.ts) converts every name with `camelToKebab`.
-
-**Fix (not tested):** keep names which start with `--`.
-
 ## Decisions needed
-
-### D2. Setting a param property early fails
-
-Before the element is connected, `el.count = 5` throws.  Before the component is defined, it makes an ordinary property which hides the real one for good.
-
-**Idea:** keep early values and use them when the element connects.  **Decide:** if both a property and an attribute are set, which one wins?
-
-### D3. `?name` cannot pass objects, and does not update an edited input
-
-The README says that `?` sets properties, but it only sets attributes:
-
-- `<my-list ?items="arr">` receives text, and an object becomes `[object Object]`.
-- `<input ?value="text">` stops following `text` once the user has typed.  `?checked` sets its attribute in the same way.
-- `?aria-expanded="open"` removes the attribute when `open` is false, but ARIA needs `"false"`.
-
-**Decide:** set the property when the element has one, add separate syntax for properties, or correct the README.
 
 ### D5. `@import` inside `<style *com>` is ignored
 
 The README shows this form, but constructed stylesheets do not allow `@import`.
 
 **Decide:** copy the rules of each imported stylesheet, or remove the example and recommend `<link *com>`.
-
-### D6. Component options are not documented or checked
-
-Options on a `<param>` can be set since `388784e`.  `+mode="open"`, `+slot-assignment="manual"`, `+delegates-focus` and `+internals` work, but the README does not mention them.
-
-- `+mode` without a value, or with a wrong one, breaks every instance.  The error does not name the component.
-- An unknown option, such as `+bogus`, is ignored without a warning.
-- `+extends="p"` only works when the class in the script extends `HTMLParagraphElement`.  `+extends="button"` fails, because a button cannot have a shadow root.  Safari does not support customized built-in elements, and `*com` and `*use` do not create them.
-
-**Decide:** keep or remove `+extends`, and whether to warn about wrong options.  Then document the options.
 
 ### D7. Second and later scripts run globally
 
@@ -103,11 +58,11 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ### D8. Unknown event modifiers are ignored
 
-`.once` works since `911c27f`, and `.debounce` and `.throttle` since `29126fa`.  Other modifiers, such as `@click.prevent`, are ignored with no warning.
+`.once` works since `911c27f`, and `.debounce` and `.throttle` since `29126fa`.  `.window` and `.prevent` work too.  Other modifiers, such as `@click.stop`, are ignored with no warning.
 
 Event names are always kebab-case since `973da59`, so `@my-event` handles `my-event`.
 
-**Decide:** which other modifiers to support (`.prevent`, `.stop`?).  At least warn about unknown modifiers.
+**Decide:** which other modifiers to support (`.stop`?).  At least warn about unknown modifiers.
 
 ## Improvements
 
@@ -137,7 +92,7 @@ There is no automated test suite.  Use the Test route in `dist/`, and small HTML
 
 - Use a new Firefox profile for each run, and delete it afterwards.  Profiles are large, and `/tmp` may be held in memory.
 - Many small pages can run at once as iframes of one page, which is much faster than starting Firefox for each.
-- Shadow roots are closed by default (see D6).  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
+- Shadow roots are closed by default.  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
 - Wrap `console.warn` and `console.error` before Starcom loads too, because it keeps the versions which exist at that moment.
 - `./build.sh --dev` serves the bundle from memory and does not write `dist/starcom.js`.  Run `./build.sh` before measuring, testing or committing the bundle.
 - `gzip` stores the file name, so compare gzip sizes of files with the same name.
@@ -161,16 +116,22 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B10** | `:key` reads an outer variable of the same name | `4a9c16f` |
 | **B11** | `*use` does not stop the old element's directives | `2d7d10d` |
 | **B12** | Branch directives rerun for variables they do not use | `108a90d` |
-| **B13** | Setting a `.bool` property to `false` makes it `true` | `4a9c16f` |
+| **B13** | Setting a `.flag` property to `false` makes it `true` | `4a9c16f` |
+| **B14** | An undefined CSS property hides the fallback.  Without a value it is no longer set, so a default in a style works too. | `17fa9b7` |
 | **B15** | Component names with a digit in the first part fail | `758ddec` |
 | **B16** | A lower-case `<!doctype>` page is registered as a component | `e40344f` |
 | **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
+| **B20** | `?style` changes the name of a CSS variable with capitals | `17fa9b7` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
 | **D1** | Putting a removed component back breaks it.  It now keeps its data and elements, and an effect only runs again if its data has changed or if it had a cleanup. | `45bffdd` |
-| **D4** | Instances share one default array or object.  Defaults are now text, or a number with `.int`. | `4a9c16f` |
+| **D2** | Setting a param property early fails.  It is now kept until the element connects, and wins over the attribute. | `0be3d0d` |
+| **D3** | `?name` cannot pass objects, does not update an edited input, and removes an `aria-` attribute when it is false | `0be3d0d` |
+| **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
+| **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | `da81f29` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
+| **I12** | Support components with `+extends` in `*use` and the empty `*com`.  `*use` now also keeps the old element until the new component is loaded. | `ef4ce6f` |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `c836b2d` |
 | **S2** | Loop over `params` without `ArrayFrom` | `c836b2d` |
 | **S3** | Make the `data` getter a plain property | `aaa80e2` |
@@ -184,7 +145,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **S12** | Remove `?.` after `modes`, and two `?? undefined` | `030171e` |
 | **S14** | Share the code of `.sync` and `.save` | `ece795a` |
 | **S15** | Run `().once` as an untracked effect | `47734e0` |
-| **S23** | Shorten log messages.  Done for receivers, `.bool`, `()`, `<meta>` and the fetch URL, not for the others. | `7708f37` |
+| **S23** | Shorten log messages.  Done for receivers, `.flag`, `()`, `<meta>` and the fetch URL, not for the others. | `7708f37` |
 | – | Run plugin lifecycle callbacks with one shared function | `4fad901` |
 | – | Replace the alien-signals API with a store of our own | `02d9291` |
 | – | Add the rows of long `*each` lists in parts, so that the browser can paint in between | `a312894` |

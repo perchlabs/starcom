@@ -2,14 +2,14 @@ import type {
   Plugin,
   PluginParseParams,
   QueryableRoot,
+  ComponentBase,
   ComponentManager,
 } from './reference.ts'
 import {
   SYS_CODE,
 } from './reference.ts'
 import {
-  createElement,
-  isValidComponentName,
+  createComponent,
   queryAll,
   isTemplateElement,
   observeMutations,
@@ -32,7 +32,7 @@ export default {
   },
 
   async parse({man, def, frag}: PluginParseParams) {
-    await processTemplates(man, queryForTemplates(frag), def.path)
+    await processTemplates(man, queryForTemplates(frag), def)
   },
 } as Plugin
 
@@ -43,21 +43,18 @@ const processTemplates = async (
   man: ComponentManager,
   tplArr: HTMLTemplateElement[],
   // Of the component which the templates are in.
-  path?: string,
+  base?: ComponentBase,
 ) => Promise.all(tplArr.map(async tpl => {
   // One broken component must not stop the others, or the ones which are added later.
   try {
     const ref = getAttr(tpl, SYS_CODE)
-
     if (ref) {
       tpl.remove()
-      await (isValidComponentName(ref) ? man.define(ref, tpl, path) : man.get(ref, tpl, path))
-    } else {
-      // Annonymous bootstrap app
-      const ident = await man.define(null, tpl, path)
-      if (ident) {
-        tpl.replaceWith(createElement(ident.name))
-      }
+    }
+    const {name} = await man.define(tpl, ref, base)
+    // Without a name or a path, the component takes the place of its template.
+    if (!ref) {
+      tpl.replaceWith(createComponent(name))
     }
   } catch (e) {
     logError(e)

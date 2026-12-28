@@ -1,5 +1,6 @@
 import type {
   ComponentManager,
+  WebComponent,
 } from '../reference.ts'
 import {
   SYS_CODE,
@@ -28,7 +29,6 @@ import {
   ObjectDefineProperty,
   ObjectDescriptors,
   ObjectCreate,
-  safeNodeName,
   cloneTemplateContent,
   removeBetween,
   logWarn,
@@ -36,8 +36,6 @@ import {
 } from '../common.ts'
 import { evaluate } from './expression.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
-import type { Registry } from './registry.ts'
-import { createRegistry, RECEIVER_LOCAL } from './registry.ts'
 
 // Reads a value when it is called without an argument, and writes it when it is called with one.
 type Accessor = (value?: any) => any
@@ -53,26 +51,18 @@ const noData: DataRecord = new Proxy({}, {
   },
 })
 
-// Create the root context of a component.  This is the only place a local registry is created.
-export const createRootContext = (
-  man: ComponentManager,
-  host: HTMLElement,
-  dataRaw: DataRecord = {},
-): Context => makeContext(man, host, createRegistry(RECEIVER_LOCAL), dataRaw)
-
 // What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
 interface Lifecycle {
   teardown(): void
   checkConnection?(): void
 }
 
-// Nested contexts are made by `scope`, which passes down the registry it captured.
-const makeContext = (
+// Create a context.  The plugin makes the root context of a component, and `scope` makes the nested ones.
+export const makeContext = (
   man: ComponentManager,
-  host: HTMLElement,
-  registry: Registry,
+  host: WebComponent,
 
-  dataRaw: DataRecord = {},
+  dataRaw: DataRecord,
   dataParent: DataRecord = noData,
   // The parent's `lifecycles`, which this context is in until it is torn down.
   siblings?: Set<Lifecycle>,
@@ -103,7 +93,7 @@ const makeContext = (
 
   const ctx: Context = {
     man,
-    registry,
+    host,
 
     start,
     end,
@@ -114,7 +104,6 @@ const makeContext = (
       const child = makeContext(
         man,
         host,
-        registry,
 
         dataNew,
         data,
@@ -237,7 +226,9 @@ const makeContext = (
 
   const addShared = (camel: string | symbol, create: (keyId: string) => Accessor) => {
     if (!isSymbol(camel)) {
-      const keyId = `${SYS_CODE}-${safeNodeName(host)}-${camel}`
+      // Not the name of the element, which is only `p` for a component which extends `<p is="my-component">`.
+      const {name} = host.constructor.def
+      const keyId = `${SYS_CODE}-${name}-${camel}`
       addItem(camel, syncMap[keyId] ??= create(keyId))
     }
   }
