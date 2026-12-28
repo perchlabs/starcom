@@ -1,7 +1,6 @@
 import type {
   Plugin,
 
-  RawComponent,
   RawComponentConstructor,
   WebComponent,
   ModuleExports,
@@ -193,7 +192,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   URL.revokeObjectURL(blobURL)
 
   const {
-    default: Raw = class extends HTMLElement implements RawComponent {},
+    default: Raw = class extends HTMLElement {} as RawComponentConstructor,
     ...exports
   } = module as {default: RawComponentConstructor} & ModuleExports
 
@@ -226,37 +225,12 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     return value === other ? other : preset
   }
 
-  const Com = createComponentConstructor(
-    man,
-    plugins,
-    def,
-    Raw,
-    frag,
-    {
-      mode: choose<ShadowRootMode>('mode', 'closed', 'open'),
-      slotAssignment: choose<SlotAssignmentMode>('slotAssignment', 'named', 'manual'),
-      delegatesFocus: 'delegatesFocus' in modes,
-    },
-    'internals' in modes,
-  )
+  const shadowRootOpts: ShadowRootInit = {
+    mode: choose<ShadowRootMode>('mode', 'closed', 'open'),
+    slotAssignment: choose<SlotAssignmentMode>('slotAssignment', 'named', 'manual'),
+    delegatesFocus: 'delegatesFocus' in modes,
+  }
 
-  await plugins.define({man, Com, Raw, frag, exports, params})
-  customElements.define(name, Com, {
-    extends: modes.extends,
-  })
-
-  return def
-}
-
-const createComponentConstructor = (
-  man: ComponentManager,
-  plugins: PluginManager,
-  def: ComponentDef,
-  Raw: RawComponentConstructor,
-  frag: DocumentFragment,
-  shadowRootOpts: ShadowRootInit,
-  hasInternals: boolean,
-): WebComponentConstructor => {
   const Com = class extends Raw implements WebComponent {
     // Only a type, because TypeScript gives every class a plain `Function` here.  The brackets are needed, as
     // without them it would be the constructor method.
@@ -269,7 +243,7 @@ const createComponentConstructor = (
     #live = false
     #content = frag.cloneNode(true) as DocumentFragment
     _root = this.attachShadow(shadowRootOpts)
-    _internals = hasInternals ? this.attachInternals() : undefined
+    _internals = 'internals' in modes ? this.attachInternals() : undefined
 
     constructor() {
       super()
@@ -337,5 +311,11 @@ const createComponentConstructor = (
       }
     }
   }
-  return Com
+
+  await plugins.define({man, Com, Raw, frag, exports, params})
+  customElements.define(name, Com, {
+    extends: modes.extends,
+  })
+
+  return def
 }
