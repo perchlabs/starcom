@@ -45,7 +45,8 @@ const blockOps = ['', '*then', '*catch']
 
 const rePromise = prefixRegExp(promiseOps)
 
-const rePrint = /^[%|]/
+// Everything which prints or sends the result.  `|@name` does neither, because it handles messages.
+const rePrint = /^(%|\|(?!@))/
 
 export const _promise: BranchDirectiveHandler = (
   ctxRoot,

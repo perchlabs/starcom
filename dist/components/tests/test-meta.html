@@ -12,7 +12,7 @@
   $rows="[]"
   $log="[]"
 >
-<meta @|test-meta="sent = [...sent, $msg]" @|test-meta-rows="rows = [...rows, $msg]">
+<meta |@test-meta="sent = [...sent, $msg]" |@test-meta-rows="rows = [...rows, $msg]">
 
 <div *if="testing" hidden>
   <p class="print"><meta *if="on" %="'yes'"></p>

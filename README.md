@@ -92,8 +92,8 @@ Element IDs are sandboxed via shadow dom.
 | [`()`](#reactive-effect) | effect runner |
 | [`$\|`](#piping) | declare a pipe |
 | [`\|`](#piping) | send to a pipe |
-| [`%\|`](#piping)<br>[`%%\|`](#piping) | print the messages of a pipe as text / html |
-| [`@\|`](#piping) | handle the messages of a pipe |
+| [`\|%`](#piping)<br>[`\|%%`](#piping) | print the messages of a pipe as text / html |
+| [`\|@`](#piping) | handle the messages of a pipe |
 
 ### Essential Examples
 
@@ -449,14 +449,14 @@ A pipe sends messages to other parts of the page, including inside other compone
 <button @click="cartPipe.send('Added', 5000)">Add</button>
 
 <!-- Print each message as text or raw HTML.  The content stays until the first message. -->
-<div %|cart-pipe>Cart is empty</div>
-<div %%|cart-pipe>Cart is empty</div>
+<div |%cart-pipe>Cart is empty</div>
+<div |%%cart-pipe>Cart is empty</div>
 <!-- Use .append or .prepend to add each message instead of replacing the content -->
-<ul %%|log-pipe.append></ul>
+<ul |%%log-pipe.append></ul>
 
 <!-- Handle each message -->
 <meta $lines="[]">
-<meta @|log-pipe="lines = [...lines, $msg]">
+<meta |@log-pipe="lines = [...lines, $msg]">
 ```
 
 An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
@@ -469,15 +469,15 @@ An unnamed value sends the default store value, so a fetch result can be placed 
 
 <template *com="cart-panel">
   <meta $|cart-pipe>
-  <div %%|cart-pipe></div>
+  <div |%%cart-pipe></div>
 </template>
 ```
 
 - Every listener gets each message once and in order, also when two messages are equal.
 - A promise is sent once it has resolved, and a `Response` is sent as its text.
 - The variable holds the pipe and not its last message, so `%name` does not print the messages.
-- Any component can send to a pipe, so everything sent to a pipe which is printed with `%%|` must be trusted.
-- Use the `.once` modifier to only send, print or handle the first message.  `@|` also takes `.debounce` and `.throttle`.
+- Any component can send to a pipe, so everything sent to a pipe which is printed with `|%%` must be trusted.
+- Use the `.once` modifier to only send, print or handle the first message.  `|@` also takes `.debounce` and `.throttle`.
 
 #### How long a message is valid for
 
@@ -497,9 +497,9 @@ A listener can also use `.expire`, to only accept younger messages.  The maximum
 <!-- The pipe drops the message after 10 seconds -->
 <meta |notice-pipe.expire(10000)="notice">
 <!-- Only accept a message which is less than 1 second old -->
-<div %|notice-pipe.expire(1000)></div>
+<div |%notice-pipe.expire(1000)></div>
 <!-- Only messages which are sent while it is listening -->
-<meta @|notice-pipe.expire(0)="count++">
+<meta |@notice-pipe.expire(0)="count++">
 ```
 
 ### Branch Directives

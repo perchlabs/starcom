@@ -122,8 +122,8 @@ const postWalk = makeWalkDefinition({
   '%': _text,
   '%%': _html,
   '|': _pipe,
-  '%|': _pipeText,
-  '%%|': _pipeHtml,
+  '|%': _pipeText,
+  '|%%': _pipeHtml,
   [OP_EVENT_PIPE]: _event,
 })
 
@@ -132,8 +132,8 @@ const containerWalk: WalkDefinitions = [
     ...sharedPreWalk,
     '%': _clearContent,
     '%%': _clearContent,
-    '%|': _contentContext,
-    '%%|': _contentContext,
+    '|%': _contentContext,
+    '|%%': _contentContext,
   }),
   postWalk,
 ]
