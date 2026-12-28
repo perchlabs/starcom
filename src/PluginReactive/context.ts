@@ -15,6 +15,7 @@ import {
   STORE_MOD_CALC,
   STORE_MOD_SYNC,
   STORE_MOD_SAVE,
+  STORE_MOD_CACHE,
 } from './reference.ts'
 import {
   createComputed,
@@ -40,7 +41,7 @@ import { hasBranchDir, walkChildren } from './walk.ts'
 // Reads a value when it is called without an argument, and writes it when it is called with one.
 type Accessor = (value?: any) => any
 
-// The data of `.sync` and `.save`, which every component of the same name shares.
+// The data of `.sync`, `.save` and `.cache`, which every component of the same name shares.
 const syncMap: Record<string, Accessor> = {}
 
 // The end of every scope chain, which is only asked for names which no scope has.
@@ -207,20 +208,42 @@ export const makeContext = (
       addShared(camel, () => createValue(value))
     },
 
-    [STORE_MOD_SAVE]([camel, value]) {
-      addShared(camel, keyId => {
-        const isFunc = isFunction(value)
-        const json = !isFunc && localStorage.getItem(keyId)
-        const signal = createSignal(json ? JSON.parse(json) : value)
-        if (!isFunc) {
-          // This effect should not be cleaned up with the context.  JSON has no `undefined`, and it would be
-          // stored as the text "undefined", which cannot be read again.  An empty text is stored instead, so
-          // that the default is used after a reload.
-          createEffect(() => localStorage.setItem(keyId, JSON.stringify(signal()) ?? ''), ctx.label)(true)
-        }
-        return signal
-      })
+    [STORE_MOD_SAVE](entry, limit) {
+      addStored(entry, limit)
     },
+
+    [STORE_MOD_CACHE](entry, limit) {
+      addStored(entry, limit, true)
+    },
+  }
+
+  const addStored = ([camel, value]: StoreAdderEntry, limit?: number, isCache?: boolean) => {
+    addShared(camel, keyId => {
+      const isFunc = isFunction(value)
+      let json = !isFunc && localStorage.getItem(keyId)
+      // When the limit started to count.  Only stored with a limit.
+      const keyTime = `${keyId}.time`
+      let time = limit != null && localStorage.getItem(keyTime)
+      // Only checked here, so a value which is in use stays until the page is loaded again.
+      if (time && Date.now() - +time >= limit!) {
+        json = time = null
+      }
+      const signal = createSignal(json ? JSON.parse(json) : value)
+      if (!isFunc) {
+        // This effect should not be cleaned up with the context.  JSON has no `undefined`, and it would be
+        // stored as the text "undefined", which cannot be read again.  An empty text is stored instead, so
+        // that the default is used after a reload.
+        createEffect(() => {
+          localStorage.setItem(keyId, JSON.stringify(signal()) ?? '')
+          if (limit != null) {
+            // The first run is not a change, so `.cache` keeps the time which was loaded.
+            localStorage.setItem(keyTime, `${isCache && time || Date.now()}`)
+            time = null
+          }
+        }, ctx.label)(true)
+      }
+      return signal
+    })
   }
 
   const addShared = (camel: string | symbol, create: (keyId: string) => Accessor) => {

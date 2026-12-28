@@ -12,7 +12,7 @@ import {
   MOD_KEY,
   MOD_HOLD,
 } from '../reference.ts'
-import { isFunction, isMetaElement } from '../../common.ts'
+import { isFunction, isMetaElement, toMs } from '../../common.ts'
 import { getModValues } from '../../directive.ts'
 import { toFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
@@ -33,7 +33,7 @@ export const _event: DirectiveHandler = (
   el,
   def,
 ) => {
-  const [exp, , mods, op, kebab] = def
+  const [exp, , mods, op, kebab, full] = def
   const isPipe = op === OP_EVENT_PIPE
   if (!kebab) {
     return
@@ -43,8 +43,7 @@ export const _event: DirectiveHandler = (
 
   if (isFunction(handler)) {
     const run = handler.bind(el)
-    // Milliseconds, as text when the modifier has a value.  `setTimeout` accepts both.
-    const wait = (mods[MOD_DEBOUNCE] ?? mods[MOD_THROTTLE] ?? 250) as number
+    const wait = toMs(mods[MOD_DEBOUNCE] ?? mods[MOD_THROTTLE] ?? 250, full)
     let timer: number | undefined
 
     const listener: handlerFunc =

@@ -124,6 +124,19 @@ export const kebabToCamel = (v: string) => v.replace(/-./g, m => m[1].toUpperCas
 
 export const split = (v: string) => v.split(' ').filter(c => c)
 
+const timeUnits: Record<string, number> = {ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000}
+
+// The milliseconds of an amount of time, such as `300`, `300ms`, `5s`, `10m`, `2h` or `7d`.  Anything else logs a
+// warning and gives `NaN`.
+export const toMs = (time: unknown, label: string) => {
+  const [, amount, unit = 'ms'] = `${time}`.match(/^([\d.]+)(ms|[smhd])?$/) ?? []
+  const ms = +amount * timeUnits[unit]
+  if (isNaN(ms)) {
+    logWarn(`[${label}] invalid time`)
+  }
+  return ms
+}
+
 export const hashContent = (text: string): number =>
   ArrayFrom(text)
     .reduce((hash, char) => char.charCodeAt(0) + (hash << 6) + (hash << 16) - hash, 0)

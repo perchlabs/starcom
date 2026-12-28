@@ -8,7 +8,7 @@
   <button
     @click="log.push('text')"
     @click.once="log.push('once')"
-    @click.debounce(50)="log.push('debounce')"
+    @click.debounce(50ms)="log.push('debounce')"
     @click.throttle(300)="log.push('throttle')"
   ></button>
   <i @test-event="e => log.push(e.type)"></i>

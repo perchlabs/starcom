@@ -1,12 +1,13 @@
 import type { Context } from './reference.ts'
 import type { DirectiveDef } from '../reference.ts'
 import { MOD_EXPIRE, MOD_ONCE } from './reference.ts'
-import { attempt, logWarn, ObjectCreate } from '../common.ts'
+import { attempt, logWarn, ObjectCreate, toMs } from '../common.ts'
 import { untracked } from './store.ts'
 
 export interface Pipe {
+  // `expire` is an amount of time, such as `5000` or `'5s'`.
   // Waits for a promise and reads a `Response` as text first, so the message counts as sent after that.
-  send(value: unknown, expire?: number): Promise<void>
+  send(value: unknown, expire?: number | string): Promise<void>
   // Passes on the kept messages which are younger than `limit`, and then every new one.  Returns a function
   // which stops it.
   listen(receive: Receive, limit?: number): () => void
@@ -83,7 +84,7 @@ export const findPipe = (
 ): [pipe?: Pipe, limit?: number] => {
   const pipe = ctx.data[camel!]
   if (pipe && pipe === pipes[camel!]?.()) {
-    return [pipe, toLimit(MOD_EXPIRE in mods ? mods[MOD_EXPIRE] ?? NaN : null, full)]
+    return [pipe, toLimit(MOD_EXPIRE in mods ? mods[MOD_EXPIRE] ?? '' : null, full)]
   }
   logWarn(`[${full}] pipe not declared`)
   return []
@@ -109,11 +110,12 @@ export const pipeEffect = (ctx: Context, def: DirectiveDef, handler: (value: any
 
 const toLimit = (expire: unknown, label: string) => {
   if (expire != null) {
-    // This is also true when it is not a number.  A modifier gives a number as text, which works too.
-    if (!(expire as number <= EXPIRE_MAX)) {
+    const limit = toMs(expire, label)
+    // This is also true when it is not a valid time.
+    if (!(limit <= EXPIRE_MAX)) {
       logWarn(`[${label}] expire lowered to ${EXPIRE_MAX}`)
-      expire = EXPIRE_MAX
+      return EXPIRE_MAX
     }
-    return expire as number
+    return limit
   }
 }

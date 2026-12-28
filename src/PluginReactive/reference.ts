@@ -56,10 +56,12 @@ export interface Context {
   calc: StoreAdder
   sync: StoreAdder
   save: StoreAdder
+  cache: StoreAdder
 }
 // ContextableNode should use Element so that SVGElement is considered.
 export type ContextableNode = DocumentFragment | Element
-export type StoreAdder = (entry: StoreAdderEntry) => void
+// `limit` is only used by `save` and `cache`: for how many milliseconds a value is kept.
+export type StoreAdder = (entry: StoreAdderEntry, limit?: number) => void
 export type StoreAdderEntry = [key: string | symbol, val: any]
 
 export type WalkableReturn = Element | undefined | void | null
@@ -74,10 +76,14 @@ export type DirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
 export const STORE_MOD_VAR = 'var'
 export const STORE_MOD_CALC = 'calc'
 export const STORE_MOD_SYNC = 'sync'
+// Both are kept in the local storage, and can have a time after which the value is forgotten, such as `.save(30d)`.
+// It counts from the last page load for `.save`, and from the last change for `.cache`.
 export const STORE_MOD_SAVE = 'save'
-export type STORE_TYPE = typeof STORE_MOD_VAR | typeof STORE_MOD_CALC | typeof STORE_MOD_SYNC | typeof STORE_MOD_SAVE
+export const STORE_MOD_CACHE = 'cache'
+export type STORE_TYPE = typeof STORE_MOD_VAR | typeof STORE_MOD_CALC | typeof STORE_MOD_SYNC | typeof STORE_MOD_SAVE |
+  typeof STORE_MOD_CACHE
 // The first one which a directive has is used, and `var` when it has none.
-export const storeMods: STORE_TYPE[] = [STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE]
+export const storeMods: STORE_TYPE[] = [STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE, STORE_MOD_CACHE]
 
 
 // Where content is placed in its element.  Text directives append by default.  The
@@ -87,7 +93,7 @@ export const TEXT_MOD_APPEND = 'append'
 export const TEXT_MOD_PREPEND = 'prepend'
 
 export const MOD_ONCE = 'once'
-// Only for events.  Both take the time to wait in milliseconds, such as `.debounce(300)`.
+// Only for events.  Both take the time to wait, such as `.debounce(300)` or `.debounce(1s)`.
 export const MOD_DEBOUNCE = 'debounce'
 export const MOD_THROTTLE = 'throttle'
 // Only for events.  Listen to the window instead of the element.
@@ -103,7 +109,7 @@ export const MOD_KEY = 'key'
 // Only for events.  Ignore the events without all of these keys held, such as with `.hold(shift)` or `.hold(ctrl,alt)`.
 export const MOD_HOLD = 'hold'
 
-// Only for pipes.  How long a message is valid for in milliseconds, such as `.expire(5000)`.
+// Only for pipes.  How long a message is valid for, such as `.expire(5s)`.
 export const MOD_EXPIRE = 'expire'
 
 export const STORE_DEFAULT_INDEX = Symbol()

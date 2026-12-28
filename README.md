@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.5k` minified
-- `10.5k` gzipped
+- `21.9k` minified
+- `10.7k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -132,11 +132,11 @@ Use the `.once` modifier to only handle the first event.
 <button @click.once="alert('only once')">Click me</button>
 ```
 
-Use `.debounce` to wait until the events stop, and then only handle the last one.  Use `.throttle` to handle the first event and ignore the ones which follow it for a while.  Both take the time to wait in milliseconds, which is 250 by default.
+Use `.debounce` to wait until the events stop, and then only handle the last one.  Use `.throttle` to handle the first event and ignore the ones which follow it for a while.  Both take the [time](#amounts-of-time) to wait, which is 250 milliseconds by default.
 
 ```html
 <input @input.debounce(300)="search($event.target.value)">
-<button @click.throttle(1000)="save()">Save</button>
+<button @click.throttle(1s)="save()">Save</button>
 ```
 
 Use `.prevent` to stop what the browser does by default, such as loading a page when a form is submitted.  It also works without a handler.
@@ -225,7 +225,7 @@ Event names are always kebab-case, so `@my-event` handles an event named `my-eve
 <div @click="() => var2++">Increment var2</div>
 ```
 
-Use reactive data modifiers `save`, `sync`, `calc`.
+Use reactive data modifiers `save`, `cache`, `sync`, `calc`.
 
 ```html
 <meta
@@ -246,6 +246,19 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 
 <div>You have clicked a total of <meta %total> times</div>
 ```
+
+`.save` and `.cache` both keep a value after a reload.  Give them a [time](#amounts-of-time) to forget it, so that the variable starts with its default again.  This is checked when the page is loaded.
+
+```html
+<!-- Forget it 30 days after the last visit -->
+<meta $theme.save(30d)="'light'">
+<!-- Forget it 7 days after the last change -->
+<meta $dismissed.cache(7d)=false>
+```
+
+#### Amounts of time
+
+Every time is in milliseconds, unless it has a unit: `ms`, `s` (seconds), `m` (minutes), `h` (hours) or `d` (days).  So `.debounce(1500)`, `.throttle(2s)`, `.save(12h)` and `.expire(5s)` all work.
 
 ### Text Handling
 
@@ -511,23 +524,23 @@ An unnamed value sends the default store value, so a fetch result can be placed 
 
 #### How long a message is valid for
 
-A listener which starts late, or again, gets the messages which the pipe has kept and which it has not had yet.  The sender determines how long that is, in milliseconds.
+A listener which starts late, or again, gets the messages which the pipe has kept and which it has not had yet.  The sender determines how long that is, as an [amount of time](#amounts-of-time).
 
 | Sent with | Kept until |
 | --------- | ---------- |
 | no limit | the next message is sent |
-| `.expire(5000)` or `send(message, 5000)` | 5 seconds have passed, even if newer messages arrive |
+| `.expire(5s)` or `send(message, '5s')` | 5 seconds have passed, even if newer messages arrive |
 | `.expire(0)` or `send(message, 0)` | not kept, so only current listeners get it |
 
-A listener can also use `.expire`, to only accept younger messages.  The maximum is 10 seconds (`10000`), and a higher value is lowered to it with a warning.  A message which has been printed stays on the page after it expires.
+A listener can also use `.expire`, to only accept younger messages.  The maximum is 10 seconds, and a higher value is lowered to it with a warning.  A message which has been printed stays on the page after it expires.
 
 ```html
 <meta $|notice-pipe $notice="'Saved'" $count=0>
 
 <!-- The pipe drops the message after 10 seconds -->
-<meta |notice-pipe.expire(10000)="notice">
+<meta |notice-pipe.expire(10s)="notice">
 <!-- Only accept a message which is less than 1 second old -->
-<div |%notice-pipe.expire(1000)></div>
+<div |%notice-pipe.expire(1s)></div>
 <!-- Only messages which are sent while it is listening -->
 <meta |@notice-pipe.expire(0)="count++">
 ```

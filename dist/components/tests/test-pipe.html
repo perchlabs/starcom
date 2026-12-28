@@ -100,7 +100,7 @@
 
   <div *if="!away">
     <meta |@test-expire.expire(0)="live = [...live, $msg]">
-    <meta |@test-expire.expire(150)="young = [...young, $msg]">
+    <meta |@test-expire.expire(150ms)="young = [...young, $msg]">
     <meta |@test-expire="all = [...all, $msg]">
   </div>
 </div>
@@ -111,7 +111,7 @@
 <form @submit.prevent="tryPipe = draft">
   <input ?@value="draft" aria-label="Message">
   <button>Send</button>
-  <button type="button" @click="tryPipe.send(draft, 5000)">Send for 5 seconds</button>
+  <button type="button" @click="tryPipe.send(draft, '5s')">Send for 5 seconds</button>
 </form>
 
 <!-- A fetch result which is printed elsewhere.  Nothing is printed here. -->
