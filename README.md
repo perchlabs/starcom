@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `22.2k` minified
-- `10.8k` gzipped
+- `22.9k` minified
+- `11.1k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -656,6 +656,69 @@ A response with an error status (any status outside 200-299) goes to `*catch` wi
 <div *then="res" %%res></div>
 <div *catch="err">Failed: <meta %="err.status"> <meta %%err></div>
 ```
+
+#### Fetch Helpers
+
+An event can also make the request itself, such as to send a form.  Use `$get`, `$query`, `$post`, `$put`, `$patch` and `$delete`, or `this.$post` in a script.  They give a promise, and an error status goes to `*catch` as above.
+
+```html
+<meta $saved>
+<form @submit.prevent="saved = $post('/users', new FormData($event.target))">
+  <input name="email"> <button>Save</button>
+</form>
+
+<div *await="saved">Saving</div>
+<div *then>Saved</div>
+<div *catch="err">Failed: <meta %="err.status"></div>
+```
+
+`$get` and `$delete` take a URL and the [options](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit) of `fetch`.  The others take a URL, a body and the options.
+
+A script can start a request when the component is added to the page, and the template shows the result.
+
+```html
+<template *com="user-list">
+  <meta $users>
+
+  <!-- The await block does not begin until $users is defined. -->
+  <div *await="users">Loading</div>
+  <div *then="res" %%res></div>
+  <div *catch="err">Failed: <meta %="err.status"></div>
+
+  <script>
+    export function connectedCallback() {
+      setTimeout(() => {
+        this.$data.users = this.$get('/users.html')
+      }, 1000)
+    }
+  </script>
+</template>
+```
+
+#### Fetch Settings
+
+Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`, `+mode`, `+signal` or `+body`.  It is for every fetch directive and helper in the same scope and the ones inside, where each setting can be replaced.  Use `+options` to give several at once.
+
+```html
+<meta $token="'abc'">
+<meta +headers="{Authorization: token}" +cache="'no-store'">
+
+<div *get="'/messages'"></div>
+
+<section +cache="'default'">
+  <!-- Only for this request -->
+  <div *get="'/news'" +headers="{Accept: 'text/html'}"></div>
+  <button @click="$post('/seen', null, {keepalive: true})">Seen</button>
+</section>
+```
+
+- Put settings before the elements which use them.
+- Headers are combined, so `/news` gets both `Authorization` and `Accept`.  A header which is `null` or `undefined` is removed.
+- What is given to a helper replaces only that setting.
+- A fetch directive runs again when the data of a setting changes, such as `token`.
+- A component does not get the settings of the component around it.
+
+#### Promises on a `<meta>`
 
 Promise directives on a `<meta>` are useful to send a result to a [pipe](#piping).
 

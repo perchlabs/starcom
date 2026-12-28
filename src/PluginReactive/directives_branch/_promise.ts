@@ -8,6 +8,7 @@ import {
   STORE_DEFAULT_INDEX,
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
+import { _setting, fetchMethods, request } from '../request.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
@@ -23,7 +24,7 @@ import {
 } from '../../directive.ts'
 
 const OP_AWAIT = '*await'
-export const promiseOps = [OP_AWAIT, '*get', '*query', '*post', '*put', '*patch', '*delete']
+export const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
 const enum Block {
@@ -68,6 +69,10 @@ export const _promise: BranchDirectiveHandler = (
   // Remove promise initiators.
   getDirectives(elRoot, rePromise).forEach(def => elRoot.removeAttribute(def[DIR_FULL]))
   const blkSpecs: BlockSpecs = [[elRoot, expRoot]]
+
+  // The fetch settings on the element itself are also for its own request.
+  const ctxRequest = ctxRoot.scope()
+  getDirectives(elRoot, /^\+/).forEach(def => _setting(ctxRequest, elRoot, def))
 
   // Scanning stops for good at an element which starts its own promise directive.
   let done = false
@@ -143,7 +148,7 @@ export const _promise: BranchDirectiveHandler = (
     const {signal} = controller = new AbortController
 
     try {
-      const source = method && isSimplePath(expRoot) ? expRoot : ctxRoot.eval(expRoot)
+      const source = method && isSimplePath(expRoot) ? expRoot : ctxRequest.eval(expRoot)
       if (source == null) {
         // There is nothing to wait for yet, or not anymore.
         clear()
@@ -153,8 +158,7 @@ export const _promise: BranchDirectiveHandler = (
           if (!isString(source)) {
             throw `[${op}] URL is not a string`
           }
-          // An HTTP error rejects with its response, so that `*catch` can read the status and the body.
-          promise = fetch(source, {method, signal}).then(res => res.ok ? res : Promise.reject(res))
+          promise = request(ctxRequest.data, method, source, undefined, signal)
         } else {
           promise = Promise.resolve(source)
         }

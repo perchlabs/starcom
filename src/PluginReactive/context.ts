@@ -36,6 +36,7 @@ import {
   attempt,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
+import { fetchHelpers } from './request.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
 
 // Reads a value when it is called without an argument, and writes it when it is called with one.
@@ -44,8 +45,9 @@ type Accessor = (value?: any) => any
 // The data of `.sync`, `.save` and `.cache`, which every component of the same name shares.
 const syncMap: Record<string, Accessor> = {}
 
-// The end of every scope chain, which is only asked for names which no scope has.
-const noData: DataRecord = new Proxy({}, {
+// The end of every scope chain, which is only asked for names which no scope has.  Every expression can use the
+// fetch helpers from here.
+const noData: DataRecord = new Proxy(fetchHelpers, {
   set(_target, camel) {
     logWarn(`Property '${String(camel)}' undefined`)
     return false

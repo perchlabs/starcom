@@ -40,6 +40,7 @@ import { _cssprop } from './directives/_cssprop.ts'
 import { _data_cssprop } from './directives/_data_cssprop.ts'
 import { _effect } from './directives/_effect.ts'
 import { _contentContext } from './directives/_contentContext.ts'
+import { _setting } from './request.ts'
 import { _dataPipe, _pipe, _pipeText, _pipeHtml } from './directives/_pipe.ts'
 
 type HandlerMap = Record<string, DirectiveHandler>
@@ -112,6 +113,7 @@ const sharedPreWalk: HandlerMap = {
   $: _data,
   '$--': _data_cssprop,
   '$|': _dataPipe,
+  '+': _setting,
 }
 const postWalk = makeWalkDefinition({
   '()': _effect,

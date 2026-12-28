@@ -49,6 +49,7 @@ import { makeContext } from './context.ts'
 import { setEarly } from './utils.ts'
 import { params, setParams } from './params.ts'
 import { evaluate } from './expression.ts'
+import { fetchHelpers } from './request.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
@@ -107,13 +108,13 @@ export default {
           }
         },
       })
-
     })
 
     ObjectAssign(proto, {
       $computed: <T>(fn: (prev?: T) => T) => createComputed(fn, '$computed'),
       $signal,
       $trigger,
+      ...fetchHelpers,
     })
   },
 
