@@ -85,8 +85,8 @@ export default (pluginsRaw: Plugin[]) => {
       return plugins.start(man)
     },
 
+    // The name must be in lower case, as `resolve` gives it.
     has(name: string): boolean {
-      name = name.toLowerCase()
       return name in idents || !!customElements.get(name)
     },
 
