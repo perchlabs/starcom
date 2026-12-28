@@ -53,7 +53,8 @@ const AUTO_NAME_PREFIX = 'starcom'
 const baseURL = (base: ComponentBase = document.baseURI) =>
   isString(base) ? base : (isElement(base as Node) ? (base as WebComponent).constructor.def : base as ComponentDef).path
 
-export default (pluginsRaw: Plugin[]) => {
+// Create the component manager, and start the plugins once the page is read.
+export default async (pluginsRaw: Plugin[]) => {
   const plugins = plugMan(pluginsRaw)
 
   const idents: Record<string, Promise<ComponentDef>> = {}
@@ -76,13 +77,6 @@ export default (pluginsRaw: Plugin[]) => {
       if (lazy[name]) {
         man.get(name)
       }
-    },
-
-    async start() {
-      if (document.readyState === 'loading') {
-        await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve))
-      }
-      return plugins.start(man)
     },
 
     // The name must be in lower case, as `resolve` gives it.
@@ -144,7 +138,10 @@ export default (pluginsRaw: Plugin[]) => {
     },
   }
 
-  return man
+  if (document.readyState === 'loading') {
+    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve))
+  }
+  plugins.start(man)
 }
 
 const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {

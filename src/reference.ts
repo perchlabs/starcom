@@ -63,7 +63,6 @@ export interface PluginManager extends PluginCallbacks {
 }
 
 export interface ComponentManager {
-  start: () => Promise<void>,
   define: ComponentDefiner,
   get: ComponentImporter,
   resolve: ComponentResolver,
