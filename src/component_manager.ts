@@ -98,7 +98,7 @@ export default (pluginsRaw: Plugin[]) => {
         throw Error(`Resolve '${ref}'`)
       }
 
-      const [,name,,, postfix] = matches
+      const [,name,, postfix] = matches
       // `/my-component` is `/my-component.html`, and `/my-component/` is `/my-component/my-component.html`.
       if (postfix !== FILE_POSTFIX) {
         ref += (postfix ? name : '') + FILE_POSTFIX
@@ -303,7 +303,6 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     get #params(): PluginCallbackParams {
       return {
         Com,
-        Raw,
         man,
         el: this,
         root: this._root,

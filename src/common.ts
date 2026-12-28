@@ -76,7 +76,7 @@ export const ObjectEntriesEach = <T>(
 
 // The last group is the postfix: `.html` or nothing for a file, and `/` for a directory.
 // Matches a URL of a component, and also a name alone.
-export const reComponentPath = new RegExp(`.*?(([a-z][a-z0-9]*)(\-[a-z0-9]+)+)(${FILE_POSTFIX}|/)?$`, 'i')
+export const reComponentPath = new RegExp(`.*?([a-z][a-z0-9]*(\-[a-z0-9]+)+)(${FILE_POSTFIX}|/)?$`, 'i')
 export const isSimplePath = (v: string) => v.startsWith('./') || v.startsWith('/')
 
 export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')

@@ -1,6 +1,5 @@
 import type {
   ComponentManager,
-  RawComponentConstructor,
   WebComponent,
   WebComponentConstructor,
   Plugin,
@@ -246,7 +245,6 @@ interface UpgradeComponentConstructor extends WebComponentConstructor {
 
 type UpgradedPluginCallbackParams = {
   Com: UpgradeComponentConstructor
-  Raw: RawComponentConstructor
   el: UpgradeComponent
   root: ShadowRoot
   content: DocumentFragment

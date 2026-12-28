@@ -16,7 +16,6 @@ type PluginConstruct = (params: PluginConstructParams) => void
 
 export type PluginCallbackParams = {
   Com: WebComponentConstructor,
-  Raw: RawComponentConstructor,
   el: WebComponent,
   root: ShadowRoot,
   // A copy of the template content.  It becomes empty when it's added to root because its elements are transferred.
@@ -95,7 +94,6 @@ export type PluginDefineParams = {
 export type PluginConstructParams = {
   man: ComponentManager,
   Com: WebComponentConstructor
-  Raw: RawComponentConstructor,
   el: WebComponent,
   root: ShadowRoot,
 }
