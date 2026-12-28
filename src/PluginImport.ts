@@ -9,10 +9,12 @@ import type {
   ComponentDef,
 } from './reference.ts'
 import {
+  isElement,
   isString,
   ArrayFrom,
   ObjectFromEntries,
   safeNodeName,
+  markupName,
   queryAll,
   attributeEntries,
   observeMutations,
@@ -53,7 +55,8 @@ export default {
 // Load the lazy components which are used by `root` or by the elements inside it.
 const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
   for (const el of [root as Element, ...queryAll(root, ':not(:defined)')]) {
-    const item = man.lazy[safeNodeName(el)]
+    // The root can be a shadow root, which has no attributes.
+    const item = isElement(el) && man.lazy[markupName(el)]
     if (item) {
       man.get(item.path)
     }

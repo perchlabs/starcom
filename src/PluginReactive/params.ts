@@ -2,7 +2,7 @@ import type {
   PropDef,
   PropDefs,
 } from './reference.ts'
-import { ObjectCreate, componentName } from '../common.ts'
+import { ObjectCreate, markupName } from '../common.ts'
 
 type ParamCallback = (param?: PropDef) => void
 
@@ -24,7 +24,7 @@ export const setParams = (name: string, defs: PropDefs) => {
 // Call `fn` with the parameter which an attribute name stands for, or with nothing when there is none.  This is
 // done at once when the element is known, and otherwise as soon as it is.
 export const withParam = (el: Element, attrName: string, fn: ParamCallback) => {
-  const name = componentName(el)
+  const name = markupName(el)
   const done = (defs?: PropDefs) => fn(defs?.[attrName])
 
   if (params[name] || el.matches(':defined')) {

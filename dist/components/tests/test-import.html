@@ -1,6 +1,6 @@
 <!--
-  `$import` reads the `<source>` elements of any element which contains them.  They are lazy here, so that only
-  their paths are resolved and no file is needed.
+  `$import` reads the `<source>` elements of any element which contains them.  Most are lazy here, so that
+  only their paths are resolved and no file is needed.
 -->
 <template *com="test-import-host">
   <slot></slot>
@@ -20,6 +20,7 @@
 <template class="template"><source src="./import-one" lazy><source src="./import-two" lazy></template>
 <div class="load" hidden><source src="../raw-printer"></div>
 <div class="host" hidden></div>
+<div class="lazy" hidden><source src="./import-lazy-p" lazy></div>
 
 <p>There is nothing to try by hand.</p>
 
@@ -59,6 +60,19 @@
     const slot = await paths(host.load()) === page('./import-two.html')
     host.remove()
 
+    // An element is only undefined because of its `is` in a browser which supports that, so not in Safari.
+    const lazy = get('.lazy')
+    const lazyName = 'import-lazy-p'
+    const canExtend = document.createElement('p', {is: lazyName}).matches(':not(:defined)')
+    await this.$import(lazy)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const unused = !customElements.get(lazyName)
+    lazy.innerHTML = `<p is="${lazyName}"></p>`
+    const used = !canExtend || await Promise.race([
+      customElements.whenDefined(lazyName),
+      new Promise(resolve => setTimeout(resolve, 4000)),
+    ])
+
     const nothing = await this.$import(null) === undefined && await this.$import(5) === undefined
 
     return [
@@ -68,6 +82,7 @@
       ['A <template> gives those of its content', template],
       ['A fragment works too', inFragment],
       ['A component which is not lazy is loaded', !!loaded],
+      ['A lazy component is loaded once it is used, also as `is` of another element', unused && !!used],
       ['A <slot> gives what is assigned to it, relative to the page', slot],
       ['A child of the component is relative to the page', child],
       ['Other values give nothing', nothing],

@@ -1,6 +1,7 @@
 import type {
   Plugin,
 
+  RawComponent,
   RawComponentConstructor,
   WebComponent,
   ModuleExports,
@@ -218,7 +219,7 @@ const processFragment = async (path: string, frag: DocumentFragment): Promise<Pa
   URL.revokeObjectURL(blobURL)
 
   const {
-    default: Raw = class extends HTMLElement implements WebComponent {},
+    default: Raw = class extends HTMLElement implements RawComponent {},
     ...exports
   } = module as {default: RawComponentConstructor} & ModuleExports
 
@@ -242,6 +243,10 @@ const createComponentConstructor = (
   hasInternals: boolean,
 ): WebComponentConstructor => {
   const Com = class extends Raw implements WebComponent {
+    // Only a type, because TypeScript gives every class a plain `Function` here.  The brackets are needed, as
+    // without them it would be the constructor method.
+    declare ['constructor']: WebComponentConstructor
+
     static [STATIC_OBSERVED_ATTRIBUTES] = Raw[STATIC_OBSERVED_ATTRIBUTES] ?? []
 
     static def = def

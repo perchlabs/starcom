@@ -1,5 +1,6 @@
 import type {
   ComponentManager,
+  WebComponent,
 } from '../reference.ts'
 import {
   SYS_CODE,
@@ -28,7 +29,6 @@ import {
   ObjectDefineProperty,
   ObjectDescriptors,
   ObjectCreate,
-  safeNodeName,
   cloneTemplateContent,
   removeBetween,
   logWarn,
@@ -54,7 +54,7 @@ const noData: DataRecord = new Proxy({}, {
 // Create the root context of a component.
 export const createRootContext = (
   man: ComponentManager,
-  host: HTMLElement,
+  host: WebComponent,
   dataRaw: DataRecord = {},
 ): Context => makeContext(man, host, dataRaw)
 
@@ -67,7 +67,7 @@ interface Lifecycle {
 // Nested contexts are made by `scope`.
 const makeContext = (
   man: ComponentManager,
-  host: HTMLElement,
+  host: WebComponent,
 
   dataRaw: DataRecord = {},
   dataParent: DataRecord = noData,
@@ -233,7 +233,9 @@ const makeContext = (
 
   const addShared = (camel: string | symbol, create: (keyId: string) => Accessor) => {
     if (!isSymbol(camel)) {
-      const keyId = `${SYS_CODE}-${safeNodeName(host)}-${camel}`
+      // Not the name of the element, which is only `p` for a component which extends `<p is="my-component">`.
+      const {name} = host.constructor.def
+      const keyId = `${SYS_CODE}-${name}-${camel}`
       addItem(camel, syncMap[keyId] ??= create(keyId))
     }
   }

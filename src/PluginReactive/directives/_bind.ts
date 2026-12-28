@@ -5,7 +5,7 @@ import type {
 import { trigger, untracked } from '../store.ts'
 import { isField, readField } from '../field.ts'
 import { withParam } from '../params.ts'
-import { componentName, logWarn } from '../../common.ts'
+import { markupName, logWarn } from '../../common.ts'
 import { _attribute } from './_attribute.ts'
 
 // `?@name` binds in both directions.  It passes a value as `?name` does, and sets the variable when the user
@@ -34,7 +34,7 @@ export const _bind: DirectiveHandler = (ctx, el, def) => {
     withParam(el, name ?? '', param => {
       if (param) {
         // The property can only be followed once the browser has made the element a component.
-        customElements.whenDefined(componentName(el)).then(() => ctx.effect(() => {
+        customElements.whenDefined(markupName(el)).then(() => ctx.effect(() => {
           const value = (el as PropertyElement)[param[0]]
           untracked(() => set(value))
         }, full))

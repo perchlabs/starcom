@@ -101,12 +101,26 @@
   </script>
 </template>
 
+<!-- Both are a `<p>`, but they must not share their data. -->
+<template *com="test-data-first-p">
+  <param +extends="p">
+  <meta $share.sync=1 $persist.save=1>
+  <script>export default class extends HTMLParagraphElement {}</script>
+</template>
+<template *com="test-data-second-p">
+  <param +extends="p">
+  <meta $share.sync=2 $persist.save=2>
+  <script>export default class extends HTMLParagraphElement {}</script>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta $testing=true $reader="'test-data-reader'">
 <div *if="testing" hidden>
   <test-data-counter class="one"></test-data-counter>
   <test-data-counter class="two"></test-data-counter>
   <template *use="reader" class="reader"></template>
+  <p is="test-data-first-p"></p>
+  <p is="test-data-second-p"></p>
 </div>
 
 <h4>Try it</h4>
@@ -173,6 +187,16 @@ Outside it is <b %outer></b>
     reader.$data.saved = next
     await wait()
     check('Such a component inside an *if still saves its .save data', saved('test-data-reader-saved') === next)
+
+    // Safari does not have `is`.  An element made by a script has no `is` attribute.
+    const [first, second] = this.$querySelectorAll('p[is]')
+    if (first.$data) {
+      const made = document.createElement('p', {is: 'test-data-second-p'})
+      second.after(made)
+      await wait()
+      const values = [first, second, made].map(({$data}) => `${$data.share}${$data.persist}`)
+      check('Components which extend the same element do not share their data', values.join() === '11,22,22')
+    }
 
     this.$data.testing = false
     return checks

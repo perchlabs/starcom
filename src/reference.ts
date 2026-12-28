@@ -139,6 +139,7 @@ export interface RawComponentConstructor {
 
 // Plugins which add to either WebComponent or its constructor should create an Upgrade interface for it.
 export interface WebComponent extends RawComponent {
+  constructor: WebComponentConstructor
 }
 export interface WebComponentConstructor extends RawComponentConstructor {
   new (...args: any[]): WebComponent

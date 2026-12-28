@@ -53,8 +53,9 @@ export const createElement = document.createElement.bind(document)
 
 export const safeNodeName = (node: Node) => node.nodeName.toLowerCase()
 
-// The name of the component which an element is, also for `<p is="my-component">`.
-export const componentName = (el: Element) => getAttr(el, 'is') ?? safeNodeName(el)
+// The name which the HTML gives an element: its `is` attribute, or else its tag.  It may not be a component, and
+// an `is` which was given to `createElement` is not found.  For a finished component use `def.name` of its class.
+export const markupName = (el: Element) => getAttr(el, 'is') ?? safeNodeName(el)
 
 export const ObjectEntriesEach = <T>(
   obj: Record<string, T>,

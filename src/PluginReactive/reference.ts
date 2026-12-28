@@ -1,6 +1,7 @@
 import type {
   ComponentManager,
   DirectiveDef,
+  WebComponent,
 } from '../reference.ts'
 
 export type DataRecord = Record<string | symbol, any>
@@ -28,7 +29,7 @@ export type EffectFunc =
 export interface Context {
   man: ComponentManager
   // The element of the component.
-  host: HTMLElement
+  host: WebComponent
   // The directive being set up, as it was written.  Set before each handler is called.
   label?: string
 
