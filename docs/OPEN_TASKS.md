@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 21,832 raw and 10,611 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 22,042 raw and 10,734 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -58,7 +58,7 @@ Only the first `<script>` of an inline component becomes its module.  The others
 
 ### D8. Unknown event modifiers are ignored
 
-`.once` works since `911c27f`, and `.debounce` and `.throttle` since `29126fa`.  `.window`, `.prevent`, `.self` and `.stop` work too.  Other modifiers, such as `@click.passive`, are ignored with no warning.
+`.once` works since `911c27f`, and `.debounce` and `.throttle` since `29126fa`.  `.window`, `.prevent`, `.self`, `.stop`, `.key` and `.hold` work too.  Other modifiers, such as `@click.passive`, are ignored with no warning.
 
 Event names are always kebab-case since `973da59`, so `@my-event` handles `my-event`.
 

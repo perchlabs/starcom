@@ -1,6 +1,7 @@
 <!--
   `@` handles an event of its element.  On a `<meta>` it handles those of the container, and with `.window` those
-  of the window.
+  of the window.  To try `.hold` and `.key` by hand, click the button and press keys in the field: the modifiers which
+  handled the last event light up.
 -->
 <template *com="test-event-element">
   <meta $log="[]">
@@ -49,6 +50,36 @@
   </div>
 </template>
 
+<template *com="test-event-key">
+  <meta $log="[]">
+  <a class="names"
+    @keydown.key(enter)="log.push('enter')"
+    @keydown.key(arrowup)="log.push('up')"
+    @keydown.key(space)="log.push('space')"
+    @keydown.key(a)="log.push('a')"
+    @keydown.key(1)="log.push('1')"
+  ></a>
+  <a class="list" @keydown.key(enter,space)="log.push($event.key)"></a>
+  <a class="prevent" @keydown.key(enter).prevent="log.push('run')"></a>
+  <a class="once" @keydown.key(enter).once="log.push('run')"></a>
+  <a class="debounce" @keydown.key(enter).debounce(20)="log.push($event.key)"></a>
+  <meta @keydown.key(escape).window="log.push('window')">
+</template>
+
+<template *com="test-event-hold">
+  <meta $log="[]">
+  <a class="names"
+    @click="log.push('any')"
+    @click.hold(ctrl)="log.push('ctrl')"
+    @click.hold(shift)="log.push('shift')"
+    @click.hold(alt)="log.push('alt')"
+    @click.hold(meta)="log.push('meta')"
+    @click.hold(ctrl,shift)="log.push('both')"
+  ></a>
+  <a class="first" @click.hold(shift).prevent.once="log.push('run')"></a>
+  <a class="key" @keydown.key(enter).hold(ctrl)="log.push('run')"></a>
+</template>
+
 <template *com="test-event-window">
   <meta $log="[]" $on=false>
   <meta @test-event.window="log.push('meta')">
@@ -72,7 +103,57 @@
 
 <div class="place" hidden></div>
 
-<p>There is nothing to try by hand.</p>
+<h4>Try it</h4>
+
+<!-- The first handler starts a new list, and the ones after it add themselves. -->
+<meta $clicks=0 $clicked="[]" $key="''" $pressed="[]">
+
+<p>
+  <button class="try-hold"
+    @click="clicks++, clicked = []"
+    @click.hold(ctrl)="clicked = [...clicked, '.hold(ctrl)']"
+    @click.hold(shift)="clicked = [...clicked, '.hold(shift)']"
+    @click.hold(alt)="clicked = [...clicked, '.hold(alt)']"
+    @click.hold(meta)="clicked = [...clicked, '.hold(meta)']"
+    @click.hold(ctrl,shift)="clicked = [...clicked, '.hold(ctrl,shift)']"
+  >Click while holding Ctrl, Shift, Alt or Meta</button>
+  Clicks: <b %clicks></b>
+</p>
+<p>
+  <code *each="mod in ['.hold(ctrl)', '.hold(shift)', '.hold(alt)', '.hold(meta)', '.hold(ctrl,shift)']"
+    ?class="{on: clicked.includes(mod)}" %mod></code>
+</p>
+
+<p>
+  <input class="try-key" placeholder="Press keys here"
+    @keydown="key = $event.key, pressed = []"
+    @keydown.key(enter)="pressed = [...pressed, '.key(enter)']"
+    @keydown.key(escape)="pressed = [...pressed, '.key(escape)']"
+    @keydown.key(space)="pressed = [...pressed, '.key(space)']"
+    @keydown.key(arrowup,arrowdown)="pressed = [...pressed, '.key(arrowup,arrowdown)']"
+    @keydown.key(enter).hold(ctrl)="pressed = [...pressed, '.key(enter).hold(ctrl)']"
+  >
+  Last key: <b %="key === ' ' ? 'Space' : key"></b>
+</p>
+<p>
+  <code *each="mod in ['.key(enter)', '.key(escape)', '.key(space)', '.key(arrowup,arrowdown)', '.key(enter).hold(ctrl)']"
+    ?class="{on: pressed.includes(mod)}" %mod></code>
+</p>
+
+<style>
+  code {
+    display: inline-block;
+    margin: 0 0.3rem 0.3rem 0;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    &.on {
+      color: white;
+      background: green;
+      border-color: green;
+    }
+  }
+</style>
 
 <script>
   const wait = (ms = 100) => new Promise(resolve => setTimeout(resolve, ms))
@@ -189,6 +270,61 @@
     check('With .self, an event from an element inside is not stopped',
       await twice('.self b') === 'outer,outer', await twice('.self') === 'run,run')
     stop.remove()
+
+    // Keys
+
+    const keys = await add(document.createElement('test-event-key'))
+    // Sends an event for each key, and gives which keys were prevented and what ran.
+    const press = async (target, ...names) => {
+      keys.$data.log.length = 0
+      const prevented = names.filter(key =>
+        !target.dispatchEvent(new KeyboardEvent('keydown', {key, cancelable: true})))
+      await wait()
+      return `${prevented}|${keys.$data.log}`
+    }
+    const keyTarget = selector => keys.$querySelector(selector)
+    check('.key only handles its key, whatever the case',
+      await press(keyTarget('.names'), 'Enter', 'ArrowUp', ' ', 'a', 'A', '1', 'b', 'Tab') === '|enter,up,space,a,a,1')
+    check('.key can have a list of keys', await press(keyTarget('.list'), 'a', 'Enter', ' ', 'Tab') === '|Enter, ')
+    check('Another key is not prevented, does not use up .once and does not replace the key of .debounce',
+      await press(keyTarget('.prevent'), 'a', 'Enter') === 'Enter|run',
+      await press(keyTarget('.once'), 'a', 'Enter', 'Enter') === '|run',
+      await press(keyTarget('.debounce'), 'Enter', 'a') === '|Enter')
+    check('.key works with .window', await press(window, 'a', 'Escape') === '|window')
+    keys.$data.log.length = 0
+    let keyError = false
+    const onKeyError = () => keyError = true
+    window.addEventListener('error', onKeyError)
+    keyTarget('.names').dispatchEvent(new Event('keydown'))
+    window.removeEventListener('error', onKeyError)
+    check('An event without a key is ignored', !keyError, keys.$data.log.length === 0)
+    keys.remove()
+
+    // Keys which are held
+
+    const hold = await add(document.createElement('test-event-hold'))
+    // Sends an event with some keys held, and gives whether it was prevented and what ran.
+    const held = async (selector, options, event = new MouseEvent('click', {cancelable: true, ...options})) => {
+      hold.$data.log.length = 0
+      hold.$querySelector(selector).dispatchEvent(event)
+      await wait()
+      return `${event.defaultPrevented}|${hold.$data.log.toSorted()}`
+    }
+    check('.hold only handles a click while its key is held',
+      await held('.names', {}) === 'false|any',
+      await held('.names', {ctrlKey: true}) === 'false|any,ctrl',
+      await held('.names', {shiftKey: true}) === 'false|any,shift',
+      await held('.names', {altKey: true}) === 'false|alt,any',
+      await held('.names', {metaKey: true}) === 'false|any,meta')
+    check('With a list, all of the keys must be held',
+      await held('.names', {ctrlKey: true, shiftKey: true}) === 'false|any,both,ctrl,shift')
+    check('A click without the key is not prevented and does not use up .once',
+      await held('.first', {}) === 'false|', await held('.first', {shiftKey: true}) === 'true|run')
+    const heldKey = (key, ctrlKey) => held('.key', {}, new KeyboardEvent('keydown', {key, ctrlKey}))
+    check('.hold works together with .key',
+      await heldKey('Enter', false) === 'false|', await heldKey('a', true) === 'false|',
+      await heldKey('Enter', true) === 'false|run')
+    hold.remove()
 
     // The window
 

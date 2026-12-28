@@ -98,6 +98,10 @@ export const MOD_PREVENT = 'prevent'
 export const MOD_SELF = 'self'
 // Only for events.  Keep the event from the elements around this one.
 export const MOD_STOP = 'stop'
+// Only for events.  Ignore the other keys, such as with `.key(enter)` or `.key(enter,space)`.
+export const MOD_KEY = 'key'
+// Only for events.  Ignore the events without all of these keys held, such as with `.hold(shift)` or `.hold(ctrl,alt)`.
+export const MOD_HOLD = 'hold'
 
 // Only for pipes.  How long a message is valid for in milliseconds, such as `.expire(5000)`.
 export const MOD_EXPIRE = 'expire'

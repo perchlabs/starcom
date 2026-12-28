@@ -1,14 +1,29 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
-import { MOD_ONCE, MOD_DEBOUNCE, MOD_THROTTLE, MOD_WINDOW, MOD_PREVENT, MOD_SELF, MOD_STOP } from '../reference.ts'
+import {
+  MOD_ONCE,
+  MOD_DEBOUNCE,
+  MOD_THROTTLE,
+  MOD_WINDOW,
+  MOD_PREVENT,
+  MOD_SELF,
+  MOD_STOP,
+  MOD_KEY,
+  MOD_HOLD,
+} from '../reference.ts'
 import { isFunction, isMetaElement } from '../../common.ts'
+import { getModValues } from '../../directive.ts'
 import { toFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
 
 type handlerFunc = ($event: any) => any
 
 export const OP_EVENT_PIPE = '|@'
+
+// The name of the pressed key as `.key` has it, which is in lower case as attribute names are.
+// A browser which fills in a form can send a key event without a key.
+const keyName = ({key}: KeyboardEvent) => key === ' ' ? 'space' : key?.toLowerCase()
 
 // `@name` handles an event of its element, and `|@name` handles the messages of a pipe.  On a `<meta>`,
 // which is not in the page, `@name` handles an event of its container, which is the component itself at the top level.
@@ -53,11 +68,24 @@ export const _event: DirectiveHandler = (
       const isMeta = isMetaElement(el)
       // Read now, because the `<meta>` is removed before the effect runs.
       const parent = el.parentElement
-      // `.once` is not left to the browser, because the window is listened to again when the component is back.
-      let handled = false
+      // Set once `.once` is used up.  The listener is not removed then, because `.prevent` and `.stop` still apply to
+      // later events, and because it would be added again when the component is put back.
+      let done = false
+      const keys = getModValues(mods, MOD_KEY)
+      const heldKeys = getModValues(mods, MOD_HOLD)
+
+      // Whether the event passes `.self`, `.key` and `.hold`.  A modifier which is not set always passes.
+      const isMatch = (event: any) => {
+        const isSelf = !(MOD_SELF in mods) || event.target === event.currentTarget
+        const isKey = !keys.length || keys.includes(keyName(event))
+        // These are properties of the event, such as `shiftKey`.
+        const isHeld = heldKeys.every(name => event[`${name}Key`])
+        return isSelf && isKey && isHeld
+      }
+
       const onEvent: handlerFunc = event => {
-        // Checked first, so that an event from an element inside is not prevented or stopped, and does not use up `.once`.
-        if (!(MOD_SELF in mods) || event.target === event.currentTarget) {
+        // Checked first, so that an event which is ignored is not prevented or stopped, and does not use up `.once`.
+        if (isMatch(event)) {
           // Also for an event which is not handled because of `.once`, `.debounce` or `.throttle`.  Otherwise the
           // second submit of a form would still load a page.
           if (MOD_PREVENT in mods) {
@@ -66,8 +94,8 @@ export const _event: DirectiveHandler = (
           if (MOD_STOP in mods) {
             event.stopPropagation()
           }
-          if (!(handled && MOD_ONCE in mods)) {
-            handled = true
+          if (!done) {
+            done = MOD_ONCE in mods
             listener(event)
           }
         }
