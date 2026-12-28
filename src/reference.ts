@@ -72,9 +72,12 @@ export interface ComponentManager {
   defer: (ident: ComponentIdentity) => void
   load: (name: string) => Promise<ComponentDef | undefined> | undefined
 }
-export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement, path?: string) => Promise<ComponentDef | undefined>
-export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement, base?: string) => Promise<ComponentDef | undefined> 
-export type ComponentResolver = (url: string, base?: string) => ComponentIdentity
+// Where relative paths start from: a URL, or the file of a component.  The component can be given as its element
+// or its definition.
+export type ComponentBase = string | WebComponent | ComponentDef
+export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement, base?: ComponentBase) => Promise<ComponentDef | undefined>
+export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement, base?: ComponentBase) => Promise<ComponentDef | undefined> 
+export type ComponentResolver = (url: string, base?: ComponentBase) => ComponentIdentity
 
 export type PluginParseParams = {
   man: ComponentManager,

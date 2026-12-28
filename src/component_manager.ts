@@ -6,6 +6,7 @@ import type {
   WebComponent,
   ModuleExports,
   ComponentParams,
+  ComponentBase,
   ComponentIdentity,
   WebComponentConstructor,
   PluginManager,
@@ -34,6 +35,8 @@ import {
 import {
   ArrayFrom,
   createTemplate,
+  isElement,
+  isString,
   cloneTemplateContent,
   safeNodeName,
   reComponentPath,
@@ -46,6 +49,11 @@ import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
 
 const AUTO_NAME_PREFIX = 'starcom'
+
+// The URL of a base, or of the page without one.  An element is told apart by its type, because it can have a
+// `path` parameter.
+const baseURL = (base: ComponentBase = document.baseURI) =>
+  isString(base) ? base : (isElement(base as Node) ? (base as WebComponent).constructor.def : base as ComponentDef).path
 
 export default (pluginsRaw: Plugin[]) => {
   const plugins = plugMan(pluginsRaw)
@@ -82,8 +90,8 @@ export default (pluginsRaw: Plugin[]) => {
       return name in idents || !!customElements.get(name)
     },
 
-    // A relative path is resolved against the base, which is normally the path of the component it is used in.
-    resolve(url: string, base = document.baseURI): ComponentIdentity {
+    // A relative path is resolved against the base, which is normally the component it is used in.
+    resolve(url: string, base?: ComponentBase): ComponentIdentity {
       const matches = reComponentPath.exec(url)
       if (!matches) {
         throw Error(`Resolve '${url}'`)
@@ -98,23 +106,23 @@ export default (pluginsRaw: Plugin[]) => {
       return {
         name,
         // `import.meta.resolve` alone would use the location of this script.  It is needed for import maps.
-        path: import.meta.resolve(/^[./]/.test(url) ? new URL(url, base).href : url),
+        path: import.meta.resolve(/^[./]/.test(url) ? new URL(url, baseURL(base)).href : url),
       }
     },
 
-    // Define a component by name.  Relative imports are resolved against the path, which is only given for a
+    // Define a component by name.  Relative imports are resolved against the base, which is only given for a
     // template inside of another component.  If name is null then create a name based upon the hash of the folder and
     // the template contents, because the same contents can import different files from another folder.  The rest of the
     // path is left out, because the query and hash of a page can change, and `.save` uses the name.
-    async define(name: string | null, tpl: HTMLTemplateElement, path?: string) {
-      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent((path ? new URL('.', path) : '') + tpl.innerHTML)}`
-      return idents[name] ??= defineActual(path ?? document.baseURI, name, tpl)
+    async define(name: string | null, tpl: HTMLTemplateElement, base?: ComponentBase) {
+      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent((base ? new URL('.', baseURL(base)) : '') + tpl.innerHTML)}`
+      return idents[name] ??= defineActual(baseURL(base), name, tpl)
     },
 
     // Import a component.  Providing the optional template argument prevents a fetch operation.  This is useful
     // for inlining components on the server (with a plugin providing this functionality).  The URL is useful in
     // this case for allowing relative imports according to the public web path of the component.
-    async get(url: string, tpl?: HTMLTemplateElement, base?: string) {
+    async get(url: string, tpl?: HTMLTemplateElement, base?: ComponentBase) {
       try {
         const {name, path} = man.resolve(url, base)
         // Saved before the download finishes, so that other requests share it.

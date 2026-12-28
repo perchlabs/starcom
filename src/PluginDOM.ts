@@ -2,6 +2,7 @@ import type {
   Plugin,
   PluginParseParams,
   QueryableRoot,
+  ComponentBase,
   ComponentManager,
 } from './reference.ts'
 import {
@@ -32,7 +33,7 @@ export default {
   },
 
   async parse({man, def, frag}: PluginParseParams) {
-    await processTemplates(man, queryForTemplates(frag), def.path)
+    await processTemplates(man, queryForTemplates(frag), def)
   },
 } as Plugin
 
@@ -43,7 +44,7 @@ const processTemplates = async (
   man: ComponentManager,
   tplArr: HTMLTemplateElement[],
   // Of the component which the templates are in.
-  path?: string,
+  base?: ComponentBase,
 ) => Promise.all(tplArr.map(async tpl => {
   // One broken component must not stop the others, or the ones which are added later.
   try {
@@ -51,10 +52,10 @@ const processTemplates = async (
 
     if (ref) {
       tpl.remove()
-      await (isValidComponentName(ref) ? man.define(ref, tpl, path) : man.get(ref, tpl, path))
+      await (isValidComponentName(ref) ? man.define(ref, tpl, base) : man.get(ref, tpl, base))
     } else {
       // Annonymous bootstrap app
-      const ident = await man.define(null, tpl, path)
+      const ident = await man.define(null, tpl, base)
       if (ident) {
         tpl.replaceWith(createComponent(ident.name))
       }

@@ -4,6 +4,7 @@ import type {
   PluginParseParams,
   PluginConstructParams,
   QueryableRoot,
+  ComponentBase,
   ComponentIdentity,
   ComponentManager,
   ComponentDef,
@@ -23,13 +24,13 @@ import {
 
 export default {
   async parse({man, def, frag}: PluginParseParams) {
-    await importElements(man, ArrayFrom(frag.children), def.path)
+    await importElements(man, ArrayFrom(frag.children), def)
   },
 
-  construct({man, Com, el, root}: PluginConstructParams): void {
+  construct({man, el, root}: PluginConstructParams): void {
     (el as UpgradeComponent).$import = async (ref: unknown) => {
       if (isString(ref)) {
-        return man.get(ref, undefined, Com.def.path)
+        return man.get(ref, undefined, el)
       }
       const isSlot = ref instanceof HTMLSlotElement
       const children = isSlot
@@ -41,7 +42,7 @@ export default {
           // A copy, because the elements are removed while they are read.
           ArrayFrom(children),
           // What is given to the component from outside does not belong to its file.
-          isSlot || el.contains(ref as Node) ? undefined : Com.def.path,
+          isSlot || el.contains(ref as Node) ? undefined : el,
         )
         loadLazyElements(man, root)
         return dataArr
@@ -62,7 +63,7 @@ const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
   }
 }
 
-const importElements = async (man: ComponentManager, elements: Element[], base?: string): Promise<ImportComponentData[]> => {
+const importElements = async (man: ComponentManager, elements: Element[], base?: ComponentBase): Promise<ImportComponentData[]> => {
   let urlPrefix = ''
   let lazy = false
 

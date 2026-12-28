@@ -2,7 +2,6 @@ import type {
   BranchDirectiveHandler,
   Context,
 } from '../reference.ts'
-import type { ComponentManager } from '../../reference.ts'
 import {
   attributeEntries,
   cloneTemplateContent,
@@ -17,7 +16,7 @@ import { walk } from '../walk.ts'
 
 // Load the component of a name or a path, and give its name once the browser knows it.  Gives nothing when the
 // value is neither, or when a path fails, which the component manager logs.
-const load = async (man: ComponentManager, value: unknown): Promise<string | undefined> => {
+const load = async ({man, host}: Context, value: unknown): Promise<string | undefined> => {
   if (isString(value)) {
     if (isValidComponentName(value)) {
       const name = value.toLowerCase()
@@ -27,7 +26,8 @@ const load = async (man: ComponentManager, value: unknown): Promise<string | und
       return name
     }
     if (reComponentPath.test(value)) {
-      return (await man.get(value))?.name
+      // Relative to the file of the component which has the `*use`, as for a `<source>`.
+      return (await man.get(value, undefined, host))?.name
     }
   }
 }
@@ -53,7 +53,7 @@ export const _use: BranchDirectiveHandler = (
 
   ctx.effect(async () => {
     const run = lastRun = {}
-    const name = await load(ctx.man, ctx.eval(exp))
+    const name = await load(ctx, ctx.eval(exp))
 
     // While it was loading the value may have changed, or the block of the template may have been removed.
     if (run === lastRun) {

@@ -26,7 +26,8 @@
 
 <script>
   const wait = () => new Promise(resolve => setTimeout(resolve, 50))
-  const path = new URL('./use-p.html', import.meta.url).href
+  // Relative to this file, not to the page.
+  const path = './use-p'
 
   export async function run() {
     const {$data} = this
@@ -63,7 +64,8 @@
       $data.name = path
       const stays = old?.isConnected
       const byPath = await use(path, isExtended('use-p'))
-      check('With a path, the old element stays until the component is loaded', stays, byPath, !old?.isConnected)
+      check('A path is relative to the file of the component', byPath)
+      check('The old element stays until the component is loaded', stays, !old?.isConnected)
 
       check('The name of a lazy component loads it',
         await use('import-lazy-p', el => isExtended('import-lazy-p')(el) && el.matches(':defined')))
