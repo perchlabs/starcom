@@ -354,7 +354,7 @@ On a component, `?` sets the property of a parameter to the value itself, so it 
 Use `?@` to also set the variable when the user changes a form field, or when a component changes its parameter.
 
 ```html
-<meta $name="''" $age=18 $agree=false $total=0>
+<meta $name $age=18 $agree=false $total=0>
 
 <input ?@value="name">
 <input type="number" ?@value="age">
