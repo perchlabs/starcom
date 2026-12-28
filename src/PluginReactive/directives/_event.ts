@@ -8,6 +8,7 @@ import {
   MOD_WINDOW,
   MOD_PREVENT,
   MOD_SELF,
+  MOD_OUTSIDE,
   MOD_STOP,
   MOD_KEY,
   MOD_HOLD,
@@ -27,7 +28,7 @@ const keyName = ({key}: KeyboardEvent) => key === ' ' ? 'space' : key?.toLowerCa
 
 // `@name` handles an event of its element, and `|@name` handles the messages of a pipe.  On a `<meta>`,
 // which is not in the page, `@name` handles an event of its container, which is the component itself at the top level.
-// With `.window` it handles an event of the window.
+// With `.window` it handles an event of the window, and with `.outside` one which did not come through its element.
 export const _event: DirectiveHandler = (
   ctx,
   el,
@@ -73,13 +74,18 @@ export const _event: DirectiveHandler = (
       const keys = getModValues(mods, MOD_KEY)
       const heldKeys = getModValues(mods, MOD_HOLD)
 
-      // Whether the event passes `.self`, `.key` and `.hold`.  A modifier which is not set always passes.
+      const isOutside = MOD_OUTSIDE in mods
+      // For `.outside`: the events which have not come through the element.  They are followed on their way down,
+      // because the window cannot see into a closed shadow root.
+      const outside = new WeakSet<Event>()
+
+      // Whether the event passes `.self`, `.outside`, `.key` and `.hold`.  A modifier which is not set always passes.
       const isMatch = (event: any) => {
         const isSelf = !(MOD_SELF in mods) || event.target === event.currentTarget
         const isKey = !keys.length || keys.includes(keyName(event))
         // These are properties of the event, such as `shiftKey`.
         const isHeld = heldKeys.every(name => event[`${name}Key`])
-        return isSelf && isKey && isHeld
+        return isSelf && isKey && isHeld && (!isOutside || outside.has(event))
       }
 
       const onEvent: handlerFunc = event => {
@@ -101,14 +107,21 @@ export const _event: DirectiveHandler = (
       }
       // The window outlives the component, so this must also stop while the component is away, as an effect does.
       ctx.effect(() => {
-        const target =
-          MOD_WINDOW in mods ? window :
+        const controller = new AbortController
+        const {signal} = controller
+        const own =
           !isMeta ? el :
           // Directly in a branch, such as `*if`, there was no parent yet, but by now the content is in its place.
           parent ?? ctx.start.parentElement ?? ctx.host
 
-        target.addEventListener(kebab, onEvent)
-        return () => target.removeEventListener(kebab, onEvent)
+        if (isOutside) {
+          // The window comes first.  An event which is already past it is ignored, such as the click which has just
+          // opened a menu.
+          window.addEventListener(kebab, event => outside.add(event), {signal, capture: true})
+          own.addEventListener(kebab, event => outside.delete(event), {signal, capture: true})
+        }
+        (isOutside || MOD_WINDOW in mods ? window : own).addEventListener(kebab, onEvent, {signal})
+        return () => controller.abort()
       })
     }
     ctx.onTeardown(() => clearTimeout(timer))

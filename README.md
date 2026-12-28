@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.9k` minified
-- `10.7k` gzipped
+- `22.1k` minified
+- `10.8k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -152,6 +152,13 @@ Use `.self` to ignore events which come from an element inside, such as to close
 <div class="backdrop" @click.self="open = false">
   <div class="dialog">A click in here does not close it</div>
 </div>
+```
+
+Use `.outside` to handle events from anywhere on the page except the element, such as to close a menu.
+
+```html
+<button @click="open = true">Menu</button>
+<ul *if="open" @click.outside="open = false">...</ul>
 ```
 
 Use `.stop` to keep an event from the elements around this one, such as for a button in a row which can be clicked.  It also works without a handler.

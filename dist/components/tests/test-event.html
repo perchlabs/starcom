@@ -1,7 +1,7 @@
 <!--
   `@` handles an event of its element.  On a `<meta>` it handles those of the container, and with `.window` those
   of the window.  To try `.hold` and `.key` by hand, click the button and press keys in the field: the modifiers which
-  handled the last event light up.
+  handled the last event light up.  The menu closes with a click anywhere outside it.
 -->
 <template *com="test-event-element">
   <meta $log="[]">
@@ -34,6 +34,21 @@
   <div class="once" @test-event.self.once="log.push('run')"><b></b></div>
   <div class="prevent" @test-event.self.prevent="log.push('run')"><b></b></div>
   <div class="meta"><meta @test-event.self="log.push('run')"><b></b></div>
+</template>
+
+<template *com="test-event-outside">
+  <meta $log="[]" $on=false>
+  <div class="box" @test-event.outside="log.push('box')">
+    <b></b>
+    <i @test-event.stop></i>
+    <test-event-element></test-event-element>
+  </div>
+  <a class="next"></a>
+  <a class="stop" @test-event.stop></a>
+  <a class="once" @test-event.outside.once.prevent="log.push('once')"></a>
+  <a *if="on" @test-event.outside="log.push('if')"></a>
+  <p><meta @test-event.outside="log.push('meta')"><b></b></p>
+  <meta @test-event.outside="log.push('top')">
 </template>
 
 <template *com="test-event-stop">
@@ -140,7 +155,21 @@
     ?class="{on: pressed.includes(mod)}" %mod></code>
 </p>
 
+<meta $open=false>
+<p class="try-outside">
+  <button @click="open = true">Open a menu</button>
+  <span *if="open" class="menu" @click.outside="open = false">
+    A click in here keeps it open
+    <button @click="open = false">Close</button>
+  </span>
+</p>
+
 <style>
+  .menu {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+  }
   code {
     display: inline-block;
     margin: 0 0.3rem 0.3rem 0;
@@ -325,6 +354,43 @@
       await heldKey('Enter', false) === 'false|', await heldKey('a', true) === 'false|',
       await heldKey('Enter', true) === 'false|run')
     hold.remove()
+
+    // Outside
+
+    const outside = await add(document.createElement('test-event-outside'))
+    // Sends an event as a click does, which goes through every shadow root, and gives whether it was prevented and
+    // what ran.
+    const leave = async (target, cancelable = true) => {
+      outside.$data.log.length = 0
+      const event = new Event('test-event', {bubbles: true, composed: true, cancelable})
+      target.dispatchEvent(event)
+      await wait()
+      return `${event.defaultPrevented}|${outside.$data.log.toSorted()}`
+    }
+    const part = name => outside.$querySelector(name)
+    const first = await leave(document.body)
+    check('.outside handles an event from anywhere else on the page', first === 'true|box,meta,once,top')
+    check('.outside ignores the element and what is inside it, also in a component',
+      await leave(part('.box')) === 'true|meta', await leave(part('.box > b')) === 'true|meta',
+      await leave(part('test-event-element').$querySelector('i')) === 'true|meta')
+    check('.outside handles an event from the same component', await leave(part('.next')) === 'true|box,meta')
+    check('On a <meta> it is the container, or the component itself',
+      await leave(part('p > b')) === 'true|box', await leave(outside) === 'true|box,meta')
+    check('An event which is stopped on its way is not handled',
+      await leave(part('.stop')) === 'false|', await leave(part('.box > i')) === 'false|')
+    outside.$data.on = true
+    await wait()
+    const withIf = await leave(document.body) === 'true|box,if,meta,top'
+    outside.$data.on = false
+    await wait()
+    check('.outside follows its *if', withIf, await leave(document.body) === 'true|box,meta,top')
+    outside.remove()
+    await wait()
+    const outsideAway = await leave(document.body) === 'false|'
+    await add(outside)
+    check('.outside does not listen while the component is away',
+      outsideAway, await leave(document.body) === 'true|box,meta,top')
+    outside.remove()
 
     // The window
 

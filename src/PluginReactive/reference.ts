@@ -102,6 +102,8 @@ export const MOD_WINDOW = 'window'
 export const MOD_PREVENT = 'prevent'
 // Only for events.  Ignore the events which come from an element inside.
 export const MOD_SELF = 'self'
+// Only for events.  Handle the events which come from anywhere on the page except the element.
+export const MOD_OUTSIDE = 'outside'
 // Only for events.  Keep the event from the elements around this one.
 export const MOD_STOP = 'stop'
 // Only for events.  Ignore the other keys, such as with `.key(enter)` or `.key(enter,space)`.
