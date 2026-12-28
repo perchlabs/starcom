@@ -25,12 +25,12 @@ export const ArrayFrom = Array.from
 export const {
   assign: ObjectAssign,
   keys: ObjectKeys,
-  values: ObjectValues,
   entries: ObjectEntries,
   fromEntries: ObjectFromEntries,
   defineProperty: ObjectDefineProperty,
   create: ObjectCreate,
   getOwnPropertyDescriptors: ObjectDescriptors,
+  // values: ObjectValues,
 } = Object
 export const {warn: logWarn, error: logError} = console
 
