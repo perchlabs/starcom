@@ -61,12 +61,11 @@ interface Lifecycle {
 export const makeContext = (
   man: ComponentManager,
   host: WebComponent,
-
   dataRaw: DataRecord,
+
   dataParent: DataRecord = noData,
   // The parent's `lifecycles`, which this context is in until it is torn down.
   siblings?: Set<Lifecycle>,
-
 ): Context => {
   // Mark the two ends of the mounted content.  Comments are used because `normalize` removes empty text.
   const start = new Comment
