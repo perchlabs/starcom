@@ -51,25 +51,18 @@ const noData: DataRecord = new Proxy({}, {
   },
 })
 
-// Create the root context of a component.
-export const createRootContext = (
-  man: ComponentManager,
-  host: WebComponent,
-  dataRaw: DataRecord = {},
-): Context => makeContext(man, host, dataRaw)
-
 // What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
 interface Lifecycle {
   teardown(): void
   checkConnection?(): void
 }
 
-// Nested contexts are made by `scope`.
-const makeContext = (
+// Create a context.  The plugin makes the root context of a component, and `scope` makes the nested ones.
+export const makeContext = (
   man: ComponentManager,
   host: WebComponent,
 
-  dataRaw: DataRecord = {},
+  dataRaw: DataRecord,
   dataParent: DataRecord = noData,
   // The parent's `lifecycles`, which this context is in until it is torn down.
   siblings?: Set<Lifecycle>,

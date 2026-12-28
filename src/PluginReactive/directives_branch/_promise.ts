@@ -23,8 +23,6 @@ import {
 } from '../../directive.ts'
 
 const OP_AWAIT = '*await'
-const OP_THEN = '*then'
-const OP_CATCH = '*catch'
 export const promiseOps = [OP_AWAIT, '*get', '*query', '*post', '*put', '*patch', '*delete']
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
@@ -43,7 +41,7 @@ type BlockSpec = [
 type BlockSpecs = [promise: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 
 // The directive which marks each result block, indexed by `Block`.  The pending block has none.
-const blockOps = ['', OP_THEN, OP_CATCH]
+const blockOps = ['', '*then', '*catch']
 
 const rePromise = prefixRegExp(promiseOps)
 

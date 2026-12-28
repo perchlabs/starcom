@@ -45,7 +45,7 @@ import {
   ObjectDescriptors,
   ObjectCreate,
 } from '../common.ts'
-import { createRootContext } from './context.ts'
+import { makeContext } from './context.ts'
 import { setEarly } from './utils.ts'
 import { params, setParams } from './params.ts'
 import { evaluate } from './expression.ts'
@@ -143,7 +143,7 @@ export default {
       // It was removed and put back.  The data and the elements are still there.
       ctx.checkConnection()
     } else {
-      ctx = createRootContext(man, el, makeContextData(Com, el))
+      ctx = makeContext(man, el, makeContextData(Com, el))
       ObjectAssign(el, {
         [ContextIndex]: ctx,
         [DataIndex]: ctx.data,
