@@ -109,9 +109,6 @@ export const pullAttr = (el: Element, name: string) => {
 export const attributeEntries = (el: Element): [k: string, v: string][] =>
   ArrayFrom(el.attributes, ({name, value}) => [name, value])
 
-export const uniqueArr = (...arrArr: any[]) =>
-  [...new Set(arrArr.flat())]
-
 export const cloneTemplateContent = (tpl: HTMLTemplateElement) =>
   tpl.content.cloneNode(true) as DocumentFragment
 

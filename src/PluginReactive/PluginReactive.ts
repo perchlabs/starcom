@@ -28,7 +28,6 @@ import {
   ObjectKeys,
   ObjectEntriesEach,
   isUserKey,
-  uniqueArr,
   logWarn,
   attempt,
   isString,
@@ -83,10 +82,8 @@ export default {
     setParams(Com.def.name, propDefs)
     Upgrade[FunctionsIndex] = funcs
 
-    Com[STATIC_OBSERVED_ATTRIBUTES] = uniqueArr(
-      Com[STATIC_OBSERVED_ATTRIBUTES],
-      ObjectKeys(propDefs),
-    )
+    // A name may be in it twice, because the browser only checks if it contains the name.
+    Com[STATIC_OBSERVED_ATTRIBUTES] = Com[STATIC_OBSERVED_ATTRIBUTES].concat(ObjectKeys(propDefs))
 
     ObjectEntriesEach(propDefs, ([_kebab, [camel, convert]]) => {
       ObjectDefineProperty(proto, camel, {
