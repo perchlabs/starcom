@@ -64,9 +64,11 @@
     const lazy = get('.lazy')
     const lazyName = 'import-lazy-p'
     const canExtend = document.createElement('p', {is: lazyName}).matches(':not(:defined)')
+    // It is loaded already when the test runs again.
+    const wasLoaded = customElements.get(lazyName)
     await this.$import(lazy)
     await new Promise(resolve => setTimeout(resolve, 100))
-    const unused = !customElements.get(lazyName)
+    const unused = wasLoaded || !customElements.get(lazyName)
     lazy.innerHTML = `<p is="${lazyName}"></p>`
     const used = !canExtend || await Promise.race([
       customElements.whenDefined(lazyName),
@@ -82,7 +84,7 @@
       ['A <template> gives those of its content', template],
       ['A fragment works too', inFragment],
       ['A component which is not lazy is loaded', !!loaded],
-      ['A lazy component is loaded once it is used, also as `is` of another element', unused && !!used],
+      ['A lazy component is loaded once it is used, also as `is` of another element', !!unused && !!used],
       ['A <slot> gives what is assigned to it, relative to the page', slot],
       ['A child of the component is relative to the page', child],
       ['Other values give nothing', nothing],

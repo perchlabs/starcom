@@ -64,12 +64,13 @@ export interface PluginManager extends PluginCallbacks {
 }
 
 export interface ComponentManager {
-  lazy: {[key: string]: ComponentIdentity},
   start: () => Promise<void>,
   define: ComponentDefiner,
   get: ComponentImporter,
   resolve: ComponentResolver,
   has: (name: string) => boolean
+  defer: (ident: ComponentIdentity) => void
+  load: (name: string) => Promise<ComponentDef | undefined> | undefined
 }
 export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement, path?: string) => Promise<ComponentDef | undefined>
 export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement, base?: string) => Promise<ComponentDef | undefined> 

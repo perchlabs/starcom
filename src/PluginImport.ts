@@ -56,9 +56,8 @@ export default {
 const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
   for (const el of [root as Element, ...queryAll(root, ':not(:defined)')]) {
     // The root can be a shadow root, which has no attributes.
-    const item = isElement(el) && man.lazy[markupName(el)]
-    if (item) {
-      man.get(item.path)
+    if (isElement(el)) {
+      man.load(markupName(el))
     }
   }
 }
@@ -83,7 +82,7 @@ const importElements = async (man: ComponentManager, elements: Element[], base?:
 
           if (!man.has(name)) {
             if (lazy || el.hasAttribute('lazy')) {
-              man.lazy[name] = ident
+              man.defer(ident)
             } else {
               man.get(path)
             }

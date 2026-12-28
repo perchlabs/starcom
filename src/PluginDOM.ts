@@ -8,7 +8,7 @@ import {
   SYS_CODE,
 } from './reference.ts'
 import {
-  createElement,
+  createComponent,
   isValidComponentName,
   queryAll,
   isTemplateElement,
@@ -56,7 +56,7 @@ const processTemplates = async (
       // Annonymous bootstrap app
       const ident = await man.define(null, tpl, path)
       if (ident) {
-        tpl.replaceWith(createElement(ident.name))
+        tpl.replaceWith(createComponent(ident.name))
       }
     }
   } catch (e) {

@@ -102,6 +102,13 @@
   <template *com><i>Same</i></template>
   <template *com><i>Same</i></template>
 </div>
+<div class="unnamed-extends" hidden>
+  <template *com>
+    <param +extends="p">
+    <b>Paragraph</b>
+    <script>export default class extends HTMLParagraphElement {}</script>
+  </template>
+</div>
 
 <p>There is nothing to try by hand.</p>
 
@@ -178,6 +185,13 @@
     check('Unnamed templates with the same content share one component',
       unnamed[1]?.localName === unnamed[2]?.localName, unnamed[0]?.localName !== unnamed[1]?.localName,
       text(unnamed[2], 'i') === 'Same')
+
+    // Safari does not have `is`.
+    const extended = this.$querySelector('.unnamed-extends').firstElementChild
+    const extendedName = extended.getAttribute('is') ?? extended.localName
+    if (document.createElement('p', {is: extendedName}) instanceof customElements.get(extendedName)) {
+      check('An unnamed template can extend another element', extended.localName === 'p', text(extended, 'b') === 'Paragraph')
+    }
 
     // Templates which are added to the page later
 

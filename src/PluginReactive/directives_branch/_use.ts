@@ -2,25 +2,41 @@ import type {
   BranchDirectiveHandler,
   Context,
 } from '../reference.ts'
+import type { ComponentManager } from '../../reference.ts'
 import {
+  attributeEntries,
+  cloneTemplateContent,
+  createComponent,
   isString,
   isTemplateElement,
   isValidComponentName,
   logWarn,
   reComponentPath,
 } from '../../common.ts'
-import {
-  makeElementAs,
-} from '../utils.ts'
-import { untracked } from '../store.ts'
 import { walk } from '../walk.ts'
+
+// Load the component of a name or a path, and give its name once the browser knows it.  Gives nothing when the
+// value is neither, or when a path fails, which the component manager logs.
+const load = async (man: ComponentManager, value: unknown): Promise<string | undefined> => {
+  if (isString(value)) {
+    if (isValidComponentName(value)) {
+      const name = value.toLowerCase()
+      man.load(name)
+      // It may also be defined later, or be an element which is not from Starcom.
+      await customElements.whenDefined(name)
+      return name
+    }
+    if (reComponentPath.test(value)) {
+      return (await man.get(value))?.name
+    }
+  }
+}
 
 export const _use: BranchDirectiveHandler = (
   ctx,
   el,
   [exp],
 ) => {
-  const {man} = ctx
   if (!exp) {
     logWarn(`[*use] empty expression`)
     return
@@ -30,42 +46,30 @@ export const _use: BranchDirectiveHandler = (
     return
   }
 
-  let current: HTMLElement | undefined
+  let current: Element | undefined
   // The directives of the current element, which end when it is replaced.
   let currentCtx: Context | undefined
+  let lastRun: object | undefined
 
-  ctx.effect(() => {
-    const value = ctx.eval(exp)
-    untracked(() => {
+  ctx.effect(async () => {
+    const run = lastRun = {}
+    const name = await load(ctx.man, ctx.eval(exp))
+
+    // While it was loading the value may have changed, or the block of the template may have been removed.
+    if (run === lastRun) {
       currentCtx?.teardown()
       current?.remove()
       current = currentCtx = undefined
 
-      if (!isString(value)) {
-        return
+      if (name) {
+        const next = current = createComponent(name)
+        attributeEntries(el).forEach(e => next.setAttribute(...e))
+        next.append(cloneTemplateContent(el))
+        currentCtx = ctx.scope()
+        walk(currentCtx, next)
+        el.before(next)
       }
-
-      let tagName: string
-      if (isValidComponentName(value)) {
-        tagName = value
-      } else if (reComponentPath.test(value)) {
-        try {
-          const {name, path} = man.resolve(value)
-          tagName = name
-          if (!man.has(tagName)) {
-           man.get(path)
-          }
-        } catch (e) {
-          return
-        }
-      } else {
-        return
-      }
-
-      current = makeElementAs(el, tagName)
-      currentCtx = ctx.scope()
-      walk(currentCtx, current)
-      el.before(current)
-    })
+    }
   })
+  ctx.onTeardown(() => lastRun = undefined)
 }

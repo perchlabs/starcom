@@ -51,6 +51,17 @@ export const attempt = (fn: () => unknown, label?: string) => {
 
 export const createElement = document.createElement.bind(document)
 
+// Create the element of a component.  It must be defined already, so wait for that first.
+// Its class knows whether the element is `<my-component>` or, with `+extends`,
+// `<p is="my-component">`.
+export const createComponent = (name: string) => {
+  const el = new (customElements.get(name)!)
+  if (el.localName !== name) {
+    el.setAttribute('is', name)
+  }
+  return el
+}
+
 export const safeNodeName = (node: Node) => node.nodeName.toLowerCase()
 
 // The name which the HTML gives an element: its `is` attribute, or else its tag.  It may not be a component, and

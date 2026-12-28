@@ -51,7 +51,8 @@ export default (pluginsRaw: Plugin[]) => {
   const plugins = plugMan(pluginsRaw)
 
   const idents: Record<string, Promise<ComponentDef>> = {}
-  const lazy: Record<string, ComponentIdentity> = {}
+  // The paths of lazy components by their name, until they are loaded.
+  const lazy: Record<string, string> = {}
 
   const defineActual = (path: string, name: string, tpl: HTMLTemplateElement) => {
     delete lazy[name]
@@ -59,7 +60,15 @@ export default (pluginsRaw: Plugin[]) => {
   }
 
   const man: ComponentManager = {
-    lazy,
+    // Remember where a lazy component is, for when it is used.
+    defer({name, path}: ComponentIdentity) {
+      lazy[name] = path
+    },
+
+    // Give the component of a name, and load it first if it was deferred.  Gives nothing for an unknown name.
+    load(name: string) {
+      return idents[name] ?? (lazy[name] && man.get(lazy[name]))
+    },
 
     async start() {
       if (document.readyState === 'loading') {
