@@ -35,6 +35,20 @@
   <div class="meta"><meta @test-event.self="log.push('run')"><b></b></div>
 </template>
 
+<template *com="test-event-stop">
+  <meta $log="[]">
+  <div @test-event="log.push('outer')">
+    <a class="without" @test-event="log.push('run')"></a>
+    <a class="stop" @test-event.stop="log.push('run')" @test-event="log.push('same')"></a>
+    <a class="empty" @test-event.stop></a>
+    <a class="once" @test-event.stop.once="log.push('run')"></a>
+    <a class="debounce" @test-event.stop.debounce(20)="log.push('run')"></a>
+    <a class="throttle" @test-event.stop.throttle(1000)="log.push('run')"></a>
+    <a class="self" @test-event.stop.self="log.push('run')"><b></b></a>
+    <p><meta @test-event.stop="log.push('run')"></p>
+  </div>
+</template>
+
 <template *com="test-event-window">
   <meta $log="[]" $on=false>
   <meta @test-event.window="log.push('meta')">
@@ -153,6 +167,28 @@
     check('On a <meta>, .self is about its container',
       await bubble('.meta b') === 'false,0', await bubble('.meta') === 'false,1')
     self.remove()
+
+    // Keeping an event from the elements around
+
+    const stop = await add(document.createElement('test-event-stop'))
+    // Sends an event which bubbles twice, and gives what ran.
+    const twice = async selector => {
+      stop.$data.log.length = 0
+      const target = stop.$querySelector(selector)
+      target.dispatchEvent(new Event('test-event', {bubbles: true}))
+      target.dispatchEvent(new Event('test-event', {bubbles: true}))
+      await wait()
+      return stop.$data.log.toSorted().join()
+    }
+    check('.stop keeps an event from the elements around, but not from the same element',
+      await twice('.without') === 'outer,outer,run,run', await twice('.stop') === 'run,run,same,same')
+    check('.stop works without a handler and on a <meta>',
+      await twice('.empty') === '', await twice('p') === 'run,run')
+    check('.stop stops every event, also those which .once, .debounce and .throttle do not handle',
+      await twice('.once') === 'run', await twice('.debounce') === 'run', await twice('.throttle') === 'run')
+    check('With .self, an event from an element inside is not stopped',
+      await twice('.self b') === 'outer,outer', await twice('.self') === 'run,run')
+    stop.remove()
 
     // The window
 

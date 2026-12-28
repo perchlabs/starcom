@@ -96,6 +96,8 @@ export const MOD_WINDOW = 'window'
 export const MOD_PREVENT = 'prevent'
 // Only for events.  Ignore the events which come from an element inside.
 export const MOD_SELF = 'self'
+// Only for events.  Keep the event from the elements around this one.
+export const MOD_STOP = 'stop'
 
 // Only for pipes.  How long a message is valid for in milliseconds, such as `.expire(5000)`.
 export const MOD_EXPIRE = 'expire'
