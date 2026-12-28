@@ -12,6 +12,7 @@ import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
   isSimplePath,
+  prefixRegExp,
   isPromisePending,
   attempt,
   logError,
@@ -44,7 +45,7 @@ type BlockSpecs = [promise: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 // The directive which marks each result block, indexed by `Block`.  The pending block has none.
 const blockOps = ['', OP_THEN, OP_CATCH]
 
-const rePromise = new RegExp(`^(${promiseOps.map(RegExp.escape).join('|')})`)
+const rePromise = prefixRegExp(promiseOps)
 
 const rePrint = /^[%|]/
 

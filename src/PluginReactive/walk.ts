@@ -12,6 +12,7 @@ import type {
 import {
   isMetaElement,
   ObjectKeys,
+  prefixRegExp,
 } from '../common.ts'
 import {
   getDirectives,
@@ -91,7 +92,7 @@ export const walkChildren = (ctx: Context, node: ContextableNode) => {
 }
 
 const makeWalkDefinition = (map: HandlerMap): WalkDefinition => [
-  new RegExp(`^(${ObjectKeys(map).map(RegExp.escape).join('|')})`),
+  prefixRegExp(ObjectKeys(map)),
   map,
 ]
 

@@ -79,6 +79,10 @@ export const ObjectEntriesEach = <T>(
 export const reComponentPath = new RegExp(`.*?([a-z][a-z0-9]*(\-[a-z0-9]+)+)(${FILE_POSTFIX}|/)?$`, 'i')
 export const isSimplePath = (v: string) => v.startsWith('./') || v.startsWith('/')
 
+// Matches a text which starts with one of these prefixes.
+export const prefixRegExp = (prefixes: string[]) =>
+  new RegExp(`^(${prefixes.map(RegExp.escape).join('|')})`)
+
 export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
 
 export const getAttr = (el: Element, name: string) => el.getAttribute(name)
