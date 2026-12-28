@@ -10,7 +10,6 @@ import {
 } from './reference.ts'
 import {
   createComponent,
-  isValidComponentName,
   queryAll,
   isTemplateElement,
   observeMutations,
@@ -49,16 +48,13 @@ const processTemplates = async (
   // One broken component must not stop the others, or the ones which are added later.
   try {
     const ref = getAttr(tpl, SYS_CODE)
-
     if (ref) {
       tpl.remove()
-      await (isValidComponentName(ref) ? man.define(ref, tpl, base) : man.get(ref, tpl, base))
-    } else {
-      // Annonymous bootstrap app
-      const ident = await man.define(null, tpl, base)
-      if (ident) {
-        tpl.replaceWith(createComponent(ident.name))
-      }
+    }
+    const {name} = await man.define(tpl, ref, base)
+    // Without a name or a path, the component takes the place of its template.
+    if (!ref) {
+      tpl.replaceWith(createComponent(name))
     }
   } catch (e) {
     logError(e)

@@ -70,14 +70,14 @@ export interface ComponentManager {
   resolve: ComponentResolver,
   has: (name: string) => boolean
   defer: (ident: ComponentIdentity) => void
-  load: (name: string) => Promise<ComponentDef | undefined> | undefined
+  loadLazy: (name: string) => void
 }
 // Where relative paths start from: a URL, or the file of a component.  The component can be given as its element
 // or its definition.
 export type ComponentBase = string | WebComponent | ComponentDef
-export type ComponentDefiner = (name: string | null, tpl: HTMLTemplateElement, base?: ComponentBase) => Promise<ComponentDef | undefined>
-export type ComponentImporter = (url: string, tpl?: HTMLTemplateElement, base?: ComponentBase) => Promise<ComponentDef | undefined> 
-export type ComponentResolver = (url: string, base?: ComponentBase) => ComponentIdentity
+export type ComponentDefiner = (tpl: HTMLTemplateElement, ref?: string | null, base?: ComponentBase) => Promise<ComponentDef>
+export type ComponentImporter = (ref: string, base?: ComponentBase) => Promise<ComponentDef | undefined> 
+export type ComponentResolver = (ref: string, base?: ComponentBase) => ComponentIdentity
 
 export type PluginParseParams = {
   man: ComponentManager,

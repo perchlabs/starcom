@@ -2,33 +2,30 @@ import type {
   BranchDirectiveHandler,
   Context,
 } from '../reference.ts'
+import type { ComponentIdentity } from '../../reference.ts'
 import {
+  attempt,
   attributeEntries,
   cloneTemplateContent,
   createComponent,
-  isString,
   isTemplateElement,
-  isValidComponentName,
   logWarn,
-  reComponentPath,
 } from '../../common.ts'
 import { walk } from '../walk.ts'
 
-// Load the component of a name or a path, and give its name once the browser knows it.  Gives nothing when the
-// value is neither, or when a path fails, which the component manager logs.
-const load = async ({man, host}: Context, value: unknown): Promise<string | undefined> => {
-  if (isString(value)) {
-    if (isValidComponentName(value)) {
-      const name = value.toLowerCase()
-      man.load(name)
-      // It may also be defined later, or be an element which is not from Starcom.
-      await customElements.whenDefined(name)
-      return name
+// Load the component of a name or a URL, and give its name once the browser knows it.  Gives nothing for an empty
+// value, or for one which cannot be resolved, which is logged.
+const load = async ({man, host}: Context, ref: string): Promise<string | undefined> => {
+  const ident = ref && attempt(() => man.resolve(ref, host), '*use') as ComponentIdentity | undefined
+  if (ident) {
+    const {name} = ident
+    // An element which is not from Starcom has no file.
+    if (!man.has(name)) {
+      man.get(ref, host)
     }
-    if (reComponentPath.test(value)) {
-      // Relative to the file of the component which has the `*use`, as for a `<source>`.
-      return (await man.get(value, undefined, host))?.name
-    }
+    // It may also be defined later.
+    await customElements.whenDefined(name)
+    return name
   }
 }
 
@@ -53,7 +50,7 @@ export const _use: BranchDirectiveHandler = (
 
   ctx.effect(async () => {
     const run = lastRun = {}
-    const name = await load(ctx, ctx.eval(exp))
+    const name = await load(ctx, ctx.eval(exp) as string)
 
     // While it was loading the value may have changed, or the block of the template may have been removed.
     if (run === lastRun) {

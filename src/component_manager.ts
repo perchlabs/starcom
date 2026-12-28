@@ -73,9 +73,11 @@ export default (pluginsRaw: Plugin[]) => {
       lazy[name] = path
     },
 
-    // Give the component of a name, and load it first if it was deferred.  Gives nothing for an unknown name.
-    load(name: string) {
-      return idents[name] ?? (lazy[name] && man.get(lazy[name]))
+    // Load a component if it is a lazy one.
+    loadLazy(name: string) {
+      if (lazy[name]) {
+        man.get(name)
+      }
     },
 
     async start() {
@@ -90,53 +92,54 @@ export default (pluginsRaw: Plugin[]) => {
       return name in idents || !!customElements.get(name)
     },
 
-    // A relative path is resolved against the base, which is normally the component it is used in.
-    resolve(url: string, base?: ComponentBase): ComponentIdentity {
-      const matches = reComponentPath.exec(url)
+    // Give the name and the path of a component.  `ref` is its URL, or only its name, which stands for a file next to
+    // the base.  The base is normally the component which it is used in, and the page when there is none.
+    resolve(ref: string, base?: ComponentBase): ComponentIdentity {
+      const matches = reComponentPath.exec(ref)
       if (!matches) {
-        throw Error(`Resolve '${url}'`)
+        throw Error(`Resolve '${ref}'`)
       }
 
       const [,name,,, postfix] = matches
       // `/my-component` is `/my-component.html`, and `/my-component/` is `/my-component/my-component.html`.
       if (postfix !== FILE_POSTFIX) {
-        url += (postfix ? name : '') + FILE_POSTFIX
+        ref += (postfix ? name : '') + FILE_POSTFIX
       }
 
       return {
-        name,
-        // `import.meta.resolve` alone would use the location of this script.  It is needed for import maps.
-        path: import.meta.resolve(/^[./]/.test(url) ? new URL(url, baseURL(base)).href : url),
+        name: name.toLowerCase(),
+        // `import.meta.resolve` alone would use the location of this script.  It is needed for import maps, which
+        // only apply to a URL with a folder, such as `@com/my-component`.
+        path: import.meta.resolve(/^([./]|[^/]*$)/.test(ref) ? new URL(ref, baseURL(base)).href : ref),
       }
     },
 
-    // Define a component by name.  Relative imports are resolved against the base, which is only given for a
-    // template inside of another component.  If name is null then create a name based upon the hash of the folder and
-    // the template contents, because the same contents can import different files from another folder.  The rest of the
-    // path is left out, because the query and hash of a page can change, and `.save` uses the name.
-    async define(name: string | null, tpl: HTMLTemplateElement, base?: ComponentBase) {
-      name = name ? name.toLowerCase() : `${AUTO_NAME_PREFIX}-${hashContent((base ? new URL('.', baseURL(base)) : '') + tpl.innerHTML)}`
-      return idents[name] ??= defineActual(baseURL(base), name, tpl)
+    // Define a component from a template.  `ref` is what `*com` contains: a name, a URL or nothing.  With a URL the
+    // component is the same as if it was loaded from that file, so a server can include (inline) it in the page.
+    async define(tpl: HTMLTemplateElement, ref?: string | null, base?: ComponentBase) {
+      const {name, path} = ref ? man.resolve(ref, base) : {
+        // Without a name, one is made from a hash of the contents and the folder path, because the same contents can import other
+        // files in another folder.
+        name: `${AUTO_NAME_PREFIX}-${hashContent((base ? new URL('.', baseURL(base)) : '') + tpl.innerHTML)}`,
+        path: baseURL(base),
+      }
+      return idents[name] ??= defineActual(path, name, tpl)
     },
 
-    // Import a component.  Providing the optional template argument prevents a fetch operation.  This is useful
-    // for inlining components on the server (with a plugin providing this functionality).  The URL is useful in
-    // this case for allowing relative imports according to the public web path of the component.
-    async get(url: string, tpl?: HTMLTemplateElement, base?: ComponentBase) {
+    // Give the component of a name or a URL, and download it first if needed.
+    async get(ref: string, base?: ComponentBase) {
       try {
-        const {name, path} = man.resolve(url, base)
+        const {name, path} = man.resolve(ref, base)
+        const file = lazy[name] ?? path
         // Saved before the download finishes, so that other requests share it.
-        return await (idents[name] ??= tpl
-          ? defineActual(path, name, tpl)
-          : fetchTemplate(path).then(
-            tpl => defineActual(path, name, tpl),
-            e => {
-              // Forget a failed download, so that a later request tries again.
-              delete idents[name]
-              throw e
-            },
-          )
-        )
+        return await (idents[name] ??= fetchTemplate(file).then(
+          tpl => defineActual(file, name, tpl),
+          e => {
+            // Forget a failed download, so that a later request tries again.
+            delete idents[name]
+            throw e
+          },
+        ))
       } catch (e) {
         logError(e)
       }

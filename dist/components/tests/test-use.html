@@ -78,9 +78,15 @@
     await wait()
     check('When the value changes while loading, only the last one is used', all().length === 1, all().every(isPlain))
 
-    $data.name = ''
-    await wait()
-    check('An empty value removes the element', !all().length)
+    // The last two are logged: one is neither a name nor a URL, and the other is not in the import map.
+    const removed = []
+    for (const name of ['', null, undefined, 'invalid', '@unknown/test-use-plain']) {
+      await use('test-use-plain', isPlain)
+      $data.name = name
+      await wait()
+      removed.push(!all().length)
+    }
+    check('An empty or wrong value removes the element', ...removed)
 
     // Defined only after the block with the template is gone.
     const late = `test-use-late-${Date.now()}`

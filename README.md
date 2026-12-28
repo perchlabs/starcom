@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.7k` minified
-- `10.5k` gzipped
+- `21.6k` minified
+- `10.4k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -689,7 +689,7 @@ Components can be imported lazily by adding the `"lazy"` attribute to either a `
 }</script>
 
 <template *com>
-  <source src="widget-component-one" lazy>
+  <source src="@com/widget-component-one" lazy>
   <base href="@com/" lazy>
   <source src="widget-component-two">
   <source src="widget-component-three">

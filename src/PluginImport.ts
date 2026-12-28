@@ -30,7 +30,7 @@ export default {
   construct({man, el, root}: PluginConstructParams): void {
     (el as UpgradeComponent).$import = async (ref: unknown) => {
       if (isString(ref)) {
-        return man.get(ref, undefined, el)
+        return man.get(ref, el)
       }
       const isSlot = ref instanceof HTMLSlotElement
       const children = isSlot
@@ -58,7 +58,7 @@ const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
   for (const el of [root as Element, ...queryAll(root, ':not(:defined)')]) {
     // The root can be a shadow root, which has no attributes.
     if (isElement(el)) {
-      man.load(markupName(el))
+      man.loadLazy(markupName(el))
     }
   }
 }
