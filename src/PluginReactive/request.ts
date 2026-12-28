@@ -29,14 +29,17 @@ const mergeSettings = (outer: Settings, inner: Settings): RequestInit => ({
 // directive runs again when their data changes.
 export const _setting: DirectiveHandler = (ctx, _el, [exp, camel]) => {
   if (camel) {
-    // From the scopes around this one, or from another setting in it.
-    const getOuter = ctx.data[SETTINGS]
+    const {data} = ctx
+    // Another setting in this scope, or else those of the scopes around it.  They are looked up for each request,
+    // because they can come later in the template.
+    const previous = Object.hasOwn(data, SETTINGS) && data[SETTINGS]
+    const getOuter = () => (previous || Object.getPrototypeOf(data)[SETTINGS])?.()
     const getInner = () => {
       const value = ctx.eval(exp)
       return camel === 'options' ? value as Settings : {[camel]: value}
     }
-    ObjectDefineProperty(ctx.data, SETTINGS, {
-      value: () => mergeSettings(getOuter?.(), getInner()),
+    ObjectDefineProperty(data, SETTINGS, {
+      value: () => mergeSettings(getOuter(), getInner()),
       configurable: true,
     })
   }

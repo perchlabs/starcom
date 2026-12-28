@@ -32,6 +32,17 @@
   <test-fetch-child></test-fetch-child>
 </template>
 
+<!-- The settings of the outer scopes come last. -->
+<template *com="test-fetch-late">
+  <meta $url="'/late'">
+  <section +cache="'reload'">
+    <b *get="url" +headers="{own: 1}" *then></b>
+    <p +headers="{b: 'inner'}" +mode="'cors'"><a @click="$get('/click')"></a></p>
+    <meta +headers="{a: 'section', b: 'section'}">
+  </section>
+  <meta +headers="{a: 'top', c: 'top'}" +cache="'no-store'">
+</template>
+
 <template *com="test-fetch-child">
   <script>
     export default class extends HTMLElement {}
@@ -110,6 +121,14 @@
       check('A header without a value is removed', (await click('.removed')).headers === 'c=1')
       check('Headers can be a list or a Headers object',
         (await click('.list')).headers === 'a=x, y,c=1', (await click('.object')).headers === 'b=z,c=1')
+
+      const late = document.createElement('test-fetch-late')
+      const lateGet = await take(() => this.$querySelector('.place').append(late))
+      const lateClick = await take(() => late.$querySelector('a').click())
+      late.remove()
+      check('Settings can come after the elements which use them',
+        lateGet.headers === 'a=section,b=section,c=top,own=1', lateGet.cache === 'reload',
+        lateClick.headers === 'a=section,b=inner,c=top', lateClick.cache === 'reload', lateClick.mode === 'cors')
 
       const own = await take(() => $data.url = '/own')
       check('A setting on a fetch directive is for its own request too',

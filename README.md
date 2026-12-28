@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `22.9k` minified
-- `11.1k` gzipped
+- `23.0k` minified
+- `11.2k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -712,7 +712,6 @@ Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`
 </section>
 ```
 
-- Put settings before the elements which use them.
 - Headers are combined, so `/news` gets both `Authorization` and `Accept`.  A header which is `null` or `undefined` is removed.
 - What is given to a helper replaces only that setting.
 - A fetch directive runs again when the data of a setting changes, such as `token`.
