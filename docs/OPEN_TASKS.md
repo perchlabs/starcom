@@ -131,6 +131,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | `da81f29` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
+| **I12** | Support components with `+extends` in `*use` and the empty `*com`.  `*use` now also keeps the old element until the new component is loaded. | `ef4ce6f` |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `c836b2d` |
 | **S2** | Loop over `params` without `ArrayFrom` | `c836b2d` |
 | **S3** | Make the `data` getter a plain property | `aaa80e2` |
