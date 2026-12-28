@@ -5,7 +5,6 @@ import type {
   RawComponentConstructor,
   WebComponent,
   ModuleExports,
-  ComponentParams,
   ComponentBase,
   ComponentIdentity,
   WebComponentConstructor,
@@ -177,7 +176,35 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   await plugins.parse({man, def, frag})
 
-  const [Raw, exports, params] = await processFragment(path, frag)
+  const script = frag.querySelector('script')
+  script?.remove()
+
+  const blobURL = URL.createObjectURL(
+    // Overwrite the path that paths are resolved against within this module.
+    new Blob([
+      `import.meta.url=${JSON.stringify(path)};\n`,
+      script?.text ?? '',
+    ], {type: 'text/javascript'})
+  )
+  const module = await import(
+    /* @vite-ignore */
+    blobURL
+  )
+  URL.revokeObjectURL(blobURL)
+
+  const {
+    default: Raw = class extends HTMLElement implements RawComponent {},
+    ...exports
+  } = module as {default: RawComponentConstructor} & ModuleExports
+
+  const paramArr = ArrayFrom(frag.children)
+    .filter(el => safeNodeName(el) === 'param')
+    .flatMap(el => {
+      el.remove()
+      return getDirectives(el)
+    })
+
+  const params = new Set(paramArr)
 
   const modes: Record<string, string | undefined> = {}
   for (const dir of params) {
@@ -219,38 +246,6 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   })
 
   return def
-}
-
-const processFragment = async (path: string, frag: DocumentFragment): Promise<ParsedFragment> => {
-  const script = frag.querySelector('script')
-  script?.remove()
-
-  const blobURL = URL.createObjectURL(
-    // Overwrite the path that paths are resolved against within this module.
-    new Blob([
-      `import.meta.url=${JSON.stringify(path)};\n`,
-      script?.text ?? '',
-    ], {type: 'text/javascript'})
-  )
-  const module = await import(
-    /* @vite-ignore */
-    blobURL
-  )
-  URL.revokeObjectURL(blobURL)
-
-  const {
-    default: Raw = class extends HTMLElement implements RawComponent {},
-    ...exports
-  } = module as {default: RawComponentConstructor} & ModuleExports
-
-  const paramArr = ArrayFrom(frag.children)
-    .filter(el => safeNodeName(el) === 'param')
-    .flatMap(el => {
-      el.remove()
-      return getDirectives(el)
-    })
-
-  return [Raw, exports, new Set(paramArr)]
 }
 
 const createComponentConstructor = (
@@ -344,9 +339,3 @@ const createComponentConstructor = (
   }
   return Com
 }
-
-type ParsedFragment = [
-  Raw: RawComponentConstructor,
-  exports: ModuleExports,
-  params: ComponentParams,
-]
