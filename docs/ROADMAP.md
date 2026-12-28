@@ -29,6 +29,10 @@ Possible (not mutually exclusive) syntaxes:
 
 ## Later
 - Remove a printed pipe message and restore the placeholder after a time?  This needs another name than `.expire`, which only limits which messages are accepted.
+- Reset variables to their default with `$reset('size', 'filters')`, or `this.$reset('size')` in a script.  For `.save` and `.cache` it also removes the stored value.  A first version works, but is set aside until it can be reviewed in smaller steps:
+  1. Only store a `.save` or `.cache` value once it changes.  Now the default is stored on the first visit, so earlier visitors never get a new default.
+  2. Add `$reset` for plain and `.sync` variables.
+  3. Add `$reset` for `.save` and `.cache` variables.
 
 ## Completed
 - `*each` keeps and moves rows instead of rebuilding them, with an optional `+key` (as Vue and Svelte do).
