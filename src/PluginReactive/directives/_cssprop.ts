@@ -5,8 +5,9 @@ import {
   createElement,
   isMetaElement,
 } from '../../common.ts'
+import { withOps } from '../directive_handlers.ts'
 
-export const _cssprop: DirectiveHandler = (
+export const _cssprop = withOps<DirectiveHandler>('--', (
   ctx,
   el,
   [
@@ -63,4 +64,4 @@ export const _cssprop: DirectiveHandler = (
       (el as HTMLElement).style.setProperty(cssName, value)
     }
   })
-}
+})

@@ -7,10 +7,11 @@ import { isField, readField } from '../field.ts'
 import { withProp } from '../props.ts'
 import { markupName, logWarn } from '../../common.ts'
 import { _attribute } from './_attribute.ts'
+import { withOps } from '../directive_handlers.ts'
 
 // `?@name` binds in both directions.  It passes a value as `?name` does, and sets the variable when the user
 // changes the form field, or when the component changes its prop.
-export const _bind: DirectiveHandler = (ctx, el, dir) => {
+export const _bind = withOps<DirectiveHandler>('?@', (ctx, el, dir) => {
   _attribute(ctx, el, dir)
 
   const [exp, camel, , , name, full] = dir
@@ -43,4 +44,4 @@ export const _bind: DirectiveHandler = (ctx, el, dir) => {
       }
     })
   }
-}
+})

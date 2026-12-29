@@ -5,13 +5,14 @@ import type {
 } from '../reference.ts'
 import { isObject, isArray, pullAttr, logWarn } from '../../common.ts'
 import { swapForAnchor, nextWalkable } from '../utils.ts'
+import { withOps } from '../directive_handlers.ts'
 
 const forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/
 const forIteratorRE = /,([^,\}\]]*)(?:,([^,\}\]]*))?$/
 const stripParensRE = /^\(|\)$/g
 const destructureRE = /^[{[]\s*((?:[\w_$]+\s*,?\s*)+)[\]}]$/
 
-export const _each: BranchDirectiveHandler = (
+export const _each = withOps<BranchDirectiveHandler>('*each', (
   ctxOuter,
   el,
   [exp],
@@ -162,4 +163,4 @@ export const _each: BranchDirectiveHandler = (
   })
 
   return next
-}
+})

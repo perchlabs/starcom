@@ -5,13 +5,14 @@ import type {
 } from '../reference.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import { pullAttr } from '../../common.ts'
+import { withOps } from '../directive_handlers.ts'
 
 type Branch = [
   el: Element,
   exp: string | null
 ]
 
-export const _if: BranchDirectiveHandler = (
+export const _if = withOps<BranchDirectiveHandler>('*if', (
   ctxOuter,
   el,
   [exp],
@@ -51,4 +52,4 @@ export const _if: BranchDirectiveHandler = (
   })
 
   return next
-}
+})

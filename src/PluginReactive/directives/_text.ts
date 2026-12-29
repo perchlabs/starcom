@@ -14,6 +14,7 @@ import {
   TEXT_MOD_REPLACE,
 } from '../reference.ts'
 import { printEffect, toText, warnValueIgnored } from '../print.ts'
+import { withOps } from '../directive_handlers.ts'
 
 const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
 
@@ -39,7 +40,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
     }
     el.before(start, end)
   } else {
-    // With `.replace` the existing content has already been removed by `_clearContent`.
+    // With `.replace` the existing content has already been removed by `clearContent`.
     el[TEXT_MOD_PREPEND in mods ? 'prepend' : 'append'](start, end)
   }
 
@@ -54,13 +55,13 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
   })
 }
 
-export const _text = textHandler(false)
-export const _html = textHandler(true)
-
 // Remove the content of an element which prints with `.replace`.  This must run before the children
 // are walked.  Otherwise their directives would be left running without their elements.
-export const _clearContent: DirectiveHandler = (_ctx, el, [, , mods]) => {
+const clearContent: DirectiveHandler = (_ctx, el, [, , mods]) => {
   if (TEXT_MOD_REPLACE in mods) {
     el.replaceChildren()
   }
 }
+
+export const _text = withOps('%', textHandler(false), clearContent)
+export const _html = withOps('%%', textHandler(true), clearContent)

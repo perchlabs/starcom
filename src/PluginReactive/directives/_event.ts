@@ -18,10 +18,11 @@ import { getModValues } from '../../directive.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
 import { trigger } from '../store.ts'
+import { withOps } from '../directive_handlers.ts'
 
 type EventHandler = ($event: any) => any
 
-export const OP_EVENT_PIPE = '|@'
+const OP_EVENT_PIPE = '|@'
 
 // The name of the pressed key as `.key` has it, which is in lower case as attribute names are.
 // A browser which fills in a form can send a key event without a key.
@@ -30,7 +31,7 @@ const keyName = ({key}: KeyboardEvent) => key === ' ' ? 'space' : key?.toLowerCa
 // `@name` handles an event of its element, and `|@name` handles the messages of a pipe.  On a `<meta>`,
 // which is not in the page, `@name` handles an event of its container, which is the component itself at the top level.
 // With `.window` it handles an event of the window, and with `.outside` one which did not come through its element.
-export const _event: DirectiveHandler = (
+export const _event = withOps<DirectiveHandler>(['@', OP_EVENT_PIPE], (
   ctx,
   el,
   dir,
@@ -145,4 +146,4 @@ export const _event: DirectiveHandler = (
     })
   }
   ctx.onTeardown(() => clearTimeout(timer))
-}
+})

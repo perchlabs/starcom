@@ -9,7 +9,7 @@ import {
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
-import { consumeDirectives, makeHandlerSet } from '../directive_handlers.ts'
+import { consumeDirectives, withOps } from '../directive_handlers.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
@@ -26,7 +26,7 @@ import {
 } from '../../directive.ts'
 
 const OP_AWAIT = '*await'
-export const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]
+const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
 const enum Block {
@@ -51,13 +51,10 @@ const blockFilters = {
 
 const rePromise = prefixRegExp(promiseOps)
 
-// What a promise directive needs before it runs.
-const settingHandlers = makeHandlerSet({'+': _setting})
-
 // Everything which prints or sends the result.  `|@name` does neither, because it handles messages.
 const rePrint = /^(%|\|(?!@))/
 
-export const _promise: BranchDirectiveHandler = (
+export const _promise = withOps<BranchDirectiveHandler>(promiseOps, (
   ctxParent,
   el,
   dir,
@@ -81,7 +78,7 @@ export const _promise: BranchDirectiveHandler = (
 
   // The fetch settings on the element are for its own request, and for the content of every block.
   const ctxOuter = ctxParent.scope()
-  consumeDirectives(ctxOuter, el, settingHandlers)
+  consumeDirectives(ctxOuter, el, _setting)
   ctxOuter.label = dir[DIR_FULL]
 
   // Scanning stops for good at an element which starts its own promise directive.
@@ -196,4 +193,4 @@ export const _promise: BranchDirectiveHandler = (
   })
 
   return nextEl
-}
+})

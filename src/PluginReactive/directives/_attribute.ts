@@ -9,9 +9,10 @@ import { isField, writeField } from '../field.ts'
 import { withProp } from '../props.ts'
 import { writeAttr } from '../../common.ts'
 import { bindClass, bindStyle } from './_classStyle.ts'
+import { withOps } from '../directive_handlers.ts'
 
 // `?name` passes a value to its element: to a form field, to a prop of a component, or to an attribute.
-export const _attribute: DirectiveHandler = (
+export const _attribute = withOps<DirectiveHandler>('?', (
   ctx,
   el,
   [exp, camel, , , name, full],
@@ -32,7 +33,7 @@ export const _attribute: DirectiveHandler = (
       ))
     }
   }
-}
+})
 
 const bindField = (ctx: Context, el: Element, name: string, read: () => unknown) => {
   let value: unknown

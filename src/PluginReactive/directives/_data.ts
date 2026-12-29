@@ -12,9 +12,10 @@ import {
   STORE_MOD_VAR,
   storeMods,
 } from '../reference.ts'
+import { withOps } from '../directive_handlers.ts'
 
 // `$name` declares a variable.  Without a name it sets the default store value, which `%` prints.
-export const _data: DirectiveHandler = (
+export const _data = withOps<DirectiveHandler>('$', (
   ctx,
   _el,
   [
@@ -35,4 +36,4 @@ export const _data: DirectiveHandler = (
   } catch (e) {
     logWarn(`[${full}]`, e)
   }
-}
+})

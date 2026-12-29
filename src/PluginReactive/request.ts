@@ -1,6 +1,7 @@
 import type { DataRecord, DirectiveHandler } from './reference.ts'
 import { MOD_REMOTE } from './reference.ts'
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
+import { withOps } from './directive_handlers.ts'
 
 // Fetch settings, such as `+headers`, are passed down through the scopes.  The fetch directives and the helpers,
 // such as `$post`, use those of the scope they are in.
@@ -32,7 +33,7 @@ const mergeSettings = (outer: Settings, inner: Settings, canAdd = true): Request
 // `+cache="'no-store'"` is one setting, and `+options` has several.  They are evaluated for each request, so a fetch
 // directive runs again when their data changes.  Headers can have a secret, so they are only sent to other sites with
 // `.remote`.
-export const _setting: DirectiveHandler = (ctx, _el, [exp, camel, mods]) => {
+export const _setting = withOps<DirectiveHandler>('+', (ctx, _el, [exp, camel, mods]) => {
   if (camel) {
     const {data} = ctx
     // Another setting in this scope, or else those of the scopes around it.  They are looked up for each request,
@@ -48,7 +49,7 @@ export const _setting: DirectiveHandler = (ctx, _el, [exp, camel, mods]) => {
       configurable: true,
     })
   }
-}
+})
 
 // An expression calls a helper with its scope as `this`, and a script with the component, which has it as `$data`.
 type Caller = DataRecord | undefined

@@ -24,10 +24,15 @@ export const pullDir = (el: Element, reFilter: RegExp) => {
   return dir
 }
 
+// The symbols which an op is made of.  An attribute which starts with one is a directive.
+const SYMBOL = '[$%()*+?@|-]'
+export const reDirective = new RegExp('^' + SYMBOL)
+
 // Regex source for a kebab-case name.
 const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
-const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\+|\$\|?|\$--|--|\|?%%?|[?|]@?|@|\(\))(${KEBAB})?)((\.[a-z0-9,\(\)]+)*)$`)
+// Only the shape of a directive.  Whether its op exists is up to what handles it.
+const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(${SYMBOL}+)(${KEBAB})?)((\.[a-z0-9,\(\)]+)*)$`)
 
 // A modifier can have a value, such as `.debounce(300)`, or a list, such as `.key(enter,space)`.
 const reMod = /\.([a-z]+)(?:\(([a-z0-9,]+)\))?/g

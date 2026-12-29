@@ -12,6 +12,7 @@ import {
   logWarn,
 } from '../../common.ts'
 import { walk } from '../walk.ts'
+import { withOps } from '../directive_handlers.ts'
 
 // Load the component of a name or a URL, and give its name once the browser knows it.  Gives nothing for an empty
 // value, or for one which cannot be resolved, which is logged.
@@ -29,7 +30,7 @@ const load = async ({man, host}: Context, ref: string): Promise<string | undefin
   }
 }
 
-export const _use: BranchDirectiveHandler = (
+export const _use = withOps<BranchDirectiveHandler>('*use', (
   ctx,
   el,
   [exp],
@@ -69,4 +70,4 @@ export const _use: BranchDirectiveHandler = (
     }
   })
   ctx.onTeardown(() => latestRun = undefined)
-}
+})

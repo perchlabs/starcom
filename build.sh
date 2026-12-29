@@ -21,7 +21,7 @@ MANGLE+="|propagate|shallowPropagate|checkDirty|unlink|unwatched"
 MANGLE+="|touched|updateEffects|onTeardown|teardown|listen"
 MANGLE+="|mount|scope|host|end|label|effect|eval"
 MANGLE+="|man|defer|loadLazy|frag|root|el|Com|Raw|params|exports|construct"
-MANGLE+="|notify|update|version|fn"
+MANGLE+="|ops|prepare|notify|update|version|fn"
 
 case "$TOOL${DEV_MODE:+-dev}" in
 esbuild)
