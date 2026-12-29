@@ -5,7 +5,7 @@ import type {
 import { trigger, untracked } from '../store.ts'
 import { isField, readField } from '../field.ts'
 import { withProp } from '../props.ts'
-import { markupName, logWarn } from '../../common.ts'
+import { listen, markupName, logWarn } from '../../common.ts'
 import { _attribute } from './_attribute.ts'
 import { withOps } from '../directive_handlers.ts'
 
@@ -30,7 +30,7 @@ export const _bind = withOps<PassiveHandler>('?@', (ctx, el, dir) => {
   }
 
   if (name && isField(el, name)) {
-    el.addEventListener('input', () => set(readField(el, name)))
+    listen(el, 'input', () => set(readField(el, name)))
   } else {
     withProp(el, name ?? '', prop => {
       if (prop) {

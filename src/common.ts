@@ -110,6 +110,13 @@ export const pullAttr = (el: Element, name: string) => {
   return val
 }
 
+export const listen = (
+  target: EventTarget,
+  name: string,
+  fn: (event: any) => unknown,
+  options?: AddEventListenerOptions,
+) => target.addEventListener(name, fn, options)
+
 export const attributeEntries = (el: Element): [k: string, v: string][] =>
   ArrayFrom(el.attributes, ({name, value}) => [name, value])
 

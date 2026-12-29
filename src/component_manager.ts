@@ -40,6 +40,7 @@ import {
   reComponentPath,
   hashContent,
   camelToKebab,
+  listen,
   logError,
   logWarn,
 } from './common.ts'
@@ -139,7 +140,7 @@ export default async (pluginsRaw: Plugin[]) => {
   }
 
   if (document.readyState === 'loading') {
-    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve))
+    await new Promise(resolve => listen(document, 'DOMContentLoaded', resolve))
   }
   plugins.start(man)
 }

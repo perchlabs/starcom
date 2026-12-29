@@ -13,7 +13,7 @@ import {
   MOD_KEY,
   MOD_HOLD,
 } from '../reference.ts'
-import { isArray, isFunction, isMetaElement, logWarn, toMs } from '../../common.ts'
+import { isArray, isFunction, isMetaElement, listen, logWarn, toMs } from '../../common.ts'
 import { getModValues } from '../../directive.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
@@ -138,10 +138,10 @@ export const _event = withOps<PassiveHandler>(['@', OP_EVENT_PIPE], (
       if (isOutside) {
         // The window comes first.  An event which is already past it is ignored, such as the click which has just
         // opened a menu.
-        window.addEventListener(kebab, event => outsideEvents.add(event), {signal, capture: true})
-        target.addEventListener(kebab, event => outsideEvents.delete(event), {signal, capture: true})
+        listen(window, kebab, event => outsideEvents.add(event), {signal, capture: true})
+        listen(target, kebab, event => outsideEvents.delete(event), {signal, capture: true})
       }
-      (isOutside || MOD_WINDOW in mods ? window : target).addEventListener(kebab, onEvent, {signal})
+      listen(isOutside || MOD_WINDOW in mods ? window : target, kebab, onEvent, {signal})
       return () => controller.abort()
     })
   }
