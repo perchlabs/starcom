@@ -12,7 +12,7 @@ import { _setting, fetchMethods, request } from '../request.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
-  isSimplePath,
+  isUrlPath,
   prefixRegExp,
   isPromisePending,
   attempt,
@@ -148,7 +148,7 @@ export const _promise: BranchDirectiveHandler = (
     const {signal} = controller = new AbortController
 
     try {
-      const source = method && isSimplePath(expRoot) ? expRoot : ctxRequest.eval(expRoot)
+      const source = method && isUrlPath(expRoot) ? expRoot : ctxRequest.eval(expRoot)
       if (source == null) {
         // There is nothing to wait for yet, or not anymore.
         clear()
