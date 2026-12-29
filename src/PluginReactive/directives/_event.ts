@@ -59,6 +59,7 @@ export const _event: DirectiveHandler = (
   }
 
   if (!isFunction(handler)) {
+    logWarn(`[${full}] not a function: ${exp}`)
     return
   }
 
