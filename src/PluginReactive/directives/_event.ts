@@ -15,7 +15,7 @@ import {
 } from '../reference.ts'
 import { isFunction, isMetaElement, toMs } from '../../common.ts'
 import { getModValues } from '../../directive.ts'
-import { toFunctionExp } from '../expression.ts'
+import { toSimpleOrFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
 
 type handlerFunc = ($event: any) => any
@@ -40,7 +40,7 @@ export const _event: DirectiveHandler = (
     return
   }
 
-  const handler = ctx.eval(toFunctionExp(exp, isPipe ? '$msg' : '$event'))
+  const handler = ctx.eval(toSimpleOrFunctionExp(exp, isPipe ? '$msg' : '$event'))
 
   if (!isFunction(handler)) {
     return

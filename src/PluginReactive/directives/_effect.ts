@@ -5,7 +5,7 @@ import { MOD_ONCE } from '../reference.ts'
 import { DIR_EXP, DIR_MODS } from '../../reference.ts'
 import { isFunction, logWarn } from '../../common.ts'
 import { untracked } from '../store.ts'
-import { toFunctionExp } from '../expression.ts'
+import { toSimpleOrFunctionExp } from '../expression.ts'
 
 export const _effect: DirectiveHandler = (
   ctx,
@@ -15,11 +15,9 @@ export const _effect: DirectiveHandler = (
     [DIR_MODS]: mods,
   },
 ) => {
-  const value = toFunctionExp(exp)
-  const func = ctx.eval(value)
-
+  const func = ctx.eval(toSimpleOrFunctionExp(exp))
   if (!isFunction(func)) {
-    logWarn(`[()] not a function: ${value}`)
+    logWarn(`[()] not a function: ${exp}`)
     return
   }
 
