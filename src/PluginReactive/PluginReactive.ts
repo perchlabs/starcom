@@ -142,7 +142,7 @@ export default {
     let ctx = el[ContextIndex]
     if (ctx) {
       // It was removed and put back.  The data and the elements are still there.
-      ctx.checkConnection()
+      ctx.updateEffects()
     } else {
       ctx = makeContext(man, el, makeContextData(Com, el))
       ObjectAssign(el, {
@@ -162,7 +162,7 @@ export default {
 
   [DISCONNECTED]({el}: UpgradedPluginCallbackParams) {
     el[ConnectionIndex]?.teardown()
-    el[ContextIndex]?.checkConnection()
+    el[ContextIndex]?.updateEffects()
   },
 } as Plugin
 

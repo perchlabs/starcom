@@ -57,7 +57,7 @@ const noData: DataRecord = new Proxy(fetchHelpers, {
 // What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
 interface Lifecycle {
   teardown(): void
-  checkConnection?(): void
+  updateEffects?(): void
 }
 
 // Create a context.  The plugin makes the root context of a component, and `scope` makes the nested ones.
@@ -168,7 +168,7 @@ export const makeContext = (
 
     effect(fn, label = ctx.label) {
       const toggle = createEffect(fn, label)
-      const checkConnection = () => {
+      const updateEffects = () => {
         if (host.isConnected) {
           // Runs once the current code is done, but before timers and the next paint.  By then it may have been
           // torn down or disconnected.
@@ -177,14 +177,14 @@ export const makeContext = (
           toggle(false)
         }
       }
-      addLifecycle({checkConnection, teardown: () => toggle(false)})
-      checkConnection()
+      addLifecycle({updateEffects, teardown: () => toggle(false)})
+      updateEffects()
     },
 
     // Called when the component is removed from the page or put back.  Stops or restarts the effects of all
     // its contexts, and unlike `teardown` it keeps the data and the elements.
-    checkConnection() {
-      untracked(() => lifecycles.forEach(item => item.checkConnection?.()))
+    updateEffects() {
+      untracked(() => lifecycles.forEach(item => item.updateEffects?.()))
     },
 
     onTeardown(teardown: () => void) {

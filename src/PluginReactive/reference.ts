@@ -49,7 +49,7 @@ export interface Context {
   // Errors are logged with `label`, which is the current directive by default.
   effect: (fn: EffectFunc, label?: string) => void
   // Start or stop the effects in every context of the component.
-  checkConnection(): void
+  updateEffects(): void
   eval: (exp: string | symbol, dataExtra?: DataRecord | null) => unknown
   readonly data: DataRecord
   var: StoreAdder
