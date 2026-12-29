@@ -87,8 +87,8 @@ Element IDs are sandboxed via shadow dom.
 | [`%`](#print-clean-text) | text (clean text) |
 | [`%%`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
-| [`?`](#parameters) | parameter (offers special case ?class and ?style) |
-| [`?@`](#two-way-binding) | parameter or form field in both directions |
+| [`?`](#props) | pass a value to a prop, a form field or an attribute (offers special case ?class and ?style) |
+| [`?@`](#two-way-binding) | prop or form field in both directions |
 | [`()`](#reactive-effect) | effect runner |
 | [`$\|`](#piping) | declare a pipe |
 | [`\|`](#piping) | send to a pipe |
@@ -311,9 +311,9 @@ Only use `%%` with content which you trust, because it can run scripts.  Use `%`
 <div %%="'<div>hello</div>'"></div>
 ```
 
-### Parameters
+### Props
 
-Add component object properties, which can also be set with html attributes, with `<param>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element) using a slightly different `$` operator.
+A prop is a value which a component can be given from outside.  Add one with `$name` on a `<param>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element).  It is a property of the element, an attribute which can set it, and a variable inside the component.
 
 | Modifier | Description |
 | -------- | ----------- |
@@ -331,13 +331,13 @@ Add component object properties, which can also be set with html attributes, wit
 
 <my-counter count="5"></my-counter>
 
-<!-- Use '?' directive to pass reactive arguments (set properties) to elements -->
+<!-- Use the '?' directive to pass a reactive value to a prop -->
 <my-counter $count=5 ?count="count"></my-counter>
-<!-- If the property and variable have the same name then it can be shortened -->
+<!-- If the prop and the variable have the same name then it can be shortened -->
 <my-counter $count=5 ?count></my-counter>
 ```
 
-On a component, `?` sets the property of a parameter to the value itself, so it can be an array, an object or a function.  The attribute only changes with `.reflect`.
+On a component, `?` sets a prop to the value itself, so it can be an array, an object or a function.  The attribute only changes with `.reflect`.
 
 ```html
 <template *com="my-list">
@@ -358,7 +358,7 @@ On a component, `?` sets the property of a parameter to the value itself, so it 
 
 #### Two-way binding
 
-Use `?@` to also set the variable when the user changes a form field, or when a component changes its parameter.
+Use `?@` to also set the variable when the user changes a form field, or when a component changes its prop.
 
 ```html
 <meta $name $age=18 $agree=false $total=0>
@@ -373,7 +373,7 @@ A number or range field gives a number, or `null` when it is empty.  Properties 
 
 #### Flags
 
-A `.flag` parameter works like `disabled` in HTML: it is true when the attribute is present, even as `open="false"`.  To pass `false`, leave the attribute out or use an expression with the `?` directive, such as `?open="false"`.
+A `.flag` prop works like `disabled` in HTML: it is true when the attribute is present, even as `open="false"`.  To pass `false`, leave the attribute out or use an expression with the `?` directive, such as `?open="false"`.
 
 | Usage | Value of `open` |
 | ----- | --------------- |
@@ -411,7 +411,7 @@ Set options of the component itself with `+` on a `<param>`.
 
 #### Share data between components
 
-`?` passes the current value and passes it again when it changes.  When the component changes its parameter, the value outside stays the same.  Use [`?@`](#two-way-binding) or an event to send it back, or share live data in one of these ways:
+`?` passes the current value and passes it again when it changes.  When the component changes its prop, the value outside stays the same.  Use [`?@`](#two-way-binding) or an event to send it back, or share live data in one of these ways:
 
 ```html
 <!-- Give access to all of the variables: the component can use `store.count` and `store.count++` -->

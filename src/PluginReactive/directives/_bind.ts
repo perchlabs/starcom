@@ -39,7 +39,7 @@ export const _bind: DirectiveHandler = (ctx, el, def) => {
           untracked(() => set(value))
         }, full))
       } else {
-        logWarn(`[${full}] not a form field or a parameter`)
+        logWarn(`[${full}] not a form field or a prop`)
       }
     })
   }
