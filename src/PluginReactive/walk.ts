@@ -6,8 +6,8 @@ import type {
   BranchHandler,
   NextElement,
 } from './reference.ts'
-import { isMetaElement, logWarn, ObjectKeys } from '../common.ts'
-import { getDirectives, reDirective } from '../directive.ts'
+import { isMetaElement, ObjectKeys } from '../common.ts'
+import { getDirectives, reDirective, warnInvalid } from '../directive.ts'
 import { byOp, runDirectives } from './directive_handlers.ts'
 import { nextWalkable } from './utils.ts'
 // Branch Directives
@@ -60,9 +60,9 @@ export const walk = (ctx: Context, el: Element): NextElement => {
   }
   runDirectives(ctx, el, dirs, op => handlers[op])
 
-  // A misspelled op, or one without its opener, such as a `*then` which no promise directive took.
+  // A misspelled op, or one without its opener, such as a `*else`, `*else-if`, `*then` and `*catch`.
   dirs.forEach(({[DIR_OP]: op, [DIR_FULL]: full}) =>
-    op in dataHandlers || op in handlers || logWarn(`[${full}] directive ignored`))
+    op in dataHandlers || op in handlers || warnInvalid(full))
 
   if (!isContainer) {
     const next = nextWalkable(el)

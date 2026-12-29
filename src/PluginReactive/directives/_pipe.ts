@@ -15,7 +15,8 @@ import {
   removeBetween,
 } from '../../common.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
-import { printEffect, toText, warnValueIgnored } from '../print.ts'
+import { warnValueIgnored } from '../../directive.ts'
+import { printEffect, toText } from '../print.ts'
 import { withOps } from '../directive_handlers.ts'
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.

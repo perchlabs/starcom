@@ -2,7 +2,7 @@ import type {
   DirectiveDef,
   DirectiveMods,
 } from './reference.ts'
-import { DIR_FULL } from './reference.ts'
+import { DIR_EXP, DIR_FULL } from './reference.ts'
 import {
   attributeEntries,
   kebabToCamel,
@@ -32,13 +32,23 @@ export const reDirective = new RegExp('^' + SYMBOL)
 const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
 // Only the shape of a directive.  Whether its op exists is up to what handles it.
-const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(${SYMBOL}+)(${KEBAB})?)((\.[a-z0-9,\(\)]+)*)$`)
+const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z-]+)|(${SYMBOL}+)(${KEBAB})?)((\.[a-z0-9,\(\)]+)*)$`)
 
 // A modifier can have a value, such as `.debounce(300)`, or a list, such as `.key(enter,space)`.
 const reMod = /\.([a-z]+)(?:\(([a-z0-9,]+)\))?/g
 
 // The values of a modifier, such as `.key(enter,space)`.  Empty when it is not set or has no value.
 export const getModValues = (mods: DirectiveMods, mod: string) => mods[mod]?.split(',') ?? []
+
+// For an attribute which looks like a directive, but is not one.
+export const warnInvalid = (full: string) => logWarn(`Invalid directive '${full}'`)
+
+// For a directive whose name already says what it uses, such as `%name`, or which has no use for a value, such as `*else`.
+export const warnValueIgnored = (dir: DirectiveDef) => {
+  if (dir[DIR_EXP]) {
+    logWarn(`[${dir[DIR_FULL]}] value ignored`)
+  }
+}
 
 export const parseDirective = (full: string, exp: string): DirectiveDef | undefined => {
   const match = full.match(reDirectiveExpand)
@@ -60,5 +70,5 @@ export const parseDirective = (full: string, exp: string): DirectiveDef | undefi
       full,
     ] as DirectiveDef
   }
-  logWarn(`Invalid directive '${full}'`)
+  warnInvalid(full)
 }

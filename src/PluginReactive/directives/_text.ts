@@ -13,7 +13,8 @@ import {
   TEXT_MOD_PREPEND,
   TEXT_MOD_REPLACE,
 } from '../reference.ts'
-import { printEffect, toText, warnValueIgnored } from '../print.ts'
+import { warnValueIgnored } from '../../directive.ts'
+import { printEffect, toText } from '../print.ts'
 import { withOps } from '../directive_handlers.ts'
 
 const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
@@ -27,6 +28,7 @@ const textHandler = (isHTML: boolean): PassiveHandler => (
 ) => {
   const [exp, camel, mods, , , full] = dir
   const expOrName = camel ?? exp
+  // If a name was specified then ignore the expression value.
   if (camel) {
     warnValueIgnored(dir)
   }
