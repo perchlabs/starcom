@@ -28,7 +28,7 @@ export const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
 const enum Block {
-  Promise,
+  Pending,
   Then,
   Catch,
 }
@@ -39,7 +39,7 @@ type BlockSpec = [
   exp: string,
 ]
 // Indexed by `Block`.
-type BlockSpecs = [promise: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
+type BlockSpecs = [pending: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 
 // The directive which marks each result block, indexed by `Block`.  The pending block has none.
 const blockOps = ['', '*then', '*catch']
@@ -61,14 +61,14 @@ export const _promise: BranchDirectiveHandler = (
     return
   }
   let ctx: Context | undefined
-  let ptr: WalkableReturn = elRoot
+  let nextEl: WalkableReturn = elRoot
 
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
   // Remove promise initiators.
   getDirectives(elRoot, rePromise).forEach(def => elRoot.removeAttribute(def[DIR_FULL]))
-  const blkSpecs: BlockSpecs = [[elRoot, expRoot]]
+  const blocks: BlockSpecs = [[elRoot, expRoot]]
 
   // The fetch settings on the element itself are also for its own request.
   const ctxRequest = ctxRoot.scope()
@@ -76,24 +76,24 @@ export const _promise: BranchDirectiveHandler = (
 
   // Scanning stops for good at an element which starts its own promise directive.
   let done = false
-  // Takes `ptr` as `key`'s block if it has that block's directive (removing the directive), and
-  // moves on to the next element when it does or when `forceWalk` is set.
-  const scan = (key: Block.Then | Block.Catch, forceWalk?: boolean) => {
-    let tpl: BlockSpec | undefined
-    if (ptr && !done) {
-      if (getDirectives(ptr, rePromise).length) {
+  // Takes `nextEl` as `key`'s block if it has that block's directive (removing the directive), and
+  // moves on to the next element when it does or when `alwaysAdvance` is set.
+  const scan = (key: Block.Then | Block.Catch, alwaysAdvance?: boolean) => {
+    let block: BlockSpec | undefined
+    if (nextEl && !done) {
+      if (getDirectives(nextEl, rePromise).length) {
         done = true
       } else {
-        const dir = pullDir(ptr, blockOps[key])
+        const dir = pullDir(nextEl, blockOps[key])
         if (dir) {
-          tpl = blkSpecs[key] = [ptr, dir[DIR_EXP]]
+          block = blocks[key] = [nextEl, dir[DIR_EXP]]
         }
-        if (tpl || forceWalk) {
-          ptr = nextWalkable(ptr)
+        if (block || alwaysAdvance) {
+          nextEl = nextWalkable(nextEl)
         }
       }
     }
-    return tpl
+    return block
   }
 
   if (scan(Block.Then)) {
@@ -104,16 +104,16 @@ export const _promise: BranchDirectiveHandler = (
   }
 
   const anchor = swapForAnchor(elRoot)
-  blkSpecs.forEach(spec => spec?.[0].remove())
+  blocks.forEach(spec => spec?.[0].remove())
 
-  if (method && !blkSpecs[Block.Then] && !blkSpecs[Block.Catch]) {
-    blkSpecs[Block.Then] = [elRoot, '']
+  if (method && !blocks[Block.Then] && !blocks[Block.Catch]) {
+    blocks[Block.Then] = [elRoot, '']
     // A result which is sent to a pipe is printed by the listeners instead.  (The response body can only be read once.)
     if (!getDirectives(elRoot, rePrint).length) {
       elRoot.setAttribute('%%', '')
     }
   }
-  const hasSeparatePromiseBlock = elRoot !== blkSpecs[Block.Then]?.[0] && elRoot !== blkSpecs[Block.Catch]?.[0]
+  const hasSeparatePendingBlock = elRoot !== blocks[Block.Then]?.[0] && elRoot !== blocks[Block.Catch]?.[0]
 
   let controller: AbortController | undefined
 
@@ -126,10 +126,10 @@ export const _promise: BranchDirectiveHandler = (
   // Replace the block on display with `key`'s block, if there is one.
   const show = (key: Block, value?: unknown) => {
     clear()
-    if (blkSpecs[key]) {
-      const [el, exp] = blkSpecs[key]
+    if (blocks[key]) {
+      const [el, exp] = blocks[key]
       const data: DataRecord = {}
-      if (key !== Block.Promise) {
+      if (key !== Block.Pending) {
         data[exp || STORE_DEFAULT_INDEX] = value
       }
       attempt(
@@ -163,8 +163,8 @@ export const _promise: BranchDirectiveHandler = (
           promise = Promise.resolve(source)
         }
 
-        if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
-          show(Block.Promise)
+        if (hasSeparatePendingBlock && await isPromisePending(promise) && !signal.aborted) {
+          show(Block.Pending)
         }
 
         let key = Block.Then as Block
@@ -174,7 +174,7 @@ export const _promise: BranchDirectiveHandler = (
         })
         if (!signal.aborted) {
           // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
-          if (key === Block.Catch && !blkSpecs[key]) {
+          if (key === Block.Catch && !blocks[key]) {
             logError(`[${op}] `, value)
           }
           show(key, value)
@@ -185,5 +185,5 @@ export const _promise: BranchDirectiveHandler = (
     }
   })
 
-  return ptr
+  return nextEl
 }
