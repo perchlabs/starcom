@@ -49,7 +49,7 @@ const sharedAccessors: Record<string, Accessor> = {}
 // fetch helpers from here.
 const noData: DataRecord = new Proxy(fetchHelpers, {
   set(_target, camel) {
-    logWarn(`Property '${String(camel)}' undefined`)
+    logWarn(`Variable '${String(camel)}' undefined`)
     return false
   },
 })

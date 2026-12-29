@@ -22,7 +22,7 @@ export const _cssprop: DirectiveHandler = (
   }
 
   const exprReal = exp || camel!
-  const propName = `--${kebab}`
+  const cssName = `--${kebab}`
 
   let style: HTMLStyleElement
   if (isMetaElement(el)) {
@@ -43,7 +43,7 @@ export const _cssprop: DirectiveHandler = (
     if (style) {
       let css = ''
       if (value) {
-        const rule = `{ ${propName}: ${value}; }`
+        const rule = `{ ${cssName}: ${value}; }`
         // In a container, `@scope` limits the rule to the parent of the `<meta>`.
         //
         // At the top of a component the parent is the shadow root, which is not an element.  `:host` is used
@@ -60,7 +60,7 @@ export const _cssprop: DirectiveHandler = (
       }
       style.textContent = css
     } else {
-      (el as HTMLElement).style.setProperty(propName, value)
+      (el as HTMLElement).style.setProperty(cssName, value)
     }
   })
 }

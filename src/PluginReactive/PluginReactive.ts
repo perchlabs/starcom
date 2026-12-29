@@ -102,7 +102,7 @@ export default {
             }
           } else {
             // Not connected yet, so keep it for `makeContextData`.
-            // This allows programmatic creation of elements with assigned attributes
+            // This allows programmatic creation of elements with assigned props
             // before they're connected, which would otherwise be ignored.
             setBeforeConnect(this, camel, value)
           }
@@ -125,7 +125,7 @@ export default {
     newValue: string | null,
   ) {
     const data = el[DataIndex]
-    // The component class may also observe attributes which are not a `<param>`.
+    // The component class may also observe attributes which do not belong to a prop.
     const def = propsByComponent[Com.def.name][kebab]
 
     if (data && def) {
