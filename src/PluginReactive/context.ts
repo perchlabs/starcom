@@ -249,12 +249,14 @@ export const makeContext = (
   }
 
   const addShared = (camel: string | symbol, create: (sharedKey: string) => Accessor) => {
-    if (!isSymbol(camel)) {
-      // Not the name of the element, which is only `p` for a component which extends `<p is="my-component">`.
-      const {name} = host.constructor.def
-      const sharedKey = `${COM_ATTR}-${name}-${camel}`
-      defineVar(camel, sharedAccessors[sharedKey] ??= create(sharedKey))
+    // The default store value has no name to share it by.
+    if (isSymbol(camel)) {
+      throw 'needs a name'
     }
+    // Not the name of the element, which is only `p` for a component which extends `<p is="my-component">`.
+    const {name} = host.constructor.def
+    const sharedKey = `${COM_ATTR}-${name}-${camel}`
+    defineVar(camel, sharedAccessors[sharedKey] ??= create(sharedKey))
   }
 
   const defineVar = (camel: string | symbol, accessor: Accessor, configurable?: boolean) => {

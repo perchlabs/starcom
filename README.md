@@ -263,6 +263,15 @@ Use reactive data modifiers `save`, `cache`, `sync`, `calc`.
 <meta $dismissed.cache(7d)=false>
 ```
 
+Without a name, `$` sets the default store value, which `%` and `%%` print when they have no name or value either.  A [fetch](#promises-and-fetch) puts its result there too.  It cannot be changed afterwards, but with `.calc` it follows other variables.  `.sync`, `.save` and `.cache` need a name.
+
+```html
+<div $="'hello'" %></div>
+
+<meta $count=0>
+<button @click="count++" $.calc="() => count * 2" %></button>
+```
+
 #### Amounts of time
 
 Every time is in milliseconds, unless it has a unit: `ms`, `s` (seconds), `m` (minutes), `h` (hours) or `d` (days).  So `.debounce(1500)`, `.throttle(2s)`, `.save(12h)` and `.expire(5s)` all work.
