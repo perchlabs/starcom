@@ -12,6 +12,7 @@ import type {
 import {
   isElement,
   isString,
+  attempt,
   ArrayFrom,
   ObjectFromEntries,
   lowerNodeName,
@@ -77,8 +78,9 @@ const importElements = async (man: ComponentManager, elements: Element[], base?:
       case 'source':
         el.remove()
         const src = getAttr(el, 'src')
-        if (src) {
-          const ident = man.resolve(urlPrefix + src, base)
+        // One which cannot be resolved is logged and left out.  It must not stop the others, or the component they are in.
+        const ident = src && attempt(() => man.resolve(urlPrefix + src, base), '<source>') as ComponentIdentity | undefined
+        if (ident) {
           const {name, path} = ident
 
           if (!man.has(name)) {
