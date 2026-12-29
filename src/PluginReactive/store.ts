@@ -58,23 +58,23 @@ const {
   },
   unwatched(node) {
     if (node.depsTail) {
-      clear(node, ReactiveFlags.Mutable | ReactiveFlags.Dirty)
+      dropAllDeps(node, ReactiveFlags.Mutable | ReactiveFlags.Dirty)
     }
   },
 })
 
 // Remove the dependencies which the last run did not use.
-const purge = (node: StoreNode) => {
+const dropUnusedDeps = (node: StoreNode) => {
   let dep = node.depsTail ? node.depsTail.nextDep : node.deps
   while (dep) {
     dep = unlink(dep, node)
   }
 }
 
-const clear = (node: StoreNode, flags: ReactiveFlags) => {
+const dropAllDeps = (node: StoreNode, flags: ReactiveFlags) => {
   node.depsTail = undefined
   node.flags = flags
-  purge(node)
+  dropUnusedDeps(node)
 }
 
 // Nothing here needs a `finally`, because `attempt` catches what `fn` throws.
@@ -89,11 +89,11 @@ const run = (node: StoreNode, flags: ReactiveFlags) => {
   --runDepth
   activeSub = sub
   node.flags &= ~ReactiveFlags.RecursedCheck
-  purge(node)
+  dropUnusedDeps(node)
   // An effect which stopped itself has no flags.
   if (!node.flags) {
-    cleanup(node)
-    clear(node, ReactiveFlags.None)
+    runCleanup(node)
+    dropAllDeps(node, ReactiveFlags.None)
   }
 }
 
@@ -101,7 +101,7 @@ const needsUpdate = (node: StoreNode) =>
   node.flags & ReactiveFlags.Dirty ||
   node.flags & ReactiveFlags.Pending && checkDirty(node.deps!, node)
 
-const cleanup = (node: StoreNode) => {
+const runCleanup = (node: StoreNode) => {
   const {value} = node
   node.value = undefined
   // Only a function is a cleanup.  Anything else, such as a promise, is ignored.
@@ -115,7 +115,7 @@ const flush = () => {
   while (node = queue[queueIndex++]) {
     const dirty = needsUpdate(node)
     if (dirty) {
-      cleanup(node)
+      runCleanup(node)
     }
     // The flags are empty once it is stopped, which its own cleanup may have done.
     if (node.flags) {
@@ -216,8 +216,8 @@ export const createEffect = (fn: () => unknown, label?: string) => {
         next = next.nextDep
       }
     }
-    cleanup(node)
-    clear(node, ReactiveFlags.None)
+    runCleanup(node)
+    dropAllDeps(node, ReactiveFlags.None)
   }
 
   return (on: boolean) => {

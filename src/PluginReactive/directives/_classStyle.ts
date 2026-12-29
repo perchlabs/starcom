@@ -7,13 +7,13 @@ import {
   ArrayFrom,
   ObjectEntriesEach,
   camelToKebab,
-  split,
+  splitWords,
   getAttr,
 } from '../../common.ts'
 
 export const bindClass = (ctx: Context, el: Element, exp: string) => {
   // Store original classes from HTML.  The attribute is used because `className` is not a string on SVG.
-  const originalClasses = split(getAttr(el, 'class') ?? '')
+  const originalClasses = splitWords(getAttr(el, 'class') ?? '')
 
   ctx.effect(() => {
     const value = ctx.eval(exp)
@@ -29,7 +29,7 @@ export const bindClass = (ctx: Context, el: Element, exp: string) => {
       })
     } else if (isString(value)) {
       // String (from ternary or direct expression): "bg-blue text-white"
-      split(value).forEach(c => classes.add(c))
+      splitWords(value).forEach(c => classes.add(c))
     }
 
     // Apply the final class list
@@ -52,11 +52,11 @@ export const bindStyle = (ctx: Context, el: Element & ElementCSSInlineStyle, exp
       el.style.cssText = `${originalStyle}; ${value}`
     } else if (isObject(value)) {
       // Object: { color: 'red', fontSize: '14px' }
-      ObjectEntriesEach(value, ([prop, val]) => {
+      ObjectEntriesEach(value, ([cssName, val]) => {
         if (val != null) {
           // Convert camelCase to kebab-case (fontSize -> font-size).  The name of a CSS variable is kept, because
           // capitals matter in it.
-          el.style.setProperty(prop.startsWith('--') ? prop : camelToKebab(prop), `${val}`)
+          el.style.setProperty(cssName.startsWith('--') ? cssName : camelToKebab(cssName), `${val}`)
         }
       })
     }

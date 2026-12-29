@@ -8,8 +8,8 @@ import { _cssprop } from './_cssprop.ts'
 export const _data_cssprop: DirectiveHandler = (
   ctx,
   el,
-  def,
+  dir,
 ) => {
-  _data(ctx, el, def)
-  _cssprop(ctx, el, def.with(DIR_EXP, '') as typeof def)
+  _data(ctx, el, dir)
+  _cssprop(ctx, el, dir.with(DIR_EXP, '') as typeof dir)
 }

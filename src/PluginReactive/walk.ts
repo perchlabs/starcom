@@ -7,7 +7,7 @@ import type {
   ContextableNode,
   BranchDirectiveHandler,
   DirectiveHandler,
-  WalkableReturn,
+  NextElement,
 } from './reference.ts'
 import {
   isMetaElement,
@@ -48,29 +48,29 @@ type WalkDefinition = [RegExp, HandlerMap]
 // What runs before and after the children are walked.
 type WalkDefinitions = [pre: WalkDefinition, post: WalkDefinition]
 
-export const walk = (ctx: Context, el: Element): WalkableReturn => {
-  let def: DirectiveDef | undefined
+export const walk = (ctx: Context, el: Element): NextElement => {
+  let dir: DirectiveDef | undefined
 
   for (const [key, handler] of branchDirs) {
-    if (def = pullDir(el, key)) {
-      ctx.label = def[DIR_FULL]
-      return handler(ctx, el, def)
+    if (dir = pullDir(el, key)) {
+      ctx.label = dir[DIR_FULL]
+      return handler(ctx, el, dir)
     }
   }
 
   const isContainer = !isMetaElement(el)
-  const walkDefList = isContainer ? containerWalk : voidWalk
-  const defLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
+  const walkDefList = isContainer ? containerWalk : metaWalk
+  const dirLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
 
-  if (isContainer && defLists.flat().length) {
+  if (isContainer && dirLists.flat().length) {
     ctx = ctx.scope()
   }
 
   // At this point nothing has been changed yet.
-  const run = (step: number) => defLists[step].forEach(def => {
+  const run = (step: number) => dirLists[step].forEach(dir => {
     // Labels the current lifecycle for effect logging.
-    ctx.label = def[DIR_FULL]
-    walkDefList[step][1][def[DIR_OP]](ctx, el, def)
+    ctx.label = dir[DIR_FULL]
+    walkDefList[step][1][dir[DIR_OP]](ctx, el, dir)
   })
   run(0)
   if (isContainer) {
@@ -86,7 +86,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
 }
 
 export const walkChildren = (ctx: Context, node: ContextableNode) => {
-  let child: WalkableReturn = node.firstElementChild
+  let child: NextElement = node.firstElementChild
   while (child) {
     child = walk(ctx, child) ?? nextWalkable(child)
   }
@@ -109,7 +109,7 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
 export const hasBranchDir = (el: Element) => branchDirs.some(([key]) => el.hasAttribute(key))
 
 // Directives which work the same on a `<meta>` as on any other element.
-const sharedPreWalk: HandlerMap = {
+const sharedPreHandlers: HandlerMap = {
   $: _data,
   '$--': _data_cssprop,
   '$|': _dataPipe,
@@ -131,7 +131,7 @@ const postWalk = makeWalkDefinition({
 
 const containerWalk: WalkDefinitions = [
   makeWalkDefinition({
-    ...sharedPreWalk,
+    ...sharedPreHandlers,
     '%': _clearContent,
     '%%': _clearContent,
     '|%': _contentContext,
@@ -141,7 +141,7 @@ const containerWalk: WalkDefinitions = [
 ]
 
 // A `<meta>` has no children, but its data is still set up first.
-const voidWalk: WalkDefinitions = [
-  makeWalkDefinition(sharedPreWalk),
+const metaWalk: WalkDefinitions = [
+  makeWalkDefinition(sharedPreHandlers),
   postWalk,
 ]

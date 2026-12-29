@@ -1,5 +1,5 @@
 <!--
-  Passing values to a component with `?`, and getting them back.  A parameter receives the value itself, such as
+  Passing values to a component with `?`, and getting them back.  A prop receives the value itself, such as
   an array.  To try it by hand, add items, count and use the shared numbers.
 -->
 <template *com="test-pass-target">
@@ -88,7 +88,7 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
     // Values
 
     const target = find('.target')
-    check('A parameter receives the same array, also with .json',
+    check('A prop receives the same array, also with .json',
       target.items === $data.items, target.points === $data.items, text(target, 'b') === '2')
     check('Other values are passed as they are, also with the short form',
       target.size === 2, target.label === 'a', target.longName === 'long')

@@ -92,9 +92,9 @@ export const findPipe = (
 
 // Call `handler` with each message of the pipe which a directive names, while the component is in the page.
 // When it is put back, it only gets the kept messages which it has not had yet.
-export const pipeEffect = (ctx: Context, def: DirectiveDef, handler: (value: any) => void) => {
-  const [, , mods, , , full] = def
-  const [pipe, limit] = findPipe(ctx, def)
+export const pipeEffect = (ctx: Context, dir: DirectiveDef, handler: (value: any) => void) => {
+  const [, , mods, , , full] = dir
+  const [pipe, limit] = findPipe(ctx, dir)
   if (pipe) {
     let last = 0
     const receive: Receive = ([value, id]) => {

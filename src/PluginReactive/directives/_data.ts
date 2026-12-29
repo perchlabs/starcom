@@ -2,18 +2,18 @@ import type {
   DirectiveHandler,
 } from '../reference.ts'
 import {
-  isObject,
-  ObjectEntriesEach,
   logWarn,
   toMs,
 } from '../../common.ts'
 import {
+  DEFAULT_KEY,
   STORE_MOD_CACHE,
   STORE_MOD_SAVE,
   STORE_MOD_VAR,
   storeMods,
 } from '../reference.ts'
 
+// `$name` declares a variable.  Without a name it sets the default store value, which `%` prints.
 export const _data: DirectiveHandler = (
   ctx,
   _el,
@@ -31,15 +31,8 @@ export const _data: DirectiveHandler = (
   const limit = time ? toMs(time, full) : undefined
 
   try {
-    const v = ctx.eval(exp)
-    if (camel) {
-      store([camel, v], limit)
-    } else if (isObject(v)) {
-      ObjectEntriesEach(v, entry => store(entry, limit))
-    } else {
-      throw ''
-    }
+    store([camel ?? DEFAULT_KEY, ctx.eval(exp)], limit)
   } catch (e) {
-    logWarn(`[$${camel}]`, e)
+    logWarn(`[${full}]`, e)
   }
 }

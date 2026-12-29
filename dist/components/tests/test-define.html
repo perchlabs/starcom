@@ -150,7 +150,7 @@
     one.$querySelector('button').click()
     two.$querySelector('button').click()
     await wait()
-    check('Each element has its own content, data and parameters', text(one, 'button') === '1', text(two, 'button') === '5')
+    check('Each element has its own content, data and props', text(one, 'button') === '1', text(two, 'button') === '5')
 
     // Scripts
 

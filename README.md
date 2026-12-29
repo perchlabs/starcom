@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.1k` minified
-- `11.2k` gzipped
+- `23.2k` minified
+- `11.3k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -87,8 +87,8 @@ Element IDs are sandboxed via shadow dom.
 | [`%`](#print-clean-text) | text (clean text) |
 | [`%%`](#print-raw-html) | html (unescaped HTML) |
 | [`--`](#css-custom-properties)<br>[`$--`](#css-custom-properties) | [CSS Custom Property](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) |
-| [`?`](#parameters) | parameter (offers special case ?class and ?style) |
-| [`?@`](#two-way-binding) | parameter or form field in both directions |
+| [`?`](#props) | pass a value to a prop, a form field or an attribute (offers special case ?class and ?style) |
+| [`?@`](#two-way-binding) | prop or form field in both directions |
 | [`()`](#reactive-effect) | effect runner |
 | [`$\|`](#piping) | declare a pipe |
 | [`\|`](#piping) | send to a pipe |
@@ -263,6 +263,15 @@ Use reactive data modifiers `save`, `cache`, `sync`, `calc`.
 <meta $dismissed.cache(7d)=false>
 ```
 
+Without a name, `$` sets the default store value, which `%` and `%%` print when they have no name or value either.  A [fetch](#promises-and-fetch) puts its result there too.  It cannot be changed afterwards, but with `.calc` it follows other variables.  `.sync`, `.save` and `.cache` need a name.
+
+```html
+<div $="'hello'" %></div>
+
+<meta $count=0>
+<button @click="count++" $.calc="() => count * 2" %></button>
+```
+
 #### Amounts of time
 
 Every time is in milliseconds, unless it has a unit: `ms`, `s` (seconds), `m` (minutes), `h` (hours) or `d` (days).  So `.debounce(1500)`, `.throttle(2s)`, `.save(12h)` and `.expire(5s)` all work.
@@ -311,9 +320,9 @@ Only use `%%` with content which you trust, because it can run scripts.  Use `%`
 <div %%="'<div>hello</div>'"></div>
 ```
 
-### Parameters
+### Props
 
-Add component object properties, which can also be set with html attributes, with `<param>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element) using a slightly different `$` operator.
+A prop is a value which a component can be given from outside.  Add one with `$name` on a `<param>` [void element](https://developer.mozilla.org/en-US/docs/Glossary/Void_element).  It is a property of the element, an attribute which can set it, and a variable inside the component.
 
 | Modifier | Description |
 | -------- | ----------- |
@@ -331,13 +340,13 @@ Add component object properties, which can also be set with html attributes, wit
 
 <my-counter count="5"></my-counter>
 
-<!-- Use '?' directive to pass reactive arguments (set properties) to elements -->
+<!-- Use the '?' directive to pass a reactive value to a prop -->
 <my-counter $count=5 ?count="count"></my-counter>
-<!-- If the property and variable have the same name then it can be shortened -->
+<!-- If the prop and the variable have the same name then it can be shortened -->
 <my-counter $count=5 ?count></my-counter>
 ```
 
-On a component, `?` sets the property of a parameter to the value itself, so it can be an array, an object or a function.  The attribute only changes with `.reflect`.
+On a component, `?` sets a prop to the value itself, so it can be an array, an object or a function.  The attribute only changes with `.reflect`.
 
 ```html
 <template *com="my-list">
@@ -358,7 +367,7 @@ On a component, `?` sets the property of a parameter to the value itself, so it 
 
 #### Two-way binding
 
-Use `?@` to also set the variable when the user changes a form field, or when a component changes its parameter.
+Use `?@` to also set the variable when the user changes a form field, or when a component changes its prop.
 
 ```html
 <meta $name $age=18 $agree=false $total=0>
@@ -369,11 +378,11 @@ Use `?@` to also set the variable when the user changes a form field, or when a 
 <my-counter ?@count="total"></my-counter>
 ```
 
-A number or range field gives a number, or `null` when it is empty.  Properties work too, such as `?@value="user.name"`.
+A number or range field gives a number, or `null` when it is empty.  A property of an object works too, such as `?@value="user.name"`.
 
 #### Flags
 
-A `.flag` parameter works like `disabled` in HTML: it is true when the attribute is present, even as `open="false"`.  To pass `false`, leave the attribute out or use an expression with the `?` directive, such as `?open="false"`.
+A `.flag` prop works like `disabled` in HTML: it is true when the attribute is present, even as `open="false"`.  To pass `false`, leave the attribute out or use an expression with the `?` directive, such as `?open="false"`.
 
 | Usage | Value of `open` |
 | ----- | --------------- |
@@ -411,7 +420,7 @@ Set options of the component itself with `+` on a `<param>`.
 
 #### Share data between components
 
-`?` passes the current value and passes it again when it changes.  When the component changes its parameter, the value outside stays the same.  Use [`?@`](#two-way-binding) or an event to send it back, or share live data in one of these ways:
+`?` passes the current value and passes it again when it changes.  When the component changes its prop, the value outside stays the same.  Use [`?@`](#two-way-binding) or an event to send it back, or share live data in one of these ways:
 
 ```html
 <!-- Give access to all of the variables: the component can use `store.count` and `store.count++` -->
@@ -466,9 +475,9 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 <my-color color="purple"></my-color>
 
 <template *com="my-color">
-  <!-- Create element attribute and property defaulting to green. -->
+  <!-- Create a prop which is green by default -->
   <param $color="'green'">
-  <!-- Have the CSS custom property track the element attribute -->
+  <!-- Have the CSS custom property follow the prop -->
   <meta --color>
 
   <!-- Print the current color of the component -->
@@ -505,8 +514,10 @@ A pipe sends messages to other parts of the page, including inside other compone
 <ul |%%log-pipe.append></ul>
 
 <!-- Handle each message -->
+<meta |@log-pipe="console.log($msg)">
+<!-- Add each message to an array -->
 <meta $lines="[]">
-<meta |@log-pipe="lines = [...lines, $msg]">
+<meta |@log-pipe="lines">
 ```
 
 An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
@@ -524,6 +535,7 @@ An unnamed value sends the default store value, so a fetch result can be placed 
 ```
 
 - Every listener gets each message once and in order, also when two messages are equal.
+- `|@name` with the path of an array, such as `lines` or `state.lines`, changes the array in place and updates what depends on it.  The variable can be replaced later.  While it is not an array, messages are skipped with a warning.
 - A promise is sent once it has resolved, and a `Response` is sent as its text.
 - The variable holds the pipe and not its last message, so `%name` does not print the messages.
 - Any component can send to a pipe, so everything sent to a pipe which is printed with `|%%` must be trusted.

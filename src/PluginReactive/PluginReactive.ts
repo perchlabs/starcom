@@ -46,22 +46,22 @@ import {
   ObjectCreate,
 } from '../common.ts'
 import { makeContext } from './context.ts'
-import { setEarly } from './utils.ts'
-import { params, setParams } from './params.ts'
+import { setBeforeConnect } from './utils.ts'
+import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
 import { fetchHelpers } from './request.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
-const FunctionsIndex = Symbol()
+const FUNCTIONS_KEY = Symbol()
 
 //////////////////////////
 // Instance constants.
 //////////////////////////
-const DataIndex = '$data'
-const ContextIndex = Symbol()
+const DATA_KEY = '$data'
+const CONTEXT_KEY = Symbol()
 // Of one connection, for `$effect`, because `connectedCallback` runs again when the element is put back.
-const ConnectionIndex = Symbol()
+const CONNECTION_KEY = Symbol()
 
 export default {
   async define({Com, Raw, params}: PluginDefineParams) {
@@ -78,9 +78,9 @@ export default {
       }
     })
 
-    const propDefs = parseParams(params)
-    setParams(Com.def.name, propDefs)
-    Upgrade[FunctionsIndex] = funcs
+    const propDefs = takeProps(params)
+    registerProps(Com.def.name, propDefs)
+    Upgrade[FUNCTIONS_KEY] = funcs
 
     // A name may be in it twice, because the browser only checks if it contains the name.
     Com[STATIC_OBSERVED_ATTRIBUTES] = Com[STATIC_OBSERVED_ATTRIBUTES].concat(ObjectKeys(propDefs))
@@ -88,10 +88,10 @@ export default {
     ObjectEntriesEach(propDefs, ([_kebab, [camel, convert]]) => {
       ObjectDefineProperty(proto, camel, {
         get() {
-          return this[DataIndex]?.[camel]
+          return this[DATA_KEY]?.[camel]
         },
         set(value) {
-          const data = this[DataIndex]
+          const data = this[DATA_KEY]
           if (data) {
             const next = convert(value)
             // The same object again means that it was changed in place, which the signal does not notice.
@@ -102,9 +102,9 @@ export default {
             }
           } else {
             // Not connected yet, so keep it for `makeContextData`.
-            // This allows programmatic creation of elements with assigned attributes
+            // This allows programmatic creation of elements with assigned props
             // before they're connected, which would otherwise be ignored.
-            setEarly(this, camel, value)
+            setBeforeConnect(this, camel, value)
           }
         },
       })
@@ -124,9 +124,9 @@ export default {
     _oldValue: string | null,
     newValue: string | null,
   ) {
-    const data = el[DataIndex]
-    // The component class may also observe attributes which are not a `<param>`.
-    const def = params[Com.def.name][kebab]
+    const data = el[DATA_KEY]
+    // The component class may also observe attributes which do not belong to a prop.
+    const def = propsByComponent[Com.def.name][kebab]
 
     if (data && def) {
       const [camel, convert, , toText] = def
@@ -139,34 +139,36 @@ export default {
   },
 
   [CONNECTED]({Com, man, el, content}: UpgradedPluginCallbackParams) {
-    let ctx = el[ContextIndex]
+    let ctx = el[CONTEXT_KEY]
     if (ctx) {
       // It was removed and put back.  The data and the elements are still there.
-      ctx.checkConnection()
+      ctx.updateEffects()
     } else {
       ctx = makeContext(man, el, makeContextData(Com, el))
       ObjectAssign(el, {
-        [ContextIndex]: ctx,
-        [DataIndex]: ctx.data,
-        $effect(fn: EffectFunc) { el[ConnectionIndex].effect(fn, '$effect') }
+        [CONTEXT_KEY]: ctx,
+        [DATA_KEY]: ctx.data,
+        $effect(fn: EffectFunc) { el[CONNECTION_KEY].effect(fn, '$effect') }
       })
       walkChildren(ctx, content)
-      ObjectEntriesEach(params[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
+      ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
           ctx.effect(() => writeAttr(el, kebab, toText(ctx.data[camel])), kebab)
         }
       })
     }
-    el[ConnectionIndex] = ctx.scope()
+    el[CONNECTION_KEY] = ctx.scope()
   },
 
   [DISCONNECTED]({el}: UpgradedPluginCallbackParams) {
-    el[ConnectionIndex]?.teardown()
-    el[ContextIndex]?.checkConnection()
+    el[CONNECTION_KEY]?.teardown()
+    el[CONTEXT_KEY]?.updateEffects()
   },
 } as Plugin
 
-const parseParams = (params: ComponentParams): PropDefs => {
+// Take the props out of the params of a component, which are all the directives on its `<param>` elements.  What is
+// left is for other plugins.
+const takeProps = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
@@ -212,13 +214,13 @@ const parseParams = (params: ComponentParams): PropDefs => {
 
 const makeContextData = (
   {
-    [FunctionsIndex]: funcs,
+    [FUNCTIONS_KEY]: funcs,
     def,
   }: UpgradeComponentConstructor,
   el: UpgradeComponent,
 ) => {
   const data: DataRecord = {...funcs}
-  ObjectEntriesEach(params[def.name], ([kebab, [camel, convert]]) => {
+  ObjectEntriesEach(propsByComponent[def.name], ([kebab, [camel, convert]]) => {
     // A property which was set before now is on the element itself, where it hides the one of the class.  It
     // wins over the attribute.
     data[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
@@ -230,9 +232,9 @@ const makeContextData = (
 type FunctionRecord = Record<string, (...args: any[]) => any>
 
 interface UpgradeComponent extends WebComponent {
-  [ContextIndex]: Context
-  [ConnectionIndex]: Context
-  [DataIndex]: DataRecord
+  [CONTEXT_KEY]: Context
+  [CONNECTION_KEY]: Context
+  [DATA_KEY]: DataRecord
   $computed: () => any
   $effect: (fn: EffectFunc) => any
   $signal: () => any
@@ -241,7 +243,7 @@ interface UpgradeComponent extends WebComponent {
 
 interface UpgradeComponentConstructor extends WebComponentConstructor {
   new (...args: any[]): UpgradeComponent
-  [FunctionsIndex]: FunctionRecord
+  [FUNCTIONS_KEY]: FunctionRecord
 }
 
 type UpgradedPluginCallbackParams = {

@@ -10,11 +10,12 @@ export type ComputedFunction = () => any
 // An element whose properties are read and written by their name.
 export type PropertyElement = Element & Record<string, unknown>
 
-// The parameters of a component by the name of their attribute.
+// The props of a component by the name of their attribute.  A prop is what a `$name` on a `<param>` becomes: a property
+// of the element, an attribute and a variable in one.
 export type PropDefs = Record<string, PropDef>
 export type PropDef = [
   camel: string,
-  // Turns a value which is passed in, or the text of an attribute, into the value of the parameter.
+  // Turns a value which is passed in, or the text of an attribute, into the value of the prop.
   convert: (v: any) => any,
   isReflected: boolean,
   // The text which the attribute has for a value, or null when it has no attribute.
@@ -49,7 +50,7 @@ export interface Context {
   // Errors are logged with `label`, which is the current directive by default.
   effect: (fn: EffectFunc, label?: string) => void
   // Start or stop the effects in every context of the component.
-  checkConnection(): void
+  updateEffects(): void
   eval: (exp: string | symbol, dataExtra?: DataRecord | null) => unknown
   readonly data: DataRecord
   var: StoreAdder
@@ -64,10 +65,10 @@ export type ContextableNode = DocumentFragment | Element
 export type StoreAdder = (entry: StoreAdderEntry, limit?: number) => void
 export type StoreAdderEntry = [key: string | symbol, val: any]
 
-export type WalkableReturn = Element | undefined | void | null
+export type NextElement = Element | undefined | void | null
 
 export type BranchDirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
-  => WalkableReturn
+  => NextElement
 
 export type DirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
   => undefined | void | null
@@ -117,4 +118,6 @@ export const MOD_REMOTE = 'remote'
 // Only for pipes.  How long a message is valid for, such as `.expire(5s)`.
 export const MOD_EXPIRE = 'expire'
 
-export const STORE_DEFAULT_INDEX = Symbol()
+// Where a scope has the default store value, which has no name.  `$` without a name sets it, and so does a result such as
+// the one of `*get`, or of a `*then` without a value.  `%` and `|name` use it when they have no value either.
+export const DEFAULT_KEY = Symbol()

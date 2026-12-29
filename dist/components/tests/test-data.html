@@ -21,7 +21,7 @@
 
   <!-- The buttons write in different ways on purpose. -->
   <div class="row count">
-    <span>Parameter</span>
+    <span>Prop</span>
     <button @click="count--">−</button>
     <b %count></b>
     <button @click="increaseCount($data)">+</button>
@@ -128,6 +128,16 @@
   <script>export default class extends HTMLParagraphElement {}</script>
 </template>
 
+<!-- `$` without a name sets the default store value, which `%` without a name prints. -->
+<template *com="test-data-default">
+  <meta $count=1 $="'outer'">
+  <b class="outer" %></b>
+  <b class="raw" $="'<i>x</i>'" %%></b>
+  <div $="'inner'"><b class="inner" %></b></div>
+  <b class="calc" $.calc="() => count * 2" %></b>
+  <div $="{notDeclared: 1}"><b class="object" %="typeof notDeclared"></b></div>
+</template>
+
 <!-- For the checks.  Removed when they are done. -->
 <meta $testing=true $reader="'test-data-reader'">
 <div *if="testing" hidden>
@@ -136,12 +146,13 @@
   <template *use="reader" class="reader"></template>
   <p is="test-data-first-p"></p>
   <p is="test-data-second-p"></p>
+  <test-data-default></test-data-default>
   <div class="place"></div>
 </div>
 
 <h4>Try it</h4>
 <meta $outer=5>
-<button @click="outer++">Increase the parameter of the first counter</button>
+<button @click="outer++">Increase the prop of the first counter</button>
 Outside it is <b %outer></b>
 
 <div class="counters">
@@ -171,7 +182,7 @@ Outside it is <b %outer></b>
     await press(one, 'count', '+')
     const countUp = read(one, 'count') === 1 && one.count === 1
     await press(one, 'count', '-')
-    check('A parameter can be changed like other data', countUp, read(one, 'count') === 0, one.count === 0)
+    check('A prop can be changed like other data', countUp, read(one, 'count') === 0, one.count === 0)
 
     await press(one, 'local', '+')
     const localUp = read(one, 'local') === 1 && read(two, 'local') === 0
@@ -234,6 +245,17 @@ Outside it is <b %outer></b>
     check('Without a valid time the value is always kept',
       fresh.value === 1 && fresh.age() < SECOND, plain.value === 5, plainCache.value === 5, wrong.value === 5)
     keys.forEach(key => localStorage.removeItem(key))
+
+    const unnamed = this.$querySelector('test-data-default')
+    const printed = name => unnamed.$querySelector(`.${name}`).textContent
+    check('$ without a name sets the default value, which % and %% without a name print',
+      printed('outer') === 'outer', printed('raw') === 'x')
+    check('The nearest default value is used', printed('inner') === 'inner')
+    check('An object is one default value, and declares no variables', printed('object') === 'undefined')
+    const before = printed('calc')
+    unnamed.$data.count++
+    await wait()
+    check('A default value with .calc follows other data', before === '2', printed('calc') === '4')
 
     const reader = this.$querySelector('.reader')
     reader.$data.value++

@@ -2,21 +2,22 @@ import type {
   Context,
   DataRecord,
   BranchDirectiveHandler,
-  WalkableReturn,
+  NextElement,
 } from '../reference.ts'
 import {
-  STORE_DEFAULT_INDEX,
+  DEFAULT_KEY,
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
-  isSimplePath,
+  isUrlPath,
   prefixRegExp,
   isPromisePending,
   attempt,
   logError,
+  logWarn,
 } from '../../common.ts'
 import {
   getDirectives,
@@ -28,18 +29,18 @@ export const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
 const enum Block {
-  Promise,
+  Pending,
   Then,
   Catch,
 }
 
-// A block element and the name its value is bound to (empty for the default store index).
+// A block element and the name its value is bound to (empty for the default store value).
 type BlockSpec = [
   el: Element,
   exp: string,
 ]
 // Indexed by `Block`.
-type BlockSpecs = [promise: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
+type BlockSpecs = [pending: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 
 // The directive which marks each result block, indexed by `Block`.  The pending block has none.
 const blockOps = ['', '*then', '*catch']
@@ -50,50 +51,51 @@ const rePromise = prefixRegExp(promiseOps)
 const rePrint = /^(%|\|(?!@))/
 
 export const _promise: BranchDirectiveHandler = (
-  ctxRoot,
-  elRoot,
-  dirRoot,
+  ctxOuter,
+  el,
+  dir,
 ) => {
-  const [expRoot] = dirRoot
-  const op = dirRoot[DIR_OP]
+  const [exp] = dir
+  const op = dir[DIR_OP]
 
-  if (!expRoot) {
+  if (!exp) {
+    logWarn(`[${op}] empty expression`)
     return
   }
   let ctx: Context | undefined
-  let ptr: WalkableReturn = elRoot
+  let nextEl: NextElement = el
 
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
   // Remove promise initiators.
-  getDirectives(elRoot, rePromise).forEach(def => elRoot.removeAttribute(def[DIR_FULL]))
-  const blkSpecs: BlockSpecs = [[elRoot, expRoot]]
+  getDirectives(el, rePromise).forEach(promiseDir => el.removeAttribute(promiseDir[DIR_FULL]))
+  const blocks: BlockSpecs = [[el, exp]]
 
   // The fetch settings on the element itself are also for its own request.
-  const ctxRequest = ctxRoot.scope()
-  getDirectives(elRoot, /^\+/).forEach(def => _setting(ctxRequest, elRoot, def))
+  const ctxRequest = ctxOuter.scope()
+  getDirectives(el, /^\+/).forEach(settingDir => _setting(ctxRequest, el, settingDir))
 
   // Scanning stops for good at an element which starts its own promise directive.
   let done = false
-  // Takes `ptr` as `key`'s block if it has that block's directive (removing the directive), and
-  // moves on to the next element when it does or when `forceWalk` is set.
-  const scan = (key: Block.Then | Block.Catch, forceWalk?: boolean) => {
-    let tpl: BlockSpec | undefined
-    if (ptr && !done) {
-      if (getDirectives(ptr, rePromise).length) {
+  // Takes `nextEl` as `key`'s block if it has that block's directive (removing the directive), and
+  // moves on to the next element when it does or when `alwaysAdvance` is set.
+  const scan = (key: Block.Then | Block.Catch, alwaysAdvance?: boolean) => {
+    let block: BlockSpec | undefined
+    if (nextEl && !done) {
+      if (getDirectives(nextEl, rePromise).length) {
         done = true
       } else {
-        const dir = pullDir(ptr, blockOps[key])
-        if (dir) {
-          tpl = blkSpecs[key] = [ptr, dir[DIR_EXP]]
+        const blockDir = pullDir(nextEl, blockOps[key])
+        if (blockDir) {
+          block = blocks[key] = [nextEl, blockDir[DIR_EXP]]
         }
-        if (tpl || forceWalk) {
-          ptr = nextWalkable(ptr)
+        if (block || alwaysAdvance) {
+          nextEl = nextWalkable(nextEl)
         }
       }
     }
-    return tpl
+    return block
   }
 
   if (scan(Block.Then)) {
@@ -103,17 +105,17 @@ export const _promise: BranchDirectiveHandler = (
     scan(Block.Catch)
   }
 
-  const anchor = swapForAnchor(elRoot)
-  blkSpecs.forEach(spec => spec?.[0].remove())
+  const anchor = swapForAnchor(el)
+  blocks.forEach(spec => spec?.[0].remove())
 
-  if (method && !blkSpecs[Block.Then] && !blkSpecs[Block.Catch]) {
-    blkSpecs[Block.Then] = [elRoot, '']
+  if (method && !blocks[Block.Then] && !blocks[Block.Catch]) {
+    blocks[Block.Then] = [el, '']
     // A result which is sent to a pipe is printed by the listeners instead.  (The response body can only be read once.)
-    if (!getDirectives(elRoot, rePrint).length) {
-      elRoot.setAttribute('%%', '')
+    if (!getDirectives(el, rePrint).length) {
+      el.setAttribute('%%', '')
     }
   }
-  const hasSeparatePromiseBlock = elRoot !== blkSpecs[Block.Then]?.[0] && elRoot !== blkSpecs[Block.Catch]?.[0]
+  const hasSeparatePendingBlock = el !== blocks[Block.Then]?.[0] && el !== blocks[Block.Catch]?.[0]
 
   let controller: AbortController | undefined
 
@@ -126,14 +128,14 @@ export const _promise: BranchDirectiveHandler = (
   // Replace the block on display with `key`'s block, if there is one.
   const show = (key: Block, value?: unknown) => {
     clear()
-    if (blkSpecs[key]) {
-      const [el, exp] = blkSpecs[key]
+    if (blocks[key]) {
+      const [blockEl, name] = blocks[key]
       const data: DataRecord = {}
-      if (key !== Block.Promise) {
-        data[exp || STORE_DEFAULT_INDEX] = value
+      if (key !== Block.Pending) {
+        data[name || DEFAULT_KEY] = value
       }
       attempt(
-        () => ctx = ctxRoot.scope(data).mount(anchor, el),
+        () => ctx = ctxOuter.scope(data).mount(anchor, blockEl),
         op,
       )
     }
@@ -141,14 +143,14 @@ export const _promise: BranchDirectiveHandler = (
 
   // Each run aborts the previous one.  The abort cancels an in-flight fetch, and a run whose signal
   // was aborted never shows a block, so a slower, older result cannot replace a newer one.
-  ctxRoot.onTeardown(() => controller?.abort())
+  ctxOuter.onTeardown(() => controller?.abort())
 
-  ctxRoot.effect(async () => {
+  ctxOuter.effect(async () => {
     controller?.abort()
     const {signal} = controller = new AbortController
 
     try {
-      const source = method && isSimplePath(expRoot) ? expRoot : ctxRequest.eval(expRoot)
+      const source = method && isUrlPath(exp) ? exp : ctxRequest.eval(exp)
       if (source == null) {
         // There is nothing to wait for yet, or not anymore.
         clear()
@@ -163,8 +165,8 @@ export const _promise: BranchDirectiveHandler = (
           promise = Promise.resolve(source)
         }
 
-        if (hasSeparatePromiseBlock && await isPromisePending(promise) && !signal.aborted) {
-          show(Block.Promise)
+        if (hasSeparatePendingBlock && await isPromisePending(promise) && !signal.aborted) {
+          show(Block.Pending)
         }
 
         let key = Block.Then as Block
@@ -174,7 +176,7 @@ export const _promise: BranchDirectiveHandler = (
         })
         if (!signal.aborted) {
           // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
-          if (key === Block.Catch && !blkSpecs[key]) {
+          if (key === Block.Catch && !blocks[key]) {
             logError(`[${op}] `, value)
           }
           show(key, value)
@@ -185,5 +187,5 @@ export const _promise: BranchDirectiveHandler = (
     }
   })
 
-  return ptr
+  return nextEl
 }

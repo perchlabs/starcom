@@ -36,7 +36,7 @@ import {
   isElement,
   isString,
   cloneTemplateContent,
-  safeNodeName,
+  lowerNodeName,
   reComponentPath,
   hashContent,
   camelToKebab,
@@ -49,7 +49,7 @@ import plugMan from './plugin_manager.ts'
 const AUTO_NAME_PREFIX = 'starcom'
 
 // The URL of a base, or of the page without one.  An element is told apart by its type, because it can have a
-// `path` parameter.
+// `path` prop.
 const baseURL = (base: ComponentBase = document.baseURI) =>
   isString(base) ? base : (isElement(base as Node) ? (base as WebComponent).constructor.def : base as ComponentDef).path
 
@@ -57,11 +57,11 @@ const baseURL = (base: ComponentBase = document.baseURI) =>
 export default async (pluginsRaw: Plugin[]) => {
   const plugins = plugMan(pluginsRaw)
 
-  const idents: Record<string, Promise<ComponentDef>> = {}
+  const defs: Record<string, Promise<ComponentDef>> = {}
   // The paths of lazy components by their name, until they are loaded.
   const lazy: Record<string, string> = {}
 
-  const defineActual = (path: string, name: string, tpl: HTMLTemplateElement) => {
+  const defineNow = (path: string, name: string, tpl: HTMLTemplateElement) => {
     delete lazy[name]
     return defineComponent(man, plugins, {path, name, tpl})
   }
@@ -81,7 +81,7 @@ export default async (pluginsRaw: Plugin[]) => {
 
     // The name must be in lower case, as `resolve` gives it.
     has(name: string): boolean {
-      return name in idents || !!customElements.get(name)
+      return name in defs || !!customElements.get(name)
     },
 
     // Give the name and the path of a component.  `ref` is its URL, or only its name, which stands for a file next to
@@ -115,7 +115,7 @@ export default async (pluginsRaw: Plugin[]) => {
         name: `${AUTO_NAME_PREFIX}-${hashContent((base ? new URL('.', baseURL(base)) : '') + tpl.innerHTML)}`,
         path: baseURL(base),
       }
-      return idents[name] ??= defineActual(path, name, tpl)
+      return defs[name] ??= defineNow(path, name, tpl)
     },
 
     // Give the component of a name or a URL, and download it first if needed.
@@ -124,11 +124,11 @@ export default async (pluginsRaw: Plugin[]) => {
         const {name, path} = man.resolve(ref, base)
         const file = lazy[name] ?? path
         // Saved before the download finishes, so that other requests share it.
-        return await (idents[name] ??= fetchTemplate(file).then(
-          tpl => defineActual(file, name, tpl),
+        return await (defs[name] ??= fetchTemplate(file).then(
+          tpl => defineNow(file, name, tpl),
           e => {
             // Forget a failed download, so that a later request tries again.
-            delete idents[name]
+            delete defs[name]
             throw e
           },
         ))
@@ -194,7 +194,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   } = module as {default: RawComponentConstructor} & ModuleExports
 
   const paramArr = ArrayFrom(frag.children)
-    .filter(el => safeNodeName(el) === 'param')
+    .filter(el => lowerNodeName(el) === 'param')
     .flatMap(el => {
       el.remove()
       return getDirectives(el)
@@ -202,21 +202,21 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   const params = new Set(paramArr)
 
-  const modes: Record<string, string | undefined> = {}
+  const options: Record<string, string | undefined> = {}
   for (const dir of params) {
     const [exp, camel, , op] = dir
 
     if (op === '+' && camel) {
       params.delete(dir)
-      modes[camel] = exp
+      options[camel] = exp
     }
   }
 
   // For an option with two possible values.  Any other value would make every instance fail, so it gives the
   // default instead.
   const choose = <T extends string>(key: string, preset: T, other: T): T => {
-    const value = modes[key]
-    if (key in modes && value !== preset && value !== other) {
+    const value = options[key]
+    if (key in options && value !== preset && value !== other) {
       logWarn(`<${name}> +${camelToKebab(key)} must be "${preset}" or "${other}"`)
     }
     return value === other ? other : preset
@@ -225,7 +225,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   const shadowRootOpts: ShadowRootInit = {
     mode: choose<ShadowRootMode>('mode', 'closed', 'open'),
     slotAssignment: choose<SlotAssignmentMode>('slotAssignment', 'named', 'manual'),
-    delegatesFocus: 'delegatesFocus' in modes,
+    delegatesFocus: 'delegatesFocus' in options,
   }
 
   const Com = class extends Raw implements WebComponent {
@@ -240,23 +240,23 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     #live = false
     #content = frag.cloneNode(true) as DocumentFragment
     _root = this.attachShadow(shadowRootOpts)
-    _internals = 'internals' in modes ? this.attachInternals() : undefined
+    _internals = 'internals' in options ? this.attachInternals() : undefined
 
     constructor() {
       super()
 
-      plugins.construct(this.#params)
+      plugins.construct(this.#pluginParams)
     }
 
-    async [ATTRIBUTE_CHANGED](...params: Parameters<AttributeChangedCallback>) {
-      plugins[ATTRIBUTE_CHANGED](this.#params, ...params)
-      await super[ATTRIBUTE_CHANGED]?.(...params)
+    async [ATTRIBUTE_CHANGED](...args: Parameters<AttributeChangedCallback>) {
+      plugins[ATTRIBUTE_CHANGED](this.#pluginParams, ...args)
+      await super[ATTRIBUTE_CHANGED]?.(...args)
     }
 
     async [CONNECTED]() {
       if (!this.#live) {
         this.#live = true
-        plugins[CONNECTED](this.#params)
+        plugins[CONNECTED](this.#pluginParams)
         // Add the content after the plugins have set up its directives.  Adding it connects the child
         // components, which then already have the values passed to them with `?`.  When the element is put
         // back after a removal, the content is already in place and this adds nothing.
@@ -272,32 +272,32 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     async [DISCONNECTED]() {
       if (!this.isConnected) {
         this.#live = false
-        plugins[DISCONNECTED](this.#params)
+        plugins[DISCONNECTED](this.#pluginParams)
         await super[DISCONNECTED]?.()
       }
     }
 
-    // async [FORM_ASSOCIATED](...params: Parameters<FormAssociatedCallback>) {
-    //   plugins[FORM_ASSOCIATED](this.#params, ...params)
-    //   await super[FORM_ASSOCIATED]?.(...params)
+    // async [FORM_ASSOCIATED](...args: Parameters<FormAssociatedCallback>) {
+    //   plugins[FORM_ASSOCIATED](this.#pluginParams, ...args)
+    //   await super[FORM_ASSOCIATED]?.(...args)
     // }
 
-    // async [FORM_DISABLED](...params: Parameters<FormDisabledCallback>) {
-    //   plugins[FORM_DISABLED](this.#params, ...params)
-    //   await super[FORM_DISABLED]?.(...params)
+    // async [FORM_DISABLED](...args: Parameters<FormDisabledCallback>) {
+    //   plugins[FORM_DISABLED](this.#pluginParams, ...args)
+    //   await super[FORM_DISABLED]?.(...args)
     // }
 
     // async [FORM_RESET]() {
-    //   plugins[FORM_RESET](this.#params)
+    //   plugins[FORM_RESET](this.#pluginParams)
     //   await super[FORM_RESET]?.()
     // }
 
-    // async [FORM_STATE_RESTORE](...params: Parameters<FormStateRestoreCallback>) {
-    //   plugins[FORM_STATE_RESTORE](this.#params, ...params)
-    //   await super[FORM_STATE_RESTORE]?.(...params)
+    // async [FORM_STATE_RESTORE](...args: Parameters<FormStateRestoreCallback>) {
+    //   plugins[FORM_STATE_RESTORE](this.#pluginParams, ...args)
+    //   await super[FORM_STATE_RESTORE]?.(...args)
     // }
 
-    get #params(): PluginCallbackParams {
+    get #pluginParams(): PluginCallbackParams {
       return {
         Com,
         man,
@@ -310,7 +310,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   await plugins.define({man, Com, Raw, frag, exports, params})
   customElements.define(name, Com, {
-    extends: modes.extends,
+    extends: options.extends,
   })
 
   return def

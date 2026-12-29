@@ -27,6 +27,9 @@
 <script>
   const own = path => new URL(path, import.meta.url).href
   const page = path => new URL(path, document.baseURI).href
+  // A component cannot be defined again, so each run uses a new name.
+  let runs = 0
+
   const paths = async result => (await result).map(({ident}) => ident.path).join()
 
   export async function run() {
@@ -80,6 +83,19 @@
     const bare = document.createRange().createContextualFragment('<source src="import-one" lazy>')
     const nextTo = await paths(this.$import(bare)) === own('./import-one.html')
 
+    // Both are logged: one is not a name, and the other is not in the import map.
+    const wrong = '<source src="invalid"><source src="@unknown/import-one" lazy>'
+    const mixed = document.createRange().createContextualFragment(`${wrong}<source src="./import-two" lazy>`)
+    const skips = await paths(this.$import(mixed).catch(() => [])) === own('./import-two.html')
+
+    const wrongName = `test-import-wrong-${++runs}`
+    const wrongTemplate = document.createElement('template')
+    wrongTemplate.setAttribute('*com', wrongName)
+    wrongTemplate.innerHTML = `${wrong}<b>Works</b>`
+    document.body.append(wrongTemplate)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const stillDefined = !!customElements.get(wrongName)
+
     const nothing = await this.$import(null) === undefined && await this.$import(5) === undefined
 
     return [
@@ -94,6 +110,8 @@
       ['A <source> can be only a name too', nextTo],
       ['A <slot> gives what is assigned to it, relative to the page', slot],
       ['A child of the component is relative to the page', child],
+      ['A wrong <source> is left out, and the others are still read', skips],
+      ['A component with a wrong <source> still works', stillDefined],
       ['Other values give nothing', nothing],
     ]
   }

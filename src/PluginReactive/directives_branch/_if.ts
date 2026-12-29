@@ -1,7 +1,7 @@
 import type {
   Context,
   BranchDirectiveHandler,
-  WalkableReturn,
+  NextElement,
 } from '../reference.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import { pullAttr } from '../../common.ts'
@@ -12,14 +12,14 @@ type Branch = [
 ]
 
 export const _if: BranchDirectiveHandler = (
-  ctxRoot,
+  ctxOuter,
   el,
   [exp],
 ) => {
   const branches: Branch[] = [[el, exp]]
 
   // locate else branch
-  let elseEl: WalkableReturn
+  let elseEl: NextElement
   let elseExp: string | null
   while (elseEl = nextWalkable(el)) {
     elseExp = null
@@ -40,12 +40,12 @@ export const _if: BranchDirectiveHandler = (
   let ctx: Context | undefined
   let activeBranchIndex: number = -1
 
-  ctxRoot.effect(() => {
+  ctxOuter.effect(() => {
     // -1 when no branch matches.
-    const i = branches.findIndex(([, exp]) => !exp || ctxRoot.eval(exp))
+    const i = branches.findIndex(([, exp]) => !exp || ctxOuter.eval(exp))
     if (i !== activeBranchIndex) {
       ctx?.teardown()
-      ctx = branches[i] && ctxRoot.scope().mount(anchor, branches[i][0])
+      ctx = branches[i] && ctxOuter.scope().mount(anchor, branches[i][0])
       activeBranchIndex = i
     }
   })

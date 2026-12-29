@@ -46,14 +46,14 @@ export const _use: BranchDirectiveHandler = (
   let current: Element | undefined
   // The directives of the current element, which end when it is replaced.
   let currentCtx: Context | undefined
-  let lastRun: object | undefined
+  let latestRun: object | undefined
 
   ctx.effect(async () => {
-    const run = lastRun = {}
+    const run = latestRun = {}
     const name = await load(ctx, ctx.eval(exp) as string)
 
     // While it was loading the value may have changed, or the block of the template may have been removed.
-    if (run === lastRun) {
+    if (run === latestRun) {
       currentCtx?.teardown()
       current?.remove()
       current = currentCtx = undefined
@@ -68,5 +68,5 @@ export const _use: BranchDirectiveHandler = (
       }
     }
   })
-  ctx.onTeardown(() => lastRun = undefined)
+  ctx.onTeardown(() => latestRun = undefined)
 }

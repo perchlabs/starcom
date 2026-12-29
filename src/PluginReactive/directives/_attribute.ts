@@ -4,13 +4,13 @@ import type {
   PropDef,
   PropertyElement,
 } from '../reference.ts'
-import { setEarly } from '../utils.ts'
+import { setBeforeConnect } from '../utils.ts'
 import { isField, writeField } from '../field.ts'
-import { withParam } from '../params.ts'
+import { withProp } from '../props.ts'
 import { writeAttr } from '../../common.ts'
 import { bindClass, bindStyle } from './_classStyle.ts'
 
-// `?name` passes a value to its element: to a form field, to a parameter of a component, or to an attribute.
+// `?name` passes a value to its element: to a form field, to a prop of a component, or to an attribute.
 export const _attribute: DirectiveHandler = (
   ctx,
   el,
@@ -26,8 +26,8 @@ export const _attribute: DirectiveHandler = (
     if (isField(el, name)) {
       bindField(ctx, el, name, read)
     } else {
-      withParam(el, name, param => ctx.effect(
-        () => param ? writeParam(el, param, read()) : writeAttribute(el, name, read()),
+      withProp(el, name, prop => ctx.effect(
+        () => prop ? writeProp(el, prop, read()) : writeAttribute(el, name, read()),
         full,
       ))
     }
@@ -50,12 +50,12 @@ const bindField = (ctx: Context, el: Element, name: string, read: () => unknown)
 }
 
 // The value is passed as it is, so it can be an object or a function.
-const writeParam = (el: Element, [camel]: PropDef, value: unknown) => {
+const writeProp = (el: Element, [camel]: PropDef, value: unknown) => {
   if (el.matches(':defined')) {
     (el as PropertyElement)[camel] = value
   } else {
     // The component takes it when it connects, before its own code runs.
-    setEarly(el, camel, value)
+    setBeforeConnect(el, camel, value)
   }
 }
 

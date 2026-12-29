@@ -6,7 +6,7 @@ import type {
   ComponentManager,
 } from './reference.ts'
 import {
-  SYS_CODE,
+  COM_ATTR,
 } from './reference.ts'
 import {
   createComponent,
@@ -22,7 +22,7 @@ export default {
     // Watch first, so that a template which is added while the others are processed is not missed.
     observeMutations(document, el =>
       processTemplates(man,
-        isTemplateElement(el) && el.hasAttribute(SYS_CODE)
+        isTemplateElement(el) && el.hasAttribute(COM_ATTR)
         ? [el]
         : queryForTemplates(el)
       )
@@ -37,7 +37,7 @@ export default {
 } as Plugin
 
 
-const queryForTemplates = (root: QueryableRoot) => queryAll<HTMLTemplateElement>(root, `template[${CSS.escape(SYS_CODE)}]`)
+const queryForTemplates = (root: QueryableRoot) => queryAll<HTMLTemplateElement>(root, `template[${CSS.escape(COM_ATTR)}]`)
 
 const processTemplates = async (
   man: ComponentManager,
@@ -47,7 +47,7 @@ const processTemplates = async (
 ) => Promise.all(tplArr.map(async tpl => {
   // One broken component must not stop the others, or the ones which are added later.
   try {
-    const ref = getAttr(tpl, SYS_CODE)
+    const ref = getAttr(tpl, COM_ATTR)
     if (ref) {
       tpl.remove()
     }

@@ -9,7 +9,7 @@ import {
   attempt,
 } from './common.ts'
 import {
-  SYS_CODE,
+  COM_ATTR,
 } from './reference.ts'
 
 // Empty until every theme has loaded.  Components which are made before then miss the themes.
@@ -30,7 +30,7 @@ export default {
 // Note: Constructed stylesheet asynchronous replace method no longer handles CSS @import rules as of 2025.
 const loadSheets = async (): Promise<CSSStyleSheet[]> => {
   // The themes of the document head: <style *com>` and `<link *com>`.
-  const loading = queryAll<HTMLStyleElement | HTMLLinkElement>(document.head, `:is(style,link)[${CSS.escape(SYS_CODE)}]`)
+  const loading = queryAll<HTMLStyleElement | HTMLLinkElement>(document.head, `:is(style,link)[${CSS.escape(COM_ATTR)}]`)
     .map(async el => el.sheet ??
       new Promise((resolve, reject) => {
         el.addEventListener('load', () => resolve(el.sheet))

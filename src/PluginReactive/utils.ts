@@ -1,6 +1,6 @@
 import type {
   // ContextableNode,
-  WalkableReturn,
+  NextElement,
 } from './reference.ts'
 import {
   ObjectDefineProperty,
@@ -8,7 +8,7 @@ import {
 
 // export const contextableParent = (el: Node) => el?.parentNode as ContextableNode | null
 
-export const nextWalkable = (el: Element): WalkableReturn => el.nextElementSibling
+export const nextWalkable = (el: Element): NextElement => el.nextElementSibling
 
 // Replace an element with a comment which marks its place.
 export const swapForAnchor = (el: Element) => {
@@ -17,9 +17,9 @@ export const swapForAnchor = (el: Element) => {
   return anchor
 }
 
-// Keep the value of a parameter on an element which is not a connected component yet.  The component takes it
+// Keep the value of a prop on an element which is not a connected component yet.  The component takes it
 // when it connects.  Defined instead of assigned, so that a setter such as the one of `title` does not run.
-export const setEarly = (el: Element, camel: string, value: unknown) => {
+export const setBeforeConnect = (el: Element, camel: string, value: unknown) => {
   ObjectDefineProperty(el, camel, {
     value,
     configurable: true,

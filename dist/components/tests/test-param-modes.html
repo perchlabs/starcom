@@ -41,7 +41,7 @@
   <slot></slot>
 </template>
 
-<!-- Options and parameters can share one `<param>` or use several. -->
+<!-- Options and props can share one `<param>` or use several. -->
 <template *com="test-mode-mixed">
   <param $count.int=2 +mode="open" $label="'a'">
   <param +internals>
@@ -146,7 +146,7 @@
       ['+slot-assignment="manual" leaves slots empty until they are assigned', manual],
       ['A wrong or missing value of +mode and +slot-assignment gives the default', fallback],
       ['+internals gives the component its internals, and only then', internals],
-      ['Options work next to parameters and in several <param> elements', together],
+      ['Options work next to props and in several <param> elements', together],
       ['An option does not become an attribute or a property', consumed],
       ['+extends="p" makes a customized <p>, where the browser supports it', extended],
     ]

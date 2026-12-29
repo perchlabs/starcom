@@ -1,5 +1,5 @@
 <!--
-  A parameter with `.reflect` also writes its value to its attribute, such as for a CSS selector.  To try it by
+  A prop with `.reflect` also writes its value to its attribute, such as for a CSS selector.  To try it by
   hand, click both buttons: only the first component gets an outline while it is open.
 -->
 <template *com="test-reflect-on">
@@ -76,7 +76,7 @@
     text.removeAttribute('open')
     preset.removeAttribute('ratio')
     await wait()
-    check('Changing the attribute still sets the parameter',
+    check('Changing the attribute still sets the prop',
       text.size === 8, text.open === false, text.$querySelector('button').textContent === 'false',
       preset.ratio === 0.5)
 

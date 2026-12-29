@@ -154,7 +154,7 @@ export type QueryableRoot = Document | DocumentFragment | Element
 // CONSTANTS
 //////////////////////////
 
-export const SYS_CODE = '*com'
+export const COM_ATTR = '*com'
 export const FILE_POSTFIX = '.html'
 
 export const CONSTRUCTOR = 'constructor'
