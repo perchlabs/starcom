@@ -13,7 +13,7 @@ import {
   TEXT_MOD_PREPEND,
   TEXT_MOD_REPLACE,
 } from '../reference.ts'
-import { printEffect, toText } from '../print.ts'
+import { printEffect, toText, warnValueIgnored } from '../print.ts'
 
 const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
 
@@ -22,9 +22,13 @@ const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
 const textHandler = (isHTML: boolean): DirectiveHandler => (
   ctx,
   el,
-  [exp, camel, mods, , , full],
+  dir,
 ) => {
+  const [exp, camel, mods, , , full] = dir
   const expOrName = camel ?? exp
+  if (camel) {
+    warnValueIgnored(dir)
+  }
 
   const start = new Text
   const end = new Text

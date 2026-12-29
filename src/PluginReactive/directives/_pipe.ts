@@ -1,8 +1,7 @@
 import type {
   DirectiveHandler,
 } from '../reference.ts'
-import type { DirectiveDef } from '../../reference.ts'
-import { DIR_CAMEL, DIR_EXP, DIR_FULL } from '../../reference.ts'
+import { DIR_CAMEL, DIR_FULL } from '../../reference.ts'
 import {
   DEFAULT_KEY,
   TEXT_MOD_APPEND,
@@ -12,23 +11,16 @@ import {
   attempt,
   createTemplate,
   isMetaElement,
-  logWarn,
   ObjectDefineProperty,
   removeBetween,
 } from '../../common.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
-import { printEffect, toText } from '../print.ts'
-
-const warnValue = (dir: DirectiveDef) => {
-  if (dir[DIR_EXP]) {
-    logWarn(`[${dir[DIR_FULL]}] value ignored`)
-  }
-}
+import { printEffect, toText, warnValueIgnored } from '../print.ts'
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
 export const _dataPipe: DirectiveHandler = (ctx, _el, dir) => {
   const camel = dir[DIR_CAMEL]
-  warnValue(dir)
+  warnValueIgnored(dir)
   if (camel) {
     const accessor = pipeAccessor(camel)
     // This fails when the scope already has a variable of the same name.
@@ -57,7 +49,7 @@ const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, dir) =
   const end = new Text
   const isMeta = isMetaElement(el)
 
-  warnValue(dir)
+  warnValueIgnored(dir)
 
   // A `<meta>` prints in its own place.
   if (isMeta) {
