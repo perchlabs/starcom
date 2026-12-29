@@ -5,8 +5,8 @@
 <template *com="test-pipe-target">
   <meta $|try-pipe $|fetch-pipe>
   <h5>Inside another component</h5>
-  <div>Message: <span class="message" %|try-pipe></span></div>
-  <div>Fetched: <span class="fetched" %%|fetch-pipe></span></div>
+  <div>Message: <span class="message" |%try-pipe></span></div>
+  <div>Fetched: <span class="fetched" |%%fetch-pipe></span></div>
 
   <style>
     :host {
@@ -35,7 +35,7 @@
   $testing=true
   $value="'a'"
   $markup="'<i>x</i>'"
-  $slow="''"
+  $slow
   $late=false
   $sending=false
   $stopped=0
@@ -56,21 +56,21 @@
   <meta $|test-value $|test-markup $|test-slow $|test-once $|test-replace>
   <meta |test-value="value" |test-markup="markup" |test-slow="slow" |test-once.once="value">
 
-  <b class="text" %|test-value>old</b>
-  <b class="second" %|test-value></b>
-  <b class="plain" %|test-markup></b>
-  <b class="html" %%|test-markup></b>
-  <b class="append" %|test-value.append>-</b>
-  <b class="prepend" %|test-value.prepend>-</b>
-  <b class="once" %|test-once></b>
-  <b class="print-once" %|test-value.once></b>
-  <b class="slow" %|test-slow></b>
-  <b class="late" *if="late" %|test-value>none</b>
-  <b class="in-meta"><u>1</u><meta %|test-value><u>2</u></b>
-  <b class="in-meta-append"><u>1</u><meta %|test-value.append><u>2</u></b>
+  <b class="text" |%test-value>old</b>
+  <b class="second" |%test-value></b>
+  <b class="plain" |%test-markup></b>
+  <b class="html" |%%test-markup></b>
+  <b class="append" |%test-value.append>-</b>
+  <b class="prepend" |%test-value.prepend>-</b>
+  <b class="once" |%test-once></b>
+  <b class="print-once" |%test-value.once></b>
+  <b class="slow" |%test-slow></b>
+  <b class="late" *if="late" |%test-value>none</b>
+  <b class="in-meta"><u>1</u><meta |%test-value><u>2</u></b>
+  <b class="in-meta-append"><u>1</u><meta |%test-value.append><u>2</u></b>
 
   <div *if="sending"><meta |test-replace="value"></div>
-  <b class="replaced" %|test-replace><i ().once="track">before</i></b>
+  <b class="replaced" |%test-replace><i ().once="track">before</i></b>
 
   <test-pipe-clash></test-pipe-clash>
 
@@ -84,23 +84,24 @@
   </p>
   <p class="fetch-quiet"><meta *get="/content.html" *then |test-done="'done'"></p>
   <p class="fetch-effect"><meta *get="/content.html" *then ()="finished++"></p>
-  <meta @|test-fetch="fetches = [...fetches, $msg]">
-  <meta @|test-error="failures = [...failures, $msg]">
-  <b class="done" %|test-done></b>
+  <meta |@test-fetch="fetches = [...fetches, $msg]">
+  <meta |@test-error="failures = [...failures, $msg]">
+  <p class="fetch-listen" *get="/content.html" |@test-fetch="0"></p>
+  <b class="done" |%test-done></b>
 
   <!-- Sent from code. -->
   <meta $|test-code>
   <button class="set" @click="testCode = 'same'"></button>
   <button class="send" @click="testCode.send({n: 1})"></button>
-  <meta @|test-code="handled = [...handled, $msg]">
-  <meta @|test-code="fail">
-  <meta @|test-code.once="first = [...first, $msg]">
-  <meta @|test-code.debounce(50)="debounced = [...debounced, $msg]">
+  <meta |@test-code="handled = [...handled, $msg]">
+  <meta |@test-code="fail">
+  <meta |@test-code.once="first = [...first, $msg]">
+  <meta |@test-code.debounce(50)="debounced = [...debounced, $msg]">
 
   <div *if="!away">
-    <meta @|test-expire.expire(0)="live = [...live, $msg]">
-    <meta @|test-expire.expire(150)="young = [...young, $msg]">
-    <meta @|test-expire="all = [...all, $msg]">
+    <meta |@test-expire.expire(0)="live = [...live, $msg]">
+    <meta |@test-expire.expire(150ms)="young = [...young, $msg]">
+    <meta |@test-expire="all = [...all, $msg]">
   </div>
 </div>
 
@@ -110,7 +111,7 @@
 <form @submit.prevent="tryPipe = draft">
   <input ?@value="draft" aria-label="Message">
   <button>Send</button>
-  <button type="button" @click="tryPipe.send(draft, 5000)">Send for 5 seconds</button>
+  <button type="button" @click="tryPipe.send(draft, '5s')">Send for 5 seconds</button>
 </form>
 
 <!-- A fetch result which is printed elsewhere.  Nothing is printed here. -->
@@ -118,17 +119,17 @@
 
 <div class="listeners">
   <span>Text</span>
-  <div class="box" %|try-pipe>No message yet</div>
+  <div class="box" |%try-pipe>No message yet</div>
 
   <span>HTML</span>
-  <div class="box" %%|try-pipe>No message yet</div>
+  <div class="box" |%%try-pipe>No message yet</div>
 
   <span>Append</span>
-  <div class="box log" %|try-pipe.append></div>
+  <div class="box log" |%try-pipe.append></div>
 
   <!-- Gets the kept messages when it is back. -->
   <button @click="show = !show" %="show ? 'Remove' : 'Restore'"></button>
-  <div class="box" *if="show" %|try-pipe>No message yet</div>
+  <div class="box" *if="show" |%try-pipe>No message yet</div>
   <div class="box gone" *else>not listening</div>
 
   <span>Elsewhere</span>
@@ -226,21 +227,23 @@
     for (let i = 0; i < 20 && !inTarget('.fetched'); i++) {
       await wait()
     }
-    for (let i = 0; i < 20 && !($data.fetches.length && $data.failures.length && $data.finished && has('.done', 'done')); i++) {
+    for (let i = 0; i < 20 && !($data.fetches.length && $data.failures.length && $data.finished && has('.done', 'done')
+      && get('.fetch-listen')?.textContent); i++) {
       await wait()
     }
     const metaFetch = $data.fetches.length === 1 && $data.fetches[0].includes('abcdef') && !get('.fetch-meta').children.length
     const metaBlocks = $data.failures.join() === '404' && !get('.fetch-blocks').children.length
     const metaQuiet = has('.done', 'done') && $data.finished === 1 &&
       has('.fetch-quiet', '') && has('.fetch-effect', '')
+    const fetchListens = get('.fetch-listen').textContent.trim() === 'abcdef'
     const fetched = inTarget('.fetched') === 'abcdef' && !get('.fetch')?.textContent.trim()
 
     $data.testing = false
 
     return [
       ['A message replaces the content of every listener, again on each change', text],
-      ['%| prints markup as text', plain],
-      ['%%| prints markup as HTML', html],
+      ['|% prints markup as text', plain],
+      ['|%% prints markup as HTML', html],
       ['.append and .prepend add each message once', added],
       ['.once only sends or prints the first message', once],
       ['The placeholder stays until the first message, and is then stopped', stopped],
@@ -250,7 +253,8 @@
       ['A removed sender stops sending', senderGone],
       ['Setting the variable and send() both send equal messages again', code],
       ['An error in a handler does not stop the others', safe],
-      ['@| supports .once and .debounce', modifiers],
+      ['|@ supports .once and .debounce', modifiers],
+      ['A fetch result is still printed when its element only handles messages', fetchListens],
       ['A pipe with the name of a variable does not stop the component', clash],
       ['Messages are kept according to their sender', kept],
       ['.expire of a listener ignores older messages', limited],

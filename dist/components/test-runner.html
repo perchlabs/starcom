@@ -9,8 +9,8 @@
 
 <meta
   $tests="[]"
-  $current="''"
-  $selected.save="''"
+  $current
+  $selected.save(15m)
   $running-all=false
   $shown.calc="() => tests.find(test => test.name === current)"
   $all-checks.calc="() => tests.flatMap(test => test.checks)"
@@ -40,6 +40,9 @@
   <p *if="!shown">Choose a test, or run them all.</p>
   <h3 *else %="shown.title"></h3>
 
+  <!-- Above the checks, so that what can be tried by hand is at the top. -->
+  <template *use="current"></template>
+
   <ul *if="shown?.checks.length">
     <li *each="[label, passed] in shown.checks" ?class="passed ? 'pass' : 'fail'">
       <span class="icon" %="passed ? '✓' : '✗'"></span>
@@ -47,8 +50,6 @@
     </li>
   </ul>
   <p *else-if="shown?.state === 'running'">Running…</p>
-
-  <template *use="current"></template>
 </main>
 
 <script>
@@ -213,8 +214,11 @@
     & > h3 {
       margin: 0 0 0.6rem;
     }
+    & > :not(h3) + p {
+      margin-top: 1.2rem;
+    }
     & > ul {
-      margin: 0 0 1.2rem;
+      margin: 1.2rem 0 0;
       padding: 0;
       list-style: none;
       & > li {

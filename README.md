@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `21.2k` minified
-- `10.3k` gzipped
+- `23.1k` minified
+- `11.2k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -92,8 +92,8 @@ Element IDs are sandboxed via shadow dom.
 | [`()`](#reactive-effect) | effect runner |
 | [`$\|`](#piping) | declare a pipe |
 | [`\|`](#piping) | send to a pipe |
-| [`%\|`](#piping)<br>[`%%\|`](#piping) | print the messages of a pipe as text / html |
-| [`@\|`](#piping) | handle the messages of a pipe |
+| [`\|%`](#piping)<br>[`\|%%`](#piping) | print the messages of a pipe as text / html |
+| [`\|@`](#piping) | handle the messages of a pipe |
 
 ### Essential Examples
 
@@ -132,11 +132,11 @@ Use the `.once` modifier to only handle the first event.
 <button @click.once="alert('only once')">Click me</button>
 ```
 
-Use `.debounce` to wait until the events stop, and then only handle the last one.  Use `.throttle` to handle the first event and ignore the ones which follow it for a while.  Both take the time to wait in milliseconds, which is 250 by default.
+Use `.debounce` to wait until the events stop, and then only handle the last one.  Use `.throttle` to handle the first event and ignore the ones which follow it for a while.  Both take the [time](#amounts-of-time) to wait, which is 250 milliseconds by default.
 
 ```html
 <input @input.debounce(300)="search($event.target.value)">
-<button @click.throttle(1000)="save()">Save</button>
+<button @click.throttle(1s)="save()">Save</button>
 ```
 
 Use `.prevent` to stop what the browser does by default, such as loading a page when a form is submitted.  It also works without a handler.
@@ -144,6 +144,43 @@ Use `.prevent` to stop what the browser does by default, such as loading a page 
 ```html
 <form @submit.prevent="save()">...</form>
 <div @contextmenu.prevent>No menu here</div>
+```
+
+Use `.self` to ignore events which come from an element inside, such as to close a dialog with a click next to it.
+
+```html
+<div class="backdrop" @click.self="open = false">
+  <div class="dialog">A click in here does not close it</div>
+</div>
+```
+
+Use `.outside` to handle events from anywhere on the page except the element, such as to close a menu.
+
+```html
+<button @click="open = true">Menu</button>
+<ul *if="open" @click.outside="open = false">...</ul>
+```
+
+Use `.stop` to keep an event from the elements around this one, such as for a button in a row which can be clicked.  It also works without a handler.
+
+```html
+<li @click="open(item)">
+  <button @click.stop="remove(item)">Delete</button>
+</li>
+```
+
+Use `.key` to only handle some keys, by their [name](https://developer.mozilla.org/en-US/docs/Web/API/UI_Events/Keyboard_event_key_values) in lower case, or `space`.
+
+```html
+<input @keydown.key(enter)="add()" @keydown.key(escape)="cancel()">
+<div tabindex="0" @keydown.key(enter,space)="open()"></div>
+```
+
+Use `.hold` to only handle a click or a key while `ctrl`, `shift`, `alt` or `meta` is held.  With more than one, all of them must be held.
+
+```html
+<li @click.hold(shift)="selectRange(item)">
+<textarea @keydown.key(enter).hold(ctrl)="send()"></textarea>
 ```
 
 Use the `.window` modifier to handle an event of the window, such as a key which is pressed anywhere on the page.
@@ -195,7 +232,7 @@ Event names are always kebab-case, so `@my-event` handles an event named `my-eve
 <div @click="() => var2++">Increment var2</div>
 ```
 
-Use reactive data modifiers `save`, `sync`, `calc`.
+Use reactive data modifiers `save`, `cache`, `sync`, `calc`.
 
 ```html
 <meta
@@ -216,6 +253,19 @@ Use reactive data modifiers `save`, `sync`, `calc`.
 
 <div>You have clicked a total of <meta %total> times</div>
 ```
+
+`.save` and `.cache` both keep a value after a reload.  Give them a [time](#amounts-of-time) to forget it, so that the variable starts with its default again.  This is checked when the page is loaded.
+
+```html
+<!-- Forget it 30 days after the last visit -->
+<meta $theme.save(30d)="'light'">
+<!-- Forget it 7 days after the last change -->
+<meta $dismissed.cache(7d)=false>
+```
+
+#### Amounts of time
+
+Every time is in milliseconds, unless it has a unit: `ms`, `s` (seconds), `m` (minutes), `h` (hours) or `d` (days).  So `.debounce(1500)`, `.throttle(2s)`, `.save(12h)` and `.expire(5s)` all work.
 
 ### Text Handling
 
@@ -311,7 +361,7 @@ On a component, `?` sets the property of a parameter to the value itself, so it 
 Use `?@` to also set the variable when the user changes a form field, or when a component changes its parameter.
 
 ```html
-<meta $name="''" $age=18 $agree=false $total=0>
+<meta $name $age=18 $agree=false $total=0>
 
 <input ?@value="name">
 <input type="number" ?@value="age">
@@ -449,14 +499,14 @@ A pipe sends messages to other parts of the page, including inside other compone
 <button @click="cartPipe.send('Added', 5000)">Add</button>
 
 <!-- Print each message as text or raw HTML.  The content stays until the first message. -->
-<div %|cart-pipe>Cart is empty</div>
-<div %%|cart-pipe>Cart is empty</div>
+<div |%cart-pipe>Cart is empty</div>
+<div |%%cart-pipe>Cart is empty</div>
 <!-- Use .append or .prepend to add each message instead of replacing the content -->
-<ul %%|log-pipe.append></ul>
+<ul |%%log-pipe.append></ul>
 
 <!-- Handle each message -->
 <meta $lines="[]">
-<meta @|log-pipe="lines = [...lines, $msg]">
+<meta |@log-pipe="lines = [...lines, $msg]">
 ```
 
 An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
@@ -469,37 +519,37 @@ An unnamed value sends the default store value, so a fetch result can be placed 
 
 <template *com="cart-panel">
   <meta $|cart-pipe>
-  <div %%|cart-pipe></div>
+  <div |%%cart-pipe></div>
 </template>
 ```
 
 - Every listener gets each message once and in order, also when two messages are equal.
 - A promise is sent once it has resolved, and a `Response` is sent as its text.
 - The variable holds the pipe and not its last message, so `%name` does not print the messages.
-- Any component can send to a pipe, so everything sent to a pipe which is printed with `%%|` must be trusted.
-- Use the `.once` modifier to only send, print or handle the first message.  `@|` also takes `.debounce` and `.throttle`.
+- Any component can send to a pipe, so everything sent to a pipe which is printed with `|%%` must be trusted.
+- Use the `.once` modifier to only send, print or handle the first message.  `|@` also takes `.debounce` and `.throttle`.
 
 #### How long a message is valid for
 
-A listener which starts late, or again, gets the messages which the pipe has kept and which it has not had yet.  The sender determines how long that is, in milliseconds.
+A listener which starts late, or again, gets the messages which the pipe has kept and which it has not had yet.  The sender determines how long that is, as an [amount of time](#amounts-of-time).
 
 | Sent with | Kept until |
 | --------- | ---------- |
 | no limit | the next message is sent |
-| `.expire(5000)` or `send(message, 5000)` | 5 seconds have passed, even if newer messages arrive |
+| `.expire(5s)` or `send(message, '5s')` | 5 seconds have passed, even if newer messages arrive |
 | `.expire(0)` or `send(message, 0)` | not kept, so only current listeners get it |
 
-A listener can also use `.expire`, to only accept younger messages.  The maximum is 10 seconds (`10000`), and a higher value is lowered to it with a warning.  A message which has been printed stays on the page after it expires.
+A listener can also use `.expire`, to only accept younger messages.  The maximum is 10 seconds, and a higher value is lowered to it with a warning.  A message which has been printed stays on the page after it expires.
 
 ```html
 <meta $|notice-pipe $notice="'Saved'" $count=0>
 
 <!-- The pipe drops the message after 10 seconds -->
-<meta |notice-pipe.expire(10000)="notice">
+<meta |notice-pipe.expire(10s)="notice">
 <!-- Only accept a message which is less than 1 second old -->
-<div %|notice-pipe.expire(1000)></div>
+<div |%notice-pipe.expire(1s)></div>
 <!-- Only messages which are sent while it is listening -->
-<meta @|notice-pipe.expire(0)="count++">
+<meta |@notice-pipe.expire(0)="count++">
 ```
 
 ### Branch Directives
@@ -580,6 +630,17 @@ A variable made on the row element, such as `$up="c.toUpperCase()"`, keeps its f
 </div>
 ```
 
+While the value is `null` or `undefined` nothing is shown.  So a button can start a promise, or a fetch.
+
+```html
+<meta $url>
+<button @click="url = '/content.html'">Load</button>
+<button @click="url = null">Clear</button>
+
+<div *get="url">Loading</div>
+<div *then="res" %%res></div>
+```
+
 `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
 
 ```html
@@ -595,6 +656,69 @@ A response with an error status (any status outside 200-299) goes to `*catch` wi
 <div *then="res" %%res></div>
 <div *catch="err">Failed: <meta %="err.status"> <meta %%err></div>
 ```
+
+#### Fetch Helpers
+
+An event can also make the request itself, such as to send a form.  Use `$get`, `$query`, `$post`, `$put`, `$patch` and `$delete`, or `this.$post` in a script.  They give a promise, and an error status goes to `*catch` as above.
+
+```html
+<meta $saved>
+<form @submit.prevent="saved = $post('/users', new FormData($event.target))">
+  <input name="email"> <button>Save</button>
+</form>
+
+<div *await="saved">Saving</div>
+<div *then>Saved</div>
+<div *catch="err">Failed: <meta %="err.status"></div>
+```
+
+`$get` and `$delete` take a URL and the [options](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit) of `fetch`.  The others take a URL, a body and the options.
+
+A script can start a request when the component is added to the page, and the template shows the result.
+
+```html
+<template *com="user-list">
+  <meta $users>
+
+  <!-- The await block does not begin until $users is defined. -->
+  <div *await="users">Loading</div>
+  <div *then="res" %%res></div>
+  <div *catch="err">Failed: <meta %="err.status"></div>
+
+  <script>
+    export function connectedCallback() {
+      setTimeout(() => {
+        this.$data.users = this.$get('/users.html')
+      }, 1000)
+    }
+  </script>
+</template>
+```
+
+#### Fetch Settings
+
+Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`, `+mode`, `+signal` or `+body`.  It is for every fetch directive and helper in the same scope and the ones inside, where each setting can be replaced.  Use `+options` to give several at once.
+
+```html
+<meta $token="'abc'">
+<meta +headers="{Authorization: token}" +cache="'no-store'">
+
+<div *get="'/messages'"></div>
+
+<section +cache="'default'">
+  <!-- Only for this request -->
+  <div *get="'/news'" +headers="{Accept: 'text/html'}"></div>
+  <button @click="$post('/seen', null, {keepalive: true})">Seen</button>
+</section>
+```
+
+- Headers are combined, so `/news` gets both `Authorization` and `Accept`.  A header which is `null` or `undefined` is removed.
+- Headers are only sent to your own site, because they can have a secret.  Use `+headers.remote` to also send them to other sites, such as an API on another domain.
+- What is given to a helper replaces only that setting.  Its headers are always sent.
+- A fetch directive runs again when the data of a setting changes, such as `token`.
+- A component does not get the settings of the component around it.
+
+#### Promises on a `<meta>`
 
 Promise directives on a `<meta>` are useful to send a result to a [pipe](#piping).
 

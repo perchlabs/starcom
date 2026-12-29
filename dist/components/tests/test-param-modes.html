@@ -1,5 +1,5 @@
 <!--
-  The component options which are set with `+` on a `<param>`.  To try it by hand, use the last two buttons: only
+  The component options which are set with `+` on a `<param>`.  To try it by hand, use the two buttons: only
   the first component passes the focus on to its input.
 -->
 <template *com="test-mode-default">
@@ -56,6 +56,10 @@
   </script>
 </template>
 
+<h4>Try it</h4>
+<button @click="this.$querySelector('.focus').focus()">Focus the first input</button>
+<button @click="this.$querySelector('.default').focus()">Does not focus the other</button>
+
 <!-- Not `hidden`, because an element which is not rendered cannot have the focus. -->
 <div class="place">
   <test-mode-default class="default"><i>Slotted</i></test-mode-default>
@@ -68,10 +72,6 @@
   <test-mode-empty class="empty"><i>One</i></test-mode-empty>
   <test-mode-mixed class="mixed"></test-mode-mixed>
 </div>
-
-<h4>Try it</h4>
-<button @click="this.$querySelector('.focus').focus()">Focus the first input</button>
-<button @click="this.$querySelector('.default').focus()">Does not focus the other</button>
 
 <script>
   const wait = () => new Promise(resolve => setTimeout(resolve, 100))
@@ -158,6 +158,9 @@
     display: block;
   }
   h4 {
-    margin: 0.5rem 0 0.3rem;
+    margin: 0 0 0.3rem;
+  }
+  .place {
+    margin-top: 0.6rem;
   }
 </style>

@@ -1,13 +1,14 @@
 <!--
   `@` handles an event of its element.  On a `<meta>` it handles those of the container, and with `.window` those
-  of the window.
+  of the window.  To try `.hold` and `.key` by hand, click the button and press keys in the field: the modifiers which
+  handled the last event light up.  The menu closes with a click anywhere outside it.
 -->
 <template *com="test-event-element">
   <meta $log="[]">
   <button
     @click="log.push('text')"
     @click.once="log.push('once')"
-    @click.debounce(50)="log.push('debounce')"
+    @click.debounce(50ms)="log.push('debounce')"
     @click.throttle(300)="log.push('throttle')"
   ></button>
   <i @test-event="e => log.push(e.type)"></i>
@@ -24,6 +25,74 @@
   <a class="throttle" @test-event.prevent.throttle(1000)="log.push('run')"></a>
   <p><meta @test-event.prevent="log.push('run')"></p>
   <form @submit.prevent="log.push('submit')"><button></button></form>
+</template>
+
+<template *com="test-event-self">
+  <meta $log="[]">
+  <div class="without" @test-event="log.push('run')"><b></b></div>
+  <div class="self" @test-event.self="log.push('run')"><b></b></div>
+  <div class="once" @test-event.self.once="log.push('run')"><b></b></div>
+  <div class="prevent" @test-event.self.prevent="log.push('run')"><b></b></div>
+  <div class="meta"><meta @test-event.self="log.push('run')"><b></b></div>
+</template>
+
+<template *com="test-event-outside">
+  <meta $log="[]" $on=false>
+  <div class="box" @test-event.outside="log.push('box')">
+    <b></b>
+    <i @test-event.stop></i>
+    <test-event-element></test-event-element>
+  </div>
+  <a class="next"></a>
+  <a class="stop" @test-event.stop></a>
+  <a class="once" @test-event.outside.once.prevent="log.push('once')"></a>
+  <a *if="on" @test-event.outside="log.push('if')"></a>
+  <p><meta @test-event.outside="log.push('meta')"><b></b></p>
+  <meta @test-event.outside="log.push('top')">
+</template>
+
+<template *com="test-event-stop">
+  <meta $log="[]">
+  <div @test-event="log.push('outer')">
+    <a class="without" @test-event="log.push('run')"></a>
+    <a class="stop" @test-event.stop="log.push('run')" @test-event="log.push('same')"></a>
+    <a class="empty" @test-event.stop></a>
+    <a class="once" @test-event.stop.once="log.push('run')"></a>
+    <a class="debounce" @test-event.stop.debounce(20)="log.push('run')"></a>
+    <a class="throttle" @test-event.stop.throttle(1000)="log.push('run')"></a>
+    <a class="self" @test-event.stop.self="log.push('run')"><b></b></a>
+    <p><meta @test-event.stop="log.push('run')"></p>
+  </div>
+</template>
+
+<template *com="test-event-key">
+  <meta $log="[]">
+  <a class="names"
+    @keydown.key(enter)="log.push('enter')"
+    @keydown.key(arrowup)="log.push('up')"
+    @keydown.key(space)="log.push('space')"
+    @keydown.key(a)="log.push('a')"
+    @keydown.key(1)="log.push('1')"
+  ></a>
+  <a class="list" @keydown.key(enter,space)="log.push($event.key)"></a>
+  <a class="prevent" @keydown.key(enter).prevent="log.push('run')"></a>
+  <a class="once" @keydown.key(enter).once="log.push('run')"></a>
+  <a class="debounce" @keydown.key(enter).debounce(20)="log.push($event.key)"></a>
+  <meta @keydown.key(escape).window="log.push('window')">
+</template>
+
+<template *com="test-event-hold">
+  <meta $log="[]">
+  <a class="names"
+    @click="log.push('any')"
+    @click.hold(ctrl)="log.push('ctrl')"
+    @click.hold(shift)="log.push('shift')"
+    @click.hold(alt)="log.push('alt')"
+    @click.hold(meta)="log.push('meta')"
+    @click.hold(ctrl,shift)="log.push('both')"
+  ></a>
+  <a class="first" @click.hold(shift).prevent.once="log.push('run')"></a>
+  <a class="key" @keydown.key(enter).hold(ctrl)="log.push('run')"></a>
 </template>
 
 <template *com="test-event-window">
@@ -49,7 +118,71 @@
 
 <div class="place" hidden></div>
 
-<p>There is nothing to try by hand.</p>
+<h4>Try it</h4>
+
+<!-- The first handler starts a new list, and the ones after it add themselves. -->
+<meta $clicks=0 $clicked="[]" $key $pressed="[]">
+
+<p>
+  <button class="try-hold"
+    @click="clicks++, clicked = []"
+    @click.hold(ctrl)="clicked = [...clicked, '.hold(ctrl)']"
+    @click.hold(shift)="clicked = [...clicked, '.hold(shift)']"
+    @click.hold(alt)="clicked = [...clicked, '.hold(alt)']"
+    @click.hold(meta)="clicked = [...clicked, '.hold(meta)']"
+    @click.hold(ctrl,shift)="clicked = [...clicked, '.hold(ctrl,shift)']"
+  >Click while holding Ctrl, Shift, Alt or Meta</button>
+  Clicks: <b %clicks></b>
+</p>
+<p>
+  <code *each="mod in ['.hold(ctrl)', '.hold(shift)', '.hold(alt)', '.hold(meta)', '.hold(ctrl,shift)']"
+    ?class="{on: clicked.includes(mod)}" %mod></code>
+</p>
+
+<p>
+  <input class="try-key" placeholder="Press keys here"
+    @keydown="key = $event.key, pressed = []"
+    @keydown.key(enter)="pressed = [...pressed, '.key(enter)']"
+    @keydown.key(escape)="pressed = [...pressed, '.key(escape)']"
+    @keydown.key(space)="pressed = [...pressed, '.key(space)']"
+    @keydown.key(arrowup,arrowdown)="pressed = [...pressed, '.key(arrowup,arrowdown)']"
+    @keydown.key(enter).hold(ctrl)="pressed = [...pressed, '.key(enter).hold(ctrl)']"
+  >
+  Last key: <b %="key === ' ' ? 'Space' : key"></b>
+</p>
+<p>
+  <code *each="mod in ['.key(enter)', '.key(escape)', '.key(space)', '.key(arrowup,arrowdown)', '.key(enter).hold(ctrl)']"
+    ?class="{on: pressed.includes(mod)}" %mod></code>
+</p>
+
+<meta $open=false>
+<p class="try-outside">
+  <button @click="open = true">Open a menu</button>
+  <span *if="open" class="menu" @click.outside="open = false">
+    A click in here keeps it open
+    <button @click="open = false">Close</button>
+  </span>
+</p>
+
+<style>
+  .menu {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+  }
+  code {
+    display: inline-block;
+    margin: 0 0.3rem 0.3rem 0;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    &.on {
+      color: white;
+      background: green;
+      border-color: green;
+    }
+  }
+</style>
 
 <script>
   const wait = (ms = 100) => new Promise(resolve => setTimeout(resolve, ms))
@@ -123,6 +256,141 @@
     prevent.$querySelector('form button').click()
     check('A form can be submitted without loading a page', submitted, prevent.$data.log.join() === 'submit')
     prevent.remove()
+
+    // Events from an element inside
+
+    const self = await add(document.createElement('test-event-self'))
+    // Sends an event which bubbles, and gives whether it was prevented and how often the handler ran.
+    const bubble = async selector => {
+      self.$data.log.length = 0
+      const event = new Event('test-event', {bubbles: true, cancelable: true})
+      self.$querySelector(selector).dispatchEvent(event)
+      await wait()
+      return [event.defaultPrevented, self.$data.log.length].join()
+    }
+    check('.self ignores events from an element inside',
+      await bubble('.without b') === 'false,1', await bubble('.self b') === 'false,0',
+      await bubble('.self') === 'false,1')
+    check('An ignored event is not prevented and does not use up .once',
+      await bubble('.prevent b') === 'false,0', await bubble('.prevent') === 'true,1',
+      await bubble('.once b') === 'false,0', await bubble('.once') === 'false,1', await bubble('.once') === 'false,0')
+    check('On a <meta>, .self is about its container',
+      await bubble('.meta b') === 'false,0', await bubble('.meta') === 'false,1')
+    self.remove()
+
+    // Keeping an event from the elements around
+
+    const stop = await add(document.createElement('test-event-stop'))
+    // Sends an event which bubbles twice, and gives what ran.
+    const twice = async selector => {
+      stop.$data.log.length = 0
+      const target = stop.$querySelector(selector)
+      target.dispatchEvent(new Event('test-event', {bubbles: true}))
+      target.dispatchEvent(new Event('test-event', {bubbles: true}))
+      await wait()
+      return stop.$data.log.toSorted().join()
+    }
+    check('.stop keeps an event from the elements around, but not from the same element',
+      await twice('.without') === 'outer,outer,run,run', await twice('.stop') === 'run,run,same,same')
+    check('.stop works without a handler and on a <meta>',
+      await twice('.empty') === '', await twice('p') === 'run,run')
+    check('.stop stops every event, also those which .once, .debounce and .throttle do not handle',
+      await twice('.once') === 'run', await twice('.debounce') === 'run', await twice('.throttle') === 'run')
+    check('With .self, an event from an element inside is not stopped',
+      await twice('.self b') === 'outer,outer', await twice('.self') === 'run,run')
+    stop.remove()
+
+    // Keys
+
+    const keys = await add(document.createElement('test-event-key'))
+    // Sends an event for each key, and gives which keys were prevented and what ran.
+    const press = async (target, ...names) => {
+      keys.$data.log.length = 0
+      const prevented = names.filter(key =>
+        !target.dispatchEvent(new KeyboardEvent('keydown', {key, cancelable: true})))
+      await wait()
+      return `${prevented}|${keys.$data.log}`
+    }
+    const keyTarget = selector => keys.$querySelector(selector)
+    check('.key only handles its key, whatever the case',
+      await press(keyTarget('.names'), 'Enter', 'ArrowUp', ' ', 'a', 'A', '1', 'b', 'Tab') === '|enter,up,space,a,a,1')
+    check('.key can have a list of keys', await press(keyTarget('.list'), 'a', 'Enter', ' ', 'Tab') === '|Enter, ')
+    check('Another key is not prevented, does not use up .once and does not replace the key of .debounce',
+      await press(keyTarget('.prevent'), 'a', 'Enter') === 'Enter|run',
+      await press(keyTarget('.once'), 'a', 'Enter', 'Enter') === '|run',
+      await press(keyTarget('.debounce'), 'Enter', 'a') === '|Enter')
+    check('.key works with .window', await press(window, 'a', 'Escape') === '|window')
+    keys.$data.log.length = 0
+    let keyError = false
+    const onKeyError = () => keyError = true
+    window.addEventListener('error', onKeyError)
+    keyTarget('.names').dispatchEvent(new Event('keydown'))
+    window.removeEventListener('error', onKeyError)
+    check('An event without a key is ignored', !keyError, keys.$data.log.length === 0)
+    keys.remove()
+
+    // Keys which are held
+
+    const hold = await add(document.createElement('test-event-hold'))
+    // Sends an event with some keys held, and gives whether it was prevented and what ran.
+    const held = async (selector, options, event = new MouseEvent('click', {cancelable: true, ...options})) => {
+      hold.$data.log.length = 0
+      hold.$querySelector(selector).dispatchEvent(event)
+      await wait()
+      return `${event.defaultPrevented}|${hold.$data.log.toSorted()}`
+    }
+    check('.hold only handles a click while its key is held',
+      await held('.names', {}) === 'false|any',
+      await held('.names', {ctrlKey: true}) === 'false|any,ctrl',
+      await held('.names', {shiftKey: true}) === 'false|any,shift',
+      await held('.names', {altKey: true}) === 'false|alt,any',
+      await held('.names', {metaKey: true}) === 'false|any,meta')
+    check('With a list, all of the keys must be held',
+      await held('.names', {ctrlKey: true, shiftKey: true}) === 'false|any,both,ctrl,shift')
+    check('A click without the key is not prevented and does not use up .once',
+      await held('.first', {}) === 'false|', await held('.first', {shiftKey: true}) === 'true|run')
+    const heldKey = (key, ctrlKey) => held('.key', {}, new KeyboardEvent('keydown', {key, ctrlKey}))
+    check('.hold works together with .key',
+      await heldKey('Enter', false) === 'false|', await heldKey('a', true) === 'false|',
+      await heldKey('Enter', true) === 'false|run')
+    hold.remove()
+
+    // Outside
+
+    const outside = await add(document.createElement('test-event-outside'))
+    // Sends an event as a click does, which goes through every shadow root, and gives whether it was prevented and
+    // what ran.
+    const leave = async (target, cancelable = true) => {
+      outside.$data.log.length = 0
+      const event = new Event('test-event', {bubbles: true, composed: true, cancelable})
+      target.dispatchEvent(event)
+      await wait()
+      return `${event.defaultPrevented}|${outside.$data.log.toSorted()}`
+    }
+    const part = name => outside.$querySelector(name)
+    const first = await leave(document.body)
+    check('.outside handles an event from anywhere else on the page', first === 'true|box,meta,once,top')
+    check('.outside ignores the element and what is inside it, also in a component',
+      await leave(part('.box')) === 'true|meta', await leave(part('.box > b')) === 'true|meta',
+      await leave(part('test-event-element').$querySelector('i')) === 'true|meta')
+    check('.outside handles an event from the same component', await leave(part('.next')) === 'true|box,meta')
+    check('On a <meta> it is the container, or the component itself',
+      await leave(part('p > b')) === 'true|box', await leave(outside) === 'true|box,meta')
+    check('An event which is stopped on its way is not handled',
+      await leave(part('.stop')) === 'false|', await leave(part('.box > i')) === 'false|')
+    outside.$data.on = true
+    await wait()
+    const withIf = await leave(document.body) === 'true|box,if,meta,top'
+    outside.$data.on = false
+    await wait()
+    check('.outside follows its *if', withIf, await leave(document.body) === 'true|box,meta,top')
+    outside.remove()
+    await wait()
+    const outsideAway = await leave(document.body) === 'false|'
+    await add(outside)
+    check('.outside does not listen while the component is away',
+      outsideAway, await leave(document.body) === 'true|box,meta,top')
+    outside.remove()
 
     // The window
 

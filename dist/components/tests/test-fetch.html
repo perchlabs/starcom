@@ -1,0 +1,219 @@
+<!--
+  `+name` is a fetch setting for its scope and the ones inside.  To try it by hand, check the box and fetch: the
+  setting stops the first button, but the second one has its own.
+-->
+<template *com="test-fetch-settings">
+  <meta $token="'one'" $url $post $body="'first'" $signal>
+  <meta +headers="{a: token, b: 'top'}" +cache="'no-store'">
+  <meta +mode="'cors'">
+
+  <a class="top" @click="$get('/top')"></a>
+  <section +cache="'reload'" +headers="{B: 'inner', c: 'inner'}" +body="'inherited'">
+    <a class="inner" @click="$post('/inner')"></a>
+    <a class="get" @click="$get('/get')"></a>
+    <a class="given" @click="$post('/given', 'mine', {mode: 'same-origin', headers: {c: 'given'}})"></a>
+    <template *if="true">
+      <meta +options="{cache: 'default', redirect: 'error'}" +referrer-policy="'origin'">
+      <a class="deep" @click="() => $delete('/deep')"></a>
+    </template>
+    <div +cache="undefined" +headers="null"><a class="unset" @click="$get('/unset')"></a></div>
+  </section>
+  <section +headers="{A: null, b: undefined, c: 1}">
+    <a class="removed" @click="$get('/removed')"></a>
+    <a class="list" @click="$get('/list', {headers: [['a', 'x'], ['a', 'y']]})"></a>
+    <a class="object" @click="$get('/object', {headers: new Headers({b: 'z'})})"></a>
+  </section>
+  <a class="after" @click="$get('/after')"></a>
+
+  <p class="own"><b *get="url" +headers="{own: 1}" *then="res" %="res.status"></b></p>
+  <p class="post"><b *post="post" +body="body" *then="res" %="res.status"></b></p>
+  <p class="await"><b *await="post && $put('/await')" +redirect="'manual'" *then="res" %="res.status"></b></p>
+  <p class="signal" +signal="signal"><a @click="$get('/signal')"></a></p>
+  <test-fetch-child></test-fetch-child>
+</template>
+
+<!-- The settings of the outer scopes come last. -->
+<template *com="test-fetch-late">
+  <meta $url="'/late'">
+  <section +cache="'reload'">
+    <b *get="url" +headers="{own: 1}" *then></b>
+    <p +headers="{b: 'inner'}" +mode="'cors'"><a @click="$get('/click')"></a></p>
+    <meta +headers="{a: 'section', b: 'section'}">
+  </section>
+  <meta +headers="{a: 'top', c: 'top'}" +cache="'no-store'">
+</template>
+
+<template *com="test-fetch-remote">
+  <meta $url>
+  <meta +headers="{a: 'secret'}" +cache="'no-store'">
+  <meta +headers.remote="{b: 'open', c: 'open'}">
+  <section +headers="{b: null, c: 'secret'}">
+    <a class="helper" @click="$get(url)"></a>
+    <a class="given" @click="$get(url, {headers: {d: 'given'}})"></a>
+  </section>
+  <section +options="{headers: {b: 'secret'}, mode: 'cors'}">
+    <a class="options" @click="$get(url)"></a>
+  </section>
+  <b *get="url" +headers.remote="{own: 1}" *then></b>
+</template>
+
+<template *com="test-fetch-child">
+  <script>
+    export default class extends HTMLElement {}
+  </script>
+</template>
+
+<div class="place" hidden></div>
+
+<h4>Try it</h4>
+<meta $stopped=false $first $second>
+<label><input type="checkbox" ?@checked="stopped"> Stop every fetch</label>
+
+<div +signal="stopped ? AbortSignal.abort() : null">
+  <p>
+    <button @click="first = $get('/content.html')">Fetch</button>
+    <span *await="first" *then="res" %="`status ${res.status}`"></span>
+    <span *catch="err" %="err.name"></span>
+  </p>
+  <p +signal="null">
+    <button @click="second = $get('/content.html')">Fetch with its own setting</button>
+    <span *await="second" *then="res" %="`status ${res.status}`"></span>
+    <span *catch="err" %="err.name"></span>
+  </p>
+</div>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  export async function run() {
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+
+    // The requests are not sent, because the server only has files.
+    let requests = []
+    const {fetch} = window
+    window.fetch = async (url, options) => {
+      requests.push({url, ...options, headers: [...new Headers(options.headers)].map(pair => pair.join('=')).join()})
+      return new Response('')
+    }
+    try {
+      const el = document.createElement('test-fetch-settings')
+      this.$querySelector('.place').append(el)
+      await wait()
+      const {$data} = el
+      const none = !requests.length
+      // Runs something and gives its only request.
+      const take = async fn => {
+        requests = []
+        fn()
+        await wait()
+        return requests.length === 1 ? requests[0] : {}
+      }
+      const click = name => take(() => el.$querySelector(name).click())
+
+      const top = await click('.top')
+      check('Settings are for the whole scope, from every <meta>',
+        none, top.headers === 'a=one,b=top', top.cache === 'no-store', top.mode === 'cors', top.method === 'GET')
+      const inner = await click('.inner')
+      check('A scope inside can replace a setting, and headers are combined',
+        inner.headers === 'a=one,b=inner,c=inner', inner.cache === 'reload', inner.mode === 'cors',
+        inner.body === 'inherited')
+      const after = await click('.after')
+      check('That is only for that scope', after.headers === 'a=one,b=top', after.cache === 'no-store', !after.redirect)
+      const deep = await click('.deep')
+      check('+options has several settings, and names can have a hyphen', deep.cache === 'default',
+        deep.redirect === 'error', deep.referrerPolicy === 'origin', deep.headers === inner.headers)
+      const given = await click('.given')
+      check('What is given to a helper only replaces that setting',
+        given.body === 'mine', given.mode === 'same-origin', given.cache === 'reload',
+        given.headers === 'a=one,b=inner,c=given')
+      check('A GET never has a body', (await click('.get')).body == null)
+      const unset = await click('.unset')
+      check('A setting can be unset, and empty headers change nothing',
+        unset.cache === undefined, unset.headers === inner.headers)
+
+      check('A header without a value is removed', (await click('.removed')).headers === 'c=1')
+      check('Headers can be a list or a Headers object',
+        (await click('.list')).headers === 'a=x, y,c=1', (await click('.object')).headers === 'b=z,c=1')
+
+      const add = async name => {
+        const added = document.createElement(name)
+        this.$querySelector('.place').append(added)
+        await wait()
+        return added
+      }
+      const late = document.createElement('test-fetch-late')
+      const lateGet = await take(() => this.$querySelector('.place').append(late))
+      const lateClick = await take(() => late.$querySelector('a').click())
+      late.remove()
+      check('Settings can come after the elements which use them',
+        lateGet.headers === 'a=section,b=section,c=top,own=1', lateGet.cache === 'reload',
+        lateClick.headers === 'a=section,b=inner,c=top', lateClick.cache === 'reload', lateClick.mode === 'cors')
+
+      const remote = await add('test-fetch-remote')
+      const press = name => take(() => remote.$querySelector(name).click())
+      const visit = url => take(() => remote.$data.url = url)
+      const other = await visit('https://example.com/x')
+      check('Headers are only sent to another site with .remote',
+        other.headers === 'b=open,c=open,own=1', other.cache === 'no-store')
+      const helper = await press('.helper')
+      check('A header can be removed for another site, but not added or replaced', helper.headers === 'c=open')
+      const options = await press('.options')
+      check('That is also for the headers of +options', options.headers === 'b=open,c=open', options.mode === 'cors')
+      check('Headers which are given to a helper are always sent', (await press('.given')).headers === 'c=open,d=given')
+      const sites = []
+      for (const url of [`//${location.hostname}:1/x`, 'data:,x', `${location.origin}/x`, 'x', '/x']) {
+        sites.push((await visit(url)).headers.startsWith('a=secret'))
+      }
+      check('Another port is another site, and a full or relative URL can be this one',
+        sites.join() === 'false,false,true,true,true')
+      remote.remove()
+
+      const own = await take(() => $data.url = '/own')
+      check('A setting on a fetch directive is for its own request too',
+        own.url === '/own', own.headers === 'a=one,b=top,own=1', own.cache === 'no-store')
+      const again = await take(() => $data.token = 'two')
+      check('A fetch directive runs again when the data of a setting changes', again.headers === 'a=two,b=top,own=1')
+      $data.url = null
+      requests = []
+      $data.post = '/post'
+      await wait()
+      const [post, put] = requests
+      check('+body is sent by *post', requests.length === 2, post.method === 'POST', post.body === 'first')
+      check('A setting next to *await is for a helper in it', put.method === 'PUT', put.redirect === 'manual')
+      $data.post = null
+
+      const code = await take(() => el.$patch('/code', 'x', {cache: 'default'}))
+      check('this.$patch has the settings of the component',
+        code.method === 'PATCH', code.headers === 'a=two,b=top', code.cache === 'default', code.mode === 'cors')
+      const child = await take(() => el.$querySelector('test-fetch-child').$get('/child'))
+      const early = await take(() => document.createElement('test-fetch-child').$get('/early'))
+      check('Another component does not have them', child.headers === '', !child.cache, early.url === '/early')
+
+      const controller = new AbortController
+      $data.signal = controller.signal
+      const {signal} = await click('.signal > a')
+      const running = !signal.aborted
+      controller.abort()
+      check('+signal can stop a request', running, signal.aborted)
+      const stopped = await take(() => $data.url = '/stopped')
+      const before = !stopped.signal.aborted
+      $data.url = null
+      await wait()
+      check('A fetch directive still stops its own request', before, stopped.signal.aborted)
+      el.remove()
+    } finally {
+      window.fetch = fetch
+    }
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

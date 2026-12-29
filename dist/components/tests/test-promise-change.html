@@ -1,7 +1,7 @@
 <!--
   An `*await` must follow its value when it is given another promise.  The checks have their own
   blocks.  To try it by hand, start a slow promise and click another button before it is done: its late
-  result must not show up.
+  result must not show up.  Without a value nothing is shown.  The fetch helpers, such as `$get`, make a promise too.
 -->
 
 <!-- For the checks.  Removed when they are done. -->
@@ -9,6 +9,7 @@
   $testing=true
   $promise
   $id=1
+  $url
 >
 <div *if="testing" hidden>
   <div class="blocks">
@@ -22,7 +23,26 @@
   <div class="call">
     <div *await="load(id)" *then="value" %value></div>
   </div>
+  <div class="fetch">
+    <div *get="url">pending</div>
+    <div *then="res">then: <meta %="res.status"></div>
+    <div *catch="err">catch: <meta %="err.status"></div>
+  </div>
 </div>
+
+<!-- For the checks of the fetch helpers. -->
+<template *com="test-promise-send">
+  <meta $sent $url="'/a'">
+  <form @submit.prevent="sent = $post(url, new FormData($event.target))">
+    <input name="word" value="hi">
+    <button></button>
+  </form>
+  <p>
+    <template *if="true"><i @click="sent = $get('/b')"></i></template>
+    <b *await="sent" *then="res" %="res.status"></b>
+    <b *catch="err" %="`failed ${err.status}`"></b>
+  </p>
+</template>
 
 <h4>Try it</h4>
 <meta $p>
@@ -32,6 +52,8 @@
 <button @click="p = Promise.reject('not ok')">Rejected</button>
 <button @click="p = later('is ok')">Resolve in 2s</button>
 <button @click="p = later('not ok', true)">Reject in 2s</button>
+<button @click="p = $get('/content.html').then(res => `status ${res.status}`)">Fetch</button>
+<button @click="p = $get('/does-not-exist').catch(res => Promise.reject(`status ${res.status}`))">Fetch a missing page</button>
 
 <div class="result">
   <div *await="p">pending…</div>
@@ -62,10 +84,16 @@
     }
     await wait()
 
-    const isUndefined = has('.blocks', 'then:')
+    const waits = has('.blocks', '') && has('.single', '') && has('.fetch', '')
     $data.promise = 'plain'
     await wait()
-    const plain = isUndefined && has('.blocks', 'then: plain')
+    const plain = has('.blocks', 'then: plain')
+    $data.promise = Promise.resolve(null)
+    await wait()
+    const givesNull = has('.blocks', 'then:')
+    $data.promise = null
+    await wait()
+    const cleared = has('.blocks', '')
 
     // Sees the pending block even when it is removed again at once.
     let flashed = false
@@ -104,20 +132,79 @@
     const ignored = stillPending && has('.blocks', 'then: newest')
     const singleAgain = single && has('.single', 'newest')
 
+    const late = await start()
+    $data.promise = undefined
+    await wait()
+    late.resolve('late')
+    await wait()
+    const lateIgnored = has('.blocks', '')
+
+    // A slow server gets a few seconds.
+    const fetched = async (url, text) => {
+      $data.url = url
+      for (let i = 0; i < 25 && !has('.fetch', text); i++) {
+        await wait()
+      }
+      return has('.fetch', text)
+    }
+    const fetches = await fetched('/content.html', 'then: 200') && await fetched('/does-not-exist', 'catch: 404') &&
+      await fetched(null, '') && await fetched('/content.html', 'then: 200')
+    // Stopped before its response is there.
+    $data.url = '/does-not-exist'
+    $data.url = undefined
+    await wait()
+    const fetchCleared = has('.fetch', '')
+
     const called = has('.call', 'item 1')
     $data.id = 2
     await wait()
     const calledAgain = called && has('.call', 'item 2')
 
+    // The requests are not sent, because the server only has files.
+    const requests = []
+    const {fetch} = window
+    let status = 200
+    window.fetch = async (url, {method, body, headers}) => {
+      requests.push([method, url, body instanceof FormData ? body.get('word') : body, new Headers(headers).get('a')].join())
+      return new Response('', {status})
+    }
+    const send = document.createElement('test-promise-send')
+    this.$querySelector('.result').after(send)
+    await wait()
+    send.$querySelector('button').click()
+    await wait()
+    const sent = requests.join() === 'POST,/a,hi,' && send.$querySelector('b').textContent === '200'
+    status = 500
+    send.$querySelector('i').click()
+    await wait()
+    const failed = requests[1] === 'GET,/b,,' && send.$querySelector('b').textContent === 'failed 500'
+    status = 200
+    requests.length = 0
+    const options = {headers: {a: 1}, method: 'WRONG'}
+    const results = await Promise.all([send.$get('/', options), send.$delete('/', options),
+      ...['$query', '$post', '$put', '$patch'].map(name => send[name]('/', 'body', options))])
+    const helpers = results.every(res => res.ok) && requests.join(' ') ===
+      'GET,/,,1 DELETE,/,,1 QUERY,/,body,1 POST,/,body,1 PUT,/,body,1 PATCH,/,body,1'
+    window.fetch = fetch
+    send.remove()
+
     $data.testing = false
 
     return [
-      ['A value which is not a promise counts as resolved, also undefined', plain],
+      ['Without a value nothing is shown', waits],
+      ['A value which is not a promise counts as resolved', plain],
+      ['A promise can give null', givesNull],
+      ['Without a value the last result is removed, and a late one is ignored', cleared && lateIgnored],
+      ['A fetch starts when it gets a URL', fetches],
+      ['A fetch is stopped and removed without a URL', fetchCleared],
       ['A promise which is already resolved does not show the pending block', noPending],
       ['A new promise shows pending, then its result', resolved],
       ['The next promise shows pending again, then its error', rejected],
       ['A replaced promise is ignored when it settles late', ignored],
       ['*await and *then on one element show the result of each promise', singleAgain],
+      ['An event can send a form with $post, and *then shows the result', sent],
+      ['An error status goes to *catch, also from a block', failed],
+      ['Each fetch method has a helper, with a body and options', helpers],
       ['A call which makes a promise runs again when its argument changes', calledAgain],
     ]
   }

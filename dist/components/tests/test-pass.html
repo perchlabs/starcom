@@ -37,7 +37,7 @@
 </template>
 
 <meta $testing=true $items="[1, 2]" $label="'a'" $long-name="'long'" $size=2 $yes=true $no=false
-  $told="''" $save="v => told = v" $given=5 $outer=5 $shared=1 $cell>
+  $told $save="v => told = v" $given=5 $outer=5 $shared=1 $cell>
 <div *if="testing" hidden>
   <test-pass-target class="target" ?items ?label ?long-name ?size ?save ?open="yes" ?ratio="'1.75'" ?points="items"></test-pass-target>
   <test-pass-target class="no" ?open="no"></test-pass-target>

@@ -49,7 +49,7 @@ export const _pipe: DirectiveHandler = (ctx, _el, def) => {
   }
 }
 
-// `%|name` (text) and `%%|name` (html) print the messages of a pipe.  Each one replaces the content, unless
+// `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.
 const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, def) => {
   const [, , mods] = def

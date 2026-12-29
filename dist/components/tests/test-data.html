@@ -1,7 +1,8 @@
 <!--
   Each kind of component data: local, synchronized, persistent and calculated.  To try it by hand, use the two
   counters: only the synchronized and the persistent number change in both, and the persistent one is still
-  there after a reload.
+  there after a reload.  The last two are too, but only for 10
+  seconds: after the last load for the saved one, and after the last change for the cached one.
 -->
 <template *com="test-data-counter">
   <param $name="'counter'">
@@ -11,6 +12,8 @@
     $local=0
     $share.sync=0
     $persist.save=0
+    $brief-save.save(10s)=0
+    $brief-cache.cache(10s)=0
     $total.calc="() => count + local + share + persist"
   >
 
@@ -40,6 +43,18 @@
     <button @click="persist--">−</button>
     <b %persist></b>
     <button @click="persist++">+</button>
+  </div>
+  <div class="row brief-save">
+    <span>Saved for 10s</span>
+    <button @click="briefSave--">−</button>
+    <b %brief-save></b>
+    <button @click="briefSave++">+</button>
+  </div>
+  <div class="row brief-cache">
+    <span>Cached for 10s</span>
+    <button @click="briefCache--">−</button>
+    <b %brief-cache></b>
+    <button @click="briefCache++">+</button>
   </div>
   <div class="row total">
     <span>Total</span>
@@ -121,6 +136,7 @@
   <template *use="reader" class="reader"></template>
   <p is="test-data-first-p"></p>
   <p is="test-data-second-p"></p>
+  <div class="place"></div>
 </div>
 
 <h4>Try it</h4>
@@ -135,6 +151,7 @@ Outside it is <b %outer></b>
 
 <script>
   const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+  let runs = 0
 
   export async function run() {
     const checks = []
@@ -178,6 +195,45 @@ Outside it is <b %outer></b>
     await press(two, 'persist', '-')
     check('.save data is too, and is written to the local storage',
       persistUp, read(one, 'persist') === persist, saved(key) === persist)
+
+    // The data is only loaded once for each name, so every case has a new component.
+    const keys = []
+    const load = async (mod, age, value = 5) => {
+      const name = `test-data-expire-${++runs}`
+      const key = `*com-${name}-value`
+      keys.push(key, `${key}.time`)
+      if (age != null) {
+        localStorage.setItem(key, value)
+        localStorage.setItem(`${key}.time`, Date.now() - age)
+      }
+      const template = document.createElement('template')
+      template.setAttribute('*com', name)
+      template.innerHTML = `<meta $value.${mod}=1>`
+      document.body.append(template)
+      await wait()
+      const el = document.createElement(name)
+      this.$querySelector('.place').append(el)
+      await wait()
+      return {el, value: el.$data.value, age: () => Date.now() - localStorage.getItem(`${key}.time`), key}
+    }
+    const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR
+    const units = await Promise.all([['5000', 5 * SECOND], ['5000ms', 5 * SECOND], ['60s', MINUTE], ['60m', HOUR],
+      ['24h', DAY], ['7d', 7 * DAY]].flatMap(([time, ms]) =>
+      ['save', 'cache'].flatMap(mod => [load(`${mod}(${time})`, ms - 2 * SECOND), load(`${mod}(${time})`, ms)])))
+    check('.save and .cache with a time forget the value after it, in every unit',
+      units.map(({value}) => value).join() === Array(12).fill('5,1').join())
+    const [visited, cached] = await Promise.all([load('save(1h)', MINUTE), load('cache(1h)', MINUTE)])
+    check('Loading a .save value starts its time again', visited.value === 5, visited.age() < SECOND)
+    const ageKept = cached.value === 5 && cached.age() >= MINUTE
+    cached.el.$data.value = 6
+    await wait()
+    check('Loading a .cache value does not, but a change does',
+      ageKept, cached.age() < SECOND, localStorage.getItem(cached.key) === '6')
+    const [fresh, plain, plainCache, wrong] = await Promise.all(
+      [load('cache(1h)'), load('save', 999 * DAY), load('cache', 999 * DAY), load('save(5x)', 999 * DAY)])
+    check('Without a valid time the value is always kept',
+      fresh.value === 1 && fresh.age() < SECOND, plain.value === 5, plainCache.value === 5, wrong.value === 5)
+    keys.forEach(key => localStorage.removeItem(key))
 
     const reader = this.$querySelector('.reader')
     reader.$data.value++

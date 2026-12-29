@@ -25,10 +25,13 @@ export const pullDir = (el: Element, key: string) => {
 // Regex source for a kebab-case name.
 const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
-const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\+|\$\|?|\$--|--|(?:%%?|@)\|?|\?@?|\||\(\))(${KEBAB})?((\.[a-z0-9\(\)]+)*))$`)
+const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\+|\$\|?|\$--|--|\|?%%?|[?|]@?|@|\(\))(${KEBAB})?((\.[a-z0-9,\(\)]+)*))$`)
 
-// A modifier can have a value, such as `.debounce(300)`.
-const reMod = /\.([a-z]+)(?:\(([a-z0-9]+)\))?/g
+// A modifier can have a value, such as `.debounce(300)`, or a list, such as `.key(enter,space)`.
+const reMod = /\.([a-z]+)(?:\(([a-z0-9,]+)\))?/g
+
+// The values of a modifier, such as `.key(enter,space)`.  Empty when it is not set or has no value.
+export const getModValues = (mods: DirectiveMods, mod: string) => mods[mod]?.split(',') ?? []
 
 export const createDirectiveDefinition = (full: string, exp: string): DirectiveDef | undefined => {
   const match = full.match(reDirectiveExpand)
