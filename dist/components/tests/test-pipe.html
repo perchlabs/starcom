@@ -43,6 +43,11 @@
   $handled="[]"
   $first="[]"
   $debounced="[]"
+  $list="[]"
+  $list-size.calc="() => list.length"
+  $nested="{list: []}"
+  $list-once="[]"
+  $list-late
   $live="[]"
   $young="[]"
   $all="[]"
@@ -51,6 +56,7 @@
   $failures="[]"
   $finished=0
   $|test-expire
+  $|test-list
 >
 <div *if="testing" hidden>
   <meta $|test-value $|test-markup $|test-slow $|test-once $|test-replace>
@@ -97,6 +103,15 @@
   <meta |@test-code="fail">
   <meta |@test-code.once="first = [...first, $msg]">
   <meta |@test-code.debounce(50)="debounced = [...debounced, $msg]">
+
+  <!-- Each message is added to an array. -->
+  <meta |@test-list="list">
+  <meta |@test-list="nested.list">
+  <meta |@test-list.once="listOnce">
+  <meta |@test-list="listLate">
+  <b class="list"><i *each="item in list" %item></i></b>
+  <b class="list-size" %list-size></b>
+  <b class="list-nested" %="nested.list.length"></b>
 
   <div *if="!away">
     <meta |@test-expire.expire(0)="live = [...live, $msg]">
@@ -199,6 +214,20 @@
     const safe = code && $data.errors === 3
     const modifiers = $data.first.join() === 'same' && $data.debounced.length === 1 && $data.debounced[0].n === 1
 
+    // The first message is skipped by `listLate`, with a warning.  A message which is an array is not spread.
+    $data.testList = 'x'
+    $data.testList = ['y', 'z']
+    await wait()
+    const listAdds = has('.list', 'xy,z') && has('.list-size', '2') && has('.list-nested', '2') &&
+      $data.listOnce.join() === 'x'
+    const listOld = $data.list
+    $data.list = ['new']
+    $data.listLate = []
+    await wait()
+    $data.testList = 'last'
+    await wait()
+    const listReplaced = has('.list', 'newlast') && listOld.length === 2 && $data.listLate.join() === 'last'
+
     // Sent while nothing listens.  The next message drops one without a limit, but not one with a limit.
     const pipe = $data.testExpire
     pipe.send('dropped')
@@ -254,6 +283,8 @@
       ['Setting the variable and send() both send equal messages again', code],
       ['An error in a handler does not stop the others', safe],
       ['|@ supports .once and .debounce', modifiers],
+      ['|@ with the path of an array adds each message to it', listAdds],
+      ['|@ adds to the current array of a variable which is replaced', listReplaced],
       ['A fetch result is still printed when its element only handles messages', fetchListens],
       ['A pipe with the name of a variable does not stop the component', clash],
       ['Messages are kept according to their sender', kept],

@@ -13,10 +13,11 @@ import {
   MOD_KEY,
   MOD_HOLD,
 } from '../reference.ts'
-import { isFunction, isMetaElement, toMs } from '../../common.ts'
+import { isArray, isFunction, isMetaElement, logWarn, toMs } from '../../common.ts'
 import { getModValues } from '../../directive.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
+import { trigger } from '../store.ts'
 
 type handlerFunc = ($event: any) => any
 
@@ -40,7 +41,22 @@ export const _event: DirectiveHandler = (
     return
   }
 
-  const handler = ctx.eval(toSimpleOrFunctionExp(exp, isPipe ? '$msg' : '$event'))
+  const read = () => ctx.eval(toSimpleOrFunctionExp(exp, isPipe ? '$msg' : '$event'))
+  let handler = read()
+
+  // Anything except a function is a path to an array, which each message is added to.  It is read again each time,
+  // because the variable can be replaced.
+  if (isPipe && !isFunction(handler)) {
+    handler = (msg: unknown) => {
+      const list = read()
+      if (isArray(list)) {
+        list.push(msg)
+        trigger(read)
+      } else {
+        logWarn(`[${full}] not an array`)
+      }
+    }
+  }
 
   if (!isFunction(handler)) {
     return

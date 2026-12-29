@@ -3,7 +3,7 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.1k` minified
+- `23.2k` minified
 - `11.2k` gzipped
 
 **Notice** This technology is currently unversioned.
@@ -505,8 +505,10 @@ A pipe sends messages to other parts of the page, including inside other compone
 <ul |%%log-pipe.append></ul>
 
 <!-- Handle each message -->
+<meta |@log-pipe="console.log($msg)">
+<!-- Add each message to an array -->
 <meta $lines="[]">
-<meta |@log-pipe="lines = [...lines, $msg]">
+<meta |@log-pipe="lines">
 ```
 
 An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
@@ -524,6 +526,7 @@ An unnamed value sends the default store value, so a fetch result can be placed 
 ```
 
 - Every listener gets each message once and in order, also when two messages are equal.
+- `|@name` with the path of an array, such as `lines` or `state.lines`, changes the array in place and updates what depends on it.  The variable can be replaced later.  While it is not an array, messages are skipped with a warning.
 - A promise is sent once it has resolved, and a `Response` is sent as its text.
 - The variable holds the pipe and not its last message, so `%name` does not print the messages.
 - Any component can send to a pipe, so everything sent to a pipe which is printed with `|%%` must be trusted.
