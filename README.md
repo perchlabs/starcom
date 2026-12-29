@@ -3,7 +3,7 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.0k` minified
+- `23.1k` minified
 - `11.2k` gzipped
 
 **Notice** This technology is currently unversioned.
@@ -713,7 +713,8 @@ Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`
 ```
 
 - Headers are combined, so `/news` gets both `Authorization` and `Accept`.  A header which is `null` or `undefined` is removed.
-- What is given to a helper replaces only that setting.
+- Headers are only sent to your own site, because they can have a secret.  Use `+headers.remote` to also send them to other sites, such as an API on another domain.
+- What is given to a helper replaces only that setting.  Its headers are always sent.
 - A fetch directive runs again when the data of a setting changes, such as `token`.
 - A component does not get the settings of the component around it.
 

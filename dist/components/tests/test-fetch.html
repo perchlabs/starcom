@@ -43,6 +43,20 @@
   <meta +headers="{a: 'top', c: 'top'}" +cache="'no-store'">
 </template>
 
+<template *com="test-fetch-remote">
+  <meta $url>
+  <meta +headers="{a: 'secret'}" +cache="'no-store'">
+  <meta +headers.remote="{b: 'open', c: 'open'}">
+  <section +headers="{b: null, c: 'secret'}">
+    <a class="helper" @click="$get(url)"></a>
+    <a class="given" @click="$get(url, {headers: {d: 'given'}})"></a>
+  </section>
+  <section +options="{headers: {b: 'secret'}, mode: 'cors'}">
+    <a class="options" @click="$get(url)"></a>
+  </section>
+  <b *get="url" +headers.remote="{own: 1}" *then></b>
+</template>
+
 <template *com="test-fetch-child">
   <script>
     export default class extends HTMLElement {}
@@ -122,6 +136,12 @@
       check('Headers can be a list or a Headers object',
         (await click('.list')).headers === 'a=x, y,c=1', (await click('.object')).headers === 'b=z,c=1')
 
+      const add = async name => {
+        const added = document.createElement(name)
+        this.$querySelector('.place').append(added)
+        await wait()
+        return added
+      }
       const late = document.createElement('test-fetch-late')
       const lateGet = await take(() => this.$querySelector('.place').append(late))
       const lateClick = await take(() => late.$querySelector('a').click())
@@ -129,6 +149,25 @@
       check('Settings can come after the elements which use them',
         lateGet.headers === 'a=section,b=section,c=top,own=1', lateGet.cache === 'reload',
         lateClick.headers === 'a=section,b=inner,c=top', lateClick.cache === 'reload', lateClick.mode === 'cors')
+
+      const remote = await add('test-fetch-remote')
+      const press = name => take(() => remote.$querySelector(name).click())
+      const visit = url => take(() => remote.$data.url = url)
+      const other = await visit('https://example.com/x')
+      check('Headers are only sent to another site with .remote',
+        other.headers === 'b=open,c=open,own=1', other.cache === 'no-store')
+      const helper = await press('.helper')
+      check('A header can be removed for another site, but not added or replaced', helper.headers === 'c=open')
+      const options = await press('.options')
+      check('That is also for the headers of +options', options.headers === 'b=open,c=open', options.mode === 'cors')
+      check('Headers which are given to a helper are always sent', (await press('.given')).headers === 'c=open,d=given')
+      const sites = []
+      for (const url of [`//${location.hostname}:1/x`, 'data:,x', `${location.origin}/x`, 'x', '/x']) {
+        sites.push((await visit(url)).headers.startsWith('a=secret'))
+      }
+      check('Another port is another site, and a full or relative URL can be this one',
+        sites.join() === 'false,false,true,true,true')
+      remote.remove()
 
       const own = await take(() => $data.url = '/own')
       check('A setting on a fetch directive is for its own request too',

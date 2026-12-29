@@ -111,6 +111,9 @@ export const MOD_KEY = 'key'
 // Only for events.  Ignore the events without all of these keys held, such as with `.hold(shift)` or `.hold(ctrl,alt)`.
 export const MOD_HOLD = 'hold'
 
+// Only for fetch settings.  Also send the headers to other sites, such as with `+headers.remote`.
+export const MOD_REMOTE = 'remote'
+
 // Only for pipes.  How long a message is valid for, such as `.expire(5s)`.
 export const MOD_EXPIRE = 'expire'
 
