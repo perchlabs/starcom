@@ -21,25 +21,25 @@ const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
 // by a modifier.
 const textHandler = (isHTML: boolean): DirectiveHandler => (
   ctx,
-  elRoot,
+  el,
   [exp, camel, mods, , , full],
 ) => {
-  const exprReal = camel ?? exp
+  const expOrName = camel ?? exp
 
   const start = new Text
   const end = new Text
   // A `<meta>` prints in its own place, as it has no content to place anything in.
-  if (isMetaElement(elRoot)) {
+  if (isMetaElement(el)) {
     if (placements.some(mod => mod in mods)) {
       logWarn(`Placement of '${full}' is ignored on <meta>`)
     }
-    elRoot.before(start, end)
+    el.before(start, end)
   } else {
     // With `.replace` the existing content has already been removed by `_clearContent`.
-    elRoot[TEXT_MOD_PREPEND in mods ? 'prepend' : 'append'](start, end)
+    el[TEXT_MOD_PREPEND in mods ? 'prepend' : 'append'](start, end)
   }
 
-  printEffect(ctx.content ?? ctx, exprReal || STORE_DEFAULT_INDEX, mods, value => {
+  printEffect(ctx.content ?? ctx, expOrName || STORE_DEFAULT_INDEX, mods, value => {
     const text = toText(value)
     if (isHTML) {
       removeBetween(start, end)

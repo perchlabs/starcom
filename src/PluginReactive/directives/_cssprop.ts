@@ -21,7 +21,7 @@ export const _cssprop: DirectiveHandler = (
     return
   }
 
-  const exprReal = exp || camel!
+  const expOrName = exp || camel!
   const cssName = `--${kebab}`
 
   let style: HTMLStyleElement
@@ -31,7 +31,7 @@ export const _cssprop: DirectiveHandler = (
   }
 
   ctx.effect(() => {
-    const raw = ctx.eval(exprReal)
+    const raw = ctx.eval(expOrName)
     const hasValue = raw != null
     let value = hasValue ? `${raw}` : ''
     if (hasValue && 'escape' in mods) {

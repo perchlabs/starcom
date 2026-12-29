@@ -12,7 +12,7 @@ const stripParensRE = /^\(|\)$/g
 const destructureRE = /^[{[]\s*((?:[\w_$]+\s*,?\s*)+)[\]}]$/
 
 export const _each: BranchDirectiveHandler = (
-  ctxRoot,
+  ctxOuter,
   el,
   [exp],
 ) => {
@@ -96,14 +96,14 @@ export const _each: BranchDirectiveHandler = (
 
   // Changes with each update and on teardown, so that the remaining parts of an older update are dropped.
   let run = 0
-  ctxRoot.onTeardown(() => run++)
+  ctxOuter.onTeardown(() => run++)
 
-  ctxRoot.effect(() => {
+  ctxOuter.effect(() => {
     const prevKeyMap = keyMap
     const nextKeyMap = new Map<unknown, Context>()
 
-    const nextCtxs = createDataArr(ctxRoot.eval(sourceExp)).map((data, index) => {
-      const key = keyExp ? ctxRoot.eval(keyExp, data) : index
+    const nextCtxs = createDataArr(ctxOuter.eval(sourceExp)).map((data, index) => {
+      const key = keyExp ? ctxOuter.eval(keyExp, data) : index
       let ctx = prevKeyMap.get(key)
       if (ctx) {
         // Taken out, so that a repeated key gets a row of its own.
@@ -112,7 +112,7 @@ export const _each: BranchDirectiveHandler = (
           ctx.data[k] = data[k]
         }
       } else {
-        ctx = ctxRoot.scope(data)
+        ctx = ctxOuter.scope(data)
       }
       nextKeyMap.set(key, ctx)
       return ctx

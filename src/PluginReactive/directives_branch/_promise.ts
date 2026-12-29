@@ -50,8 +50,8 @@ const rePromise = prefixRegExp(promiseOps)
 const rePrint = /^(%|\|(?!@))/
 
 export const _promise: BranchDirectiveHandler = (
-  ctxRoot,
-  elRoot,
+  ctxOuter,
+  el,
   dirRoot,
 ) => {
   const [expRoot] = dirRoot
@@ -61,18 +61,18 @@ export const _promise: BranchDirectiveHandler = (
     return
   }
   let ctx: Context | undefined
-  let nextEl: WalkableReturn = elRoot
+  let nextEl: WalkableReturn = el
 
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
   // Remove promise initiators.
-  getDirectives(elRoot, rePromise).forEach(def => elRoot.removeAttribute(def[DIR_FULL]))
-  const blocks: BlockSpecs = [[elRoot, expRoot]]
+  getDirectives(el, rePromise).forEach(def => el.removeAttribute(def[DIR_FULL]))
+  const blocks: BlockSpecs = [[el, expRoot]]
 
   // The fetch settings on the element itself are also for its own request.
-  const ctxRequest = ctxRoot.scope()
-  getDirectives(elRoot, /^\+/).forEach(def => _setting(ctxRequest, elRoot, def))
+  const ctxRequest = ctxOuter.scope()
+  getDirectives(el, /^\+/).forEach(def => _setting(ctxRequest, el, def))
 
   // Scanning stops for good at an element which starts its own promise directive.
   let done = false
@@ -103,17 +103,17 @@ export const _promise: BranchDirectiveHandler = (
     scan(Block.Catch)
   }
 
-  const anchor = swapForAnchor(elRoot)
+  const anchor = swapForAnchor(el)
   blocks.forEach(spec => spec?.[0].remove())
 
   if (method && !blocks[Block.Then] && !blocks[Block.Catch]) {
-    blocks[Block.Then] = [elRoot, '']
+    blocks[Block.Then] = [el, '']
     // A result which is sent to a pipe is printed by the listeners instead.  (The response body can only be read once.)
-    if (!getDirectives(elRoot, rePrint).length) {
-      elRoot.setAttribute('%%', '')
+    if (!getDirectives(el, rePrint).length) {
+      el.setAttribute('%%', '')
     }
   }
-  const hasSeparatePendingBlock = elRoot !== blocks[Block.Then]?.[0] && elRoot !== blocks[Block.Catch]?.[0]
+  const hasSeparatePendingBlock = el !== blocks[Block.Then]?.[0] && el !== blocks[Block.Catch]?.[0]
 
   let controller: AbortController | undefined
 
@@ -127,13 +127,13 @@ export const _promise: BranchDirectiveHandler = (
   const show = (key: Block, value?: unknown) => {
     clear()
     if (blocks[key]) {
-      const [el, exp] = blocks[key]
+      const [blockEl, exp] = blocks[key]
       const data: DataRecord = {}
       if (key !== Block.Pending) {
         data[exp || STORE_DEFAULT_INDEX] = value
       }
       attempt(
-        () => ctx = ctxRoot.scope(data).mount(anchor, el),
+        () => ctx = ctxOuter.scope(data).mount(anchor, blockEl),
         op,
       )
     }
@@ -141,9 +141,9 @@ export const _promise: BranchDirectiveHandler = (
 
   // Each run aborts the previous one.  The abort cancels an in-flight fetch, and a run whose signal
   // was aborted never shows a block, so a slower, older result cannot replace a newer one.
-  ctxRoot.onTeardown(() => controller?.abort())
+  ctxOuter.onTeardown(() => controller?.abort())
 
-  ctxRoot.effect(async () => {
+  ctxOuter.effect(async () => {
     controller?.abort()
     const {signal} = controller = new AbortController
 
