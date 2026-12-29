@@ -36,7 +36,7 @@ import {
   isElement,
   isString,
   cloneTemplateContent,
-  safeNodeName,
+  lowerNodeName,
   reComponentPath,
   hashContent,
   camelToKebab,
@@ -194,7 +194,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   } = module as {default: RawComponentConstructor} & ModuleExports
 
   const paramArr = ArrayFrom(frag.children)
-    .filter(el => safeNodeName(el) === 'param')
+    .filter(el => lowerNodeName(el) === 'param')
     .flatMap(el => {
       el.remove()
       return getDirectives(el)

@@ -62,11 +62,11 @@ export const createComponent = (name: string) => {
   return el
 }
 
-export const safeNodeName = (node: Node) => node.nodeName.toLowerCase()
+export const lowerNodeName = (node: Node) => node.nodeName.toLowerCase()
 
 // The name which the HTML gives an element: its `is` attribute, or else its tag.  It may not be a component, and
 // an `is` which was given to `createElement` is not found.  For a finished component use `def.name` of its class.
-export const markupName = (el: Element) => getAttr(el, 'is') ?? safeNodeName(el)
+export const markupName = (el: Element) => getAttr(el, 'is') ?? lowerNodeName(el)
 
 export const ObjectEntriesEach = <T>(
   obj: Record<string, T>,
@@ -122,7 +122,7 @@ export const queryAll = <T extends Element>(root: QueryableRoot, selector: strin
 export const camelToKebab = (v: string) => v.replace(/[A-Z]/g, '-$&').toLowerCase()
 export const kebabToCamel = (v: string) => v.replace(/-./g, m => m[1].toUpperCase())
 
-export const split = (v: string) => v.split(' ').filter(c => c)
+export const splitWords = (v: string) => v.split(' ').filter(c => c)
 
 const timeUnits: Record<string, number> = {ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000}
 

@@ -14,7 +14,7 @@ import {
   isString,
   ArrayFrom,
   ObjectFromEntries,
-  safeNodeName,
+  lowerNodeName,
   markupName,
   queryAll,
   attributeEntries,
@@ -37,7 +37,7 @@ export default {
         ? ref.assignedElements()
         : (ref instanceof HTMLTemplateElement ? ref.content : ref as ParentNode | undefined)?.children
       if (children) {
-        const dataArr = importElements(
+        const imported = importElements(
           man,
           // A copy, because the elements are removed while they are read.
           ArrayFrom(children),
@@ -45,7 +45,7 @@ export default {
           isSlot || el.contains(ref as Node) ? undefined : el,
         )
         loadLazyElements(man, root)
-        return dataArr
+        return imported
       }
     }
 
@@ -68,7 +68,7 @@ const importElements = async (man: ComponentManager, elements: Element[], base?:
   let lazy = false
 
   return elements.flatMap(el => {
-    switch (safeNodeName(el)) {
+    switch (lowerNodeName(el)) {
       case 'base':
         el.remove()
         urlPrefix = getAttr(el, 'href') ?? ''

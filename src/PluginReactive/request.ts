@@ -38,13 +38,13 @@ export const _setting: DirectiveHandler = (ctx, _el, [exp, camel, mods]) => {
     // Another setting in this scope, or else those of the scopes around it.  They are looked up for each request,
     // because they can come later in the template.
     const previous = Object.hasOwn(data, SETTINGS) && data[SETTINGS]
-    const getOuter = (isLocal: boolean) => (previous || Object.getPrototypeOf(data)[SETTINGS])?.(isLocal)
+    const getOuter = (isSameOrigin: boolean) => (previous || Object.getPrototypeOf(data)[SETTINGS])?.(isSameOrigin)
     const getInner = () => {
       const value = ctx.eval(exp)
       return camel === 'options' ? value as Settings : {[camel]: value}
     }
     ObjectDefineProperty(data, SETTINGS, {
-      value: (isLocal: boolean) => mergeSettings(getOuter(isLocal), getInner(), isLocal || MOD_REMOTE in mods),
+      value: (isSameOrigin: boolean) => mergeSettings(getOuter(isSameOrigin), getInner(), isSameOrigin || MOD_REMOTE in mods),
       configurable: true,
     })
   }
@@ -62,8 +62,8 @@ export const request = async (
   stop?: AbortSignal,
 ) => {
   const scope = caller?.$data ?? caller
-  const isLocal = new URL(url, document.baseURI).origin === location.origin
-  const settings = mergeSettings(scope?.[SETTINGS]?.(isLocal), options)
+  const isSameOrigin = new URL(url, document.baseURI).origin === location.origin
+  const settings = mergeSettings(scope?.[SETTINGS]?.(isSameOrigin), options)
   const response = await fetch(url, {
     ...settings,
     method,
@@ -75,12 +75,12 @@ export const request = async (
   return response.ok ? response : Promise.reject(response)
 }
 
-const helper = (method: string) =>
+const makeHelper = (method: string) =>
   function (this: Caller, url: string, options?: Settings) {
     return request(this, method, url, options)
   }
 
-const helperWithBody = (method: string) =>
+const makeBodyHelper = (method: string) =>
   function (this: Caller, url: string, body?: BodyInit | null, options?: Settings) {
     // Without a body, the one of the scope is used.
     return request(this, method, url, body === undefined ? options : {...options, body})
@@ -88,12 +88,12 @@ const helperWithBody = (method: string) =>
 
 // By the name of the method, which is also the one of its directive, such as `*post`.
 const helpers = {
-  get: helper,
-  query: helperWithBody,
-  post: helperWithBody,
-  put: helperWithBody,
-  patch: helperWithBody,
-  delete: helper,
+  get: makeHelper,
+  query: makeBodyHelper,
+  post: makeBodyHelper,
+  put: makeBodyHelper,
+  patch: makeBodyHelper,
+  delete: makeHelper,
 }
 
 export const fetchMethods = ObjectKeys(helpers)
