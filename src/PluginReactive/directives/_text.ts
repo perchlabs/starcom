@@ -35,7 +35,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
   // A `<meta>` prints in its own place, as it has no content to place anything in.
   if (isMetaElement(el)) {
     if (placements.some(mod => mod in mods)) {
-      logWarn(`Placement of '${full}' is ignored on <meta>`)
+      logWarn(`'${full}' is ignored on <meta>`)
     }
     el.before(start, end)
   } else {
