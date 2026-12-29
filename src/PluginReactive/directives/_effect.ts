@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import { MOD_ONCE } from '../reference.ts'
 import { DIR_EXP, DIR_MODS } from '../../reference.ts'
@@ -8,7 +8,7 @@ import { untracked } from '../store.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import { withOps } from '../directive_handlers.ts'
 
-export const _effect = withOps<DirectiveHandler>('()', (
+export const _effect = withOps<PassiveHandler>('()', (
   ctx,
   _el,
   {

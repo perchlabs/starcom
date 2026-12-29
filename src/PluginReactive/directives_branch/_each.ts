@@ -1,6 +1,6 @@
 import type {
   Context,
-  BranchDirectiveHandler,
+  BranchHandler,
   DataRecord,
 } from '../reference.ts'
 import { isObject, isArray, pullAttr, logWarn } from '../../common.ts'
@@ -12,7 +12,7 @@ const forIteratorRE = /,([^,\}\]]*)(?:,([^,\}\]]*))?$/
 const stripParensRE = /^\(|\)$/g
 const destructureRE = /^[{[]\s*((?:[\w_$]+\s*,?\s*)+)[\]}]$/
 
-export const _each = withOps<BranchDirectiveHandler>('*each', (
+export const _each = withOps<BranchHandler>('*each', (
   ctxOuter,
   el,
   [exp],

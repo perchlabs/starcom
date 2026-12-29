@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import {
   logWarn,
@@ -15,7 +15,7 @@ import {
 import { withOps } from '../directive_handlers.ts'
 
 // `$name` declares a variable.  Without a name it sets the default store value, which `%` prints.
-export const _data = withOps<DirectiveHandler>('$', (
+export const _data = withOps<PassiveHandler>('$', (
   ctx,
   _el,
   [

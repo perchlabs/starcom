@@ -1,5 +1,5 @@
 import type {
-  BranchDirectiveHandler,
+  BranchHandler,
   Context,
 } from '../reference.ts'
 import type { ComponentIdentity } from '../../reference.ts'
@@ -30,7 +30,7 @@ const load = async ({man, host}: Context, ref: string): Promise<string | undefin
   }
 }
 
-export const _use = withOps<BranchDirectiveHandler>('*use', (
+export const _use = withOps<BranchHandler>('*use', (
   ctx,
   el,
   [exp],

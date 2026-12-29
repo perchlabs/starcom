@@ -3,7 +3,7 @@ import { DIR_FULL, DIR_OP } from '../reference.ts'
 import type {
   Context,
   ContextableNode,
-  BranchDirectiveHandler,
+  BranchHandler,
   NextElement,
 } from './reference.ts'
 import { isMetaElement, logWarn, ObjectKeys } from '../common.ts'
@@ -28,7 +28,7 @@ import { _setting } from './request.ts'
 import { _dataPipe, _pipe, _pipeText, _pipeHtml } from './directives/_pipe.ts'
 
 // When an element has several of these, the first one here is used, so the order matters.
-const branchHandlers = byOp<BranchDirectiveHandler>([_if, _each, _use, _promise])
+const branchHandlers = byOp<BranchHandler>([_if, _each, _use, _promise])
 const branchOps = ObjectKeys(branchHandlers)
 
 // These run before the children are walked, so that the children can use what they set up.

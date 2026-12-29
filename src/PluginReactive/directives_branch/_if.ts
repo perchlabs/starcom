@@ -1,6 +1,6 @@
 import type {
   Context,
-  BranchDirectiveHandler,
+  BranchHandler,
   NextElement,
 } from '../reference.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
@@ -12,7 +12,7 @@ type Branch = [
   exp: string | null
 ]
 
-export const _if = withOps<BranchDirectiveHandler>('*if', (
+export const _if = withOps<BranchHandler>('*if', (
   ctxOuter,
   el,
   [exp],

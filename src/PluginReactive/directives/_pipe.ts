@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import { DIR_CAMEL, DIR_FULL } from '../../reference.ts'
 import {
@@ -20,7 +20,7 @@ import { withOps } from '../directive_handlers.ts'
 import { contentContext } from '../content_context.ts'
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
-export const _dataPipe = withOps<DirectiveHandler>('$|', (ctx, _el, dir) => {
+export const _dataPipe = withOps<PassiveHandler>('$|', (ctx, _el, dir) => {
   const camel = dir[DIR_CAMEL]
   warnValueIgnored(dir)
   if (camel) {
@@ -35,7 +35,7 @@ export const _dataPipe = withOps<DirectiveHandler>('$|', (ctx, _el, dir) => {
 })
 
 // `|name` sends the value of its expression to a pipe, or the default store value without one.
-export const _pipe = withOps<DirectiveHandler>('|', (ctx, _el, dir) => {
+export const _pipe = withOps<PassiveHandler>('|', (ctx, _el, dir) => {
   const [exp, , mods] = dir
   const [pipe, limit] = findPipe(ctx, dir)
   if (pipe) {
@@ -45,7 +45,7 @@ export const _pipe = withOps<DirectiveHandler>('|', (ctx, _el, dir) => {
 
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.
-const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, dir) => {
+const pipePrintHandler = (isHTML: boolean): PassiveHandler => (ctx, el, dir) => {
   const [, , mods] = dir
   const start = new Text
   const end = new Text

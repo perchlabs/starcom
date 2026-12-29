@@ -67,10 +67,10 @@ export type StoreAdderEntry = [key: string | symbol, val: any]
 
 export type NextElement = Element | undefined | void | null
 
-export type BranchDirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
+export type BranchHandler = (ctx: Context, el: Element, dir: DirectiveDef)
   => NextElement
 
-export type DirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
+export type PassiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
   => undefined | void | null
 
 

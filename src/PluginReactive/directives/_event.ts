@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import {
   MOD_ONCE,
@@ -31,7 +31,7 @@ const keyName = ({key}: KeyboardEvent) => key === ' ' ? 'space' : key?.toLowerCa
 // `@name` handles an event of its element, and `|@name` handles the messages of a pipe.  On a `<meta>`,
 // which is not in the page, `@name` handles an event of its container, which is the component itself at the top level.
 // With `.window` it handles an event of the window, and with `.outside` one which did not come through its element.
-export const _event = withOps<DirectiveHandler>(['@', OP_EVENT_PIPE], (
+export const _event = withOps<PassiveHandler>(['@', OP_EVENT_PIPE], (
   ctx,
   el,
   dir,

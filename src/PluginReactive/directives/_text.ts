@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import {
   isMetaElement,
@@ -20,7 +20,7 @@ const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
 
 // Shared by `%` (text) and `%%` (html).  Whether content is HTML is fixed by the operator, never
 // by a modifier.
-const textHandler = (isHTML: boolean): DirectiveHandler => (
+const textHandler = (isHTML: boolean): PassiveHandler => (
   ctx,
   el,
   dir,
@@ -57,7 +57,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
 
 // Remove the content of an element which prints with `.replace`.  This must run before the children
 // are walked.  Otherwise their directives would be left running without their elements.
-const clearContent: DirectiveHandler = (_ctx, el, [, , mods]) => {
+const clearContent: PassiveHandler = (_ctx, el, [, , mods]) => {
   if (TEXT_MOD_REPLACE in mods) {
     el.replaceChildren()
   }

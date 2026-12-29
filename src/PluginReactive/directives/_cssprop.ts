@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import {
   createElement,
@@ -7,7 +7,7 @@ import {
 } from '../../common.ts'
 import { withOps } from '../directive_handlers.ts'
 
-export const _cssprop = withOps<DirectiveHandler>('--', (
+export const _cssprop = withOps<PassiveHandler>('--', (
   ctx,
   el,
   [

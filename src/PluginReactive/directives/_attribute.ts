@@ -1,6 +1,6 @@
 import type {
   Context,
-  DirectiveHandler,
+  PassiveHandler,
   PropDef,
   PropertyElement,
 } from '../reference.ts'
@@ -12,7 +12,7 @@ import { bindClass, bindStyle } from './_classStyle.ts'
 import { withOps } from '../directive_handlers.ts'
 
 // `?name` passes a value to its element: to a form field, to a prop of a component, or to an attribute.
-export const _attribute = withOps<DirectiveHandler>('?', (
+export const _attribute = withOps<PassiveHandler>('?', (
   ctx,
   el,
   [exp, camel, , , name, full],

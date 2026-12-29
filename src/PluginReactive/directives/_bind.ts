@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
   PropertyElement,
 } from '../reference.ts'
 import { trigger, untracked } from '../store.ts'
@@ -11,7 +11,7 @@ import { withOps } from '../directive_handlers.ts'
 
 // `?@name` binds in both directions.  It passes a value as `?name` does, and sets the variable when the user
 // changes the form field, or when the component changes its prop.
-export const _bind = withOps<DirectiveHandler>('?@', (ctx, el, dir) => {
+export const _bind = withOps<PassiveHandler>('?@', (ctx, el, dir) => {
   _attribute(ctx, el, dir)
 
   const [exp, camel, , , name, full] = dir

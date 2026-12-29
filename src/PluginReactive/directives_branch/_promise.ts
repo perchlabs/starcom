@@ -1,7 +1,7 @@
 import type {
   Context,
   DataRecord,
-  BranchDirectiveHandler,
+  BranchHandler,
   NextElement,
 } from '../reference.ts'
 import {
@@ -54,7 +54,7 @@ const rePromise = prefixRegExp(promiseOps)
 // Everything which prints or sends the result.  `|@name` does neither, because it handles messages.
 const rePrint = /^(%|\|(?!@))/
 
-export const _promise = withOps<BranchDirectiveHandler>(promiseOps, (
+export const _promise = withOps<BranchHandler>(promiseOps, (
   ctxParent,
   el,
   dir,
