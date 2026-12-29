@@ -42,88 +42,90 @@ export const _event: DirectiveHandler = (
 
   const handler = ctx.eval(toFunctionExp(exp, isPipe ? '$msg' : '$event'))
 
-  if (isFunction(handler)) {
-    const run = handler.bind(el)
-    const wait = toMs(mods[MOD_DEBOUNCE] ?? mods[MOD_THROTTLE] ?? 250, full)
-    let timer: number | undefined
-
-    const listener: handlerFunc =
-      // Every event starts the wait again, and only the last one is handled.
-      MOD_DEBOUNCE in mods ? event => {
-        clearTimeout(timer)
-        timer = setTimeout(run, wait, event)
-      } :
-      // The first event is handled, and the ones during the wait are ignored.
-      MOD_THROTTLE in mods ? event => {
-        if (!timer) {
-          timer = setTimeout(() => timer = 0, wait)
-          run(event)
-        }
-      } :
-      run
-
-    if (isPipe) {
-      pipeEffect(ctx, def, listener)
-    } else {
-      const isMeta = isMetaElement(el)
-      // Read now, because the `<meta>` is removed before the effect runs.
-      const parent = el.parentElement
-      // Set once `.once` is used up.  The listener is not removed then, because `.prevent` and `.stop` still apply to
-      // later events, and because it would be added again when the component is put back.
-      let done = false
-      const keys = getModValues(mods, MOD_KEY)
-      const heldKeys = getModValues(mods, MOD_HOLD)
-
-      const isOutside = MOD_OUTSIDE in mods
-      // For `.outside`: the events which have not come through the element.  They are followed on their way down,
-      // because the window cannot see into a closed shadow root.
-      const outside = new WeakSet<Event>()
-
-      // Whether the event passes `.self`, `.outside`, `.key` and `.hold`.  A modifier which is not set always passes.
-      const isMatch = (event: any) => {
-        const isSelf = !(MOD_SELF in mods) || event.target === event.currentTarget
-        const isKey = !keys.length || keys.includes(keyName(event))
-        // These are properties of the event, such as `shiftKey`.
-        const isHeld = heldKeys.every(name => event[`${name}Key`])
-        return isSelf && isKey && isHeld && (!isOutside || outside.has(event))
-      }
-
-      const onEvent: handlerFunc = event => {
-        // Checked first, so that an event which is ignored is not prevented or stopped, and does not use up `.once`.
-        if (isMatch(event)) {
-          // Also for an event which is not handled because of `.once`, `.debounce` or `.throttle`.  Otherwise the
-          // second submit of a form would still load a page.
-          if (MOD_PREVENT in mods) {
-            event.preventDefault()
-          }
-          if (MOD_STOP in mods) {
-            event.stopPropagation()
-          }
-          if (!done) {
-            done = MOD_ONCE in mods
-            listener(event)
-          }
-        }
-      }
-      // The window outlives the component, so this must also stop while the component is away, as an effect does.
-      ctx.effect(() => {
-        const controller = new AbortController
-        const {signal} = controller
-        const own =
-          !isMeta ? el :
-          // Directly in a branch, such as `*if`, there was no parent yet, but by now the content is in its place.
-          parent ?? ctx.start.parentElement ?? ctx.host
-
-        if (isOutside) {
-          // The window comes first.  An event which is already past it is ignored, such as the click which has just
-          // opened a menu.
-          window.addEventListener(kebab, event => outside.add(event), {signal, capture: true})
-          own.addEventListener(kebab, event => outside.delete(event), {signal, capture: true})
-        }
-        (isOutside || MOD_WINDOW in mods ? window : own).addEventListener(kebab, onEvent, {signal})
-        return () => controller.abort()
-      })
-    }
-    ctx.onTeardown(() => clearTimeout(timer))
+  if (!isFunction(handler)) {
+    return
   }
+
+  const run = handler.bind(el)
+  const wait = toMs(mods[MOD_DEBOUNCE] ?? mods[MOD_THROTTLE] ?? 250, full)
+  let timer: number | undefined
+
+  const listener: handlerFunc =
+    // Every event starts the wait again, and only the last one is handled.
+    MOD_DEBOUNCE in mods ? event => {
+      clearTimeout(timer)
+      timer = setTimeout(run, wait, event)
+    } :
+    // The first event is handled, and the ones during the wait are ignored.
+    MOD_THROTTLE in mods ? event => {
+      if (!timer) {
+        timer = setTimeout(() => timer = 0, wait)
+        run(event)
+      }
+    } :
+    run
+
+  if (isPipe) {
+    pipeEffect(ctx, def, listener)
+  } else {
+    const isMeta = isMetaElement(el)
+    // Read now, because the `<meta>` is removed before the effect runs.
+    const parent = el.parentElement
+    // Set once `.once` is used up.  The listener is not removed then, because `.prevent` and `.stop` still apply to
+    // later events, and because it would be added again when the component is put back.
+    let done = false
+    const keys = getModValues(mods, MOD_KEY)
+    const heldKeys = getModValues(mods, MOD_HOLD)
+
+    const isOutside = MOD_OUTSIDE in mods
+    // For `.outside`: the events which have not come through the element.  They are followed on their way down,
+    // because the window cannot see into a closed shadow root.
+    const outside = new WeakSet<Event>()
+
+    // Whether the event passes `.self`, `.outside`, `.key` and `.hold`.  A modifier which is not set always passes.
+    const isMatch = (event: any) => {
+      const isSelf = !(MOD_SELF in mods) || event.target === event.currentTarget
+      const isKey = !keys.length || keys.includes(keyName(event))
+      // These are properties of the event, such as `shiftKey`.
+      const isHeld = heldKeys.every(name => event[`${name}Key`])
+      return isSelf && isKey && isHeld && (!isOutside || outside.has(event))
+    }
+
+    const onEvent: handlerFunc = event => {
+      // Checked first, so that an event which is ignored is not prevented or stopped, and does not use up `.once`.
+      if (isMatch(event)) {
+        // Also for an event which is not handled because of `.once`, `.debounce` or `.throttle`.  Otherwise the
+        // second submit of a form would still load a page.
+        if (MOD_PREVENT in mods) {
+          event.preventDefault()
+        }
+        if (MOD_STOP in mods) {
+          event.stopPropagation()
+        }
+        if (!done) {
+          done = MOD_ONCE in mods
+          listener(event)
+        }
+      }
+    }
+    // The window outlives the component, so this must also stop while the component is away, as an effect does.
+    ctx.effect(() => {
+      const controller = new AbortController
+      const {signal} = controller
+      const own =
+        !isMeta ? el :
+        // Directly in a branch, such as `*if`, there was no parent yet, but by now the content is in its place.
+        parent ?? ctx.start.parentElement ?? ctx.host
+
+      if (isOutside) {
+        // The window comes first.  An event which is already past it is ignored, such as the click which has just
+        // opened a menu.
+        window.addEventListener(kebab, event => outside.add(event), {signal, capture: true})
+        own.addEventListener(kebab, event => outside.delete(event), {signal, capture: true})
+      }
+      (isOutside || MOD_WINDOW in mods ? window : own).addEventListener(kebab, onEvent, {signal})
+      return () => controller.abort()
+    })
+  }
+  ctx.onTeardown(() => clearTimeout(timer))
 }
