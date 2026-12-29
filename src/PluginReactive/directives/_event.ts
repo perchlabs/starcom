@@ -19,7 +19,7 @@ import { toSimpleOrFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
 import { trigger } from '../store.ts'
 
-type handlerFunc = ($event: any) => any
+type EventHandler = ($event: any) => any
 
 export const OP_EVENT_PIPE = '|@'
 
@@ -41,17 +41,17 @@ export const _event: DirectiveHandler = (
     return
   }
 
-  const read = () => ctx.eval(toSimpleOrFunctionExp(exp, isPipe ? '$msg' : '$event'))
-  let handler = read()
+  const evalExp = () => ctx.eval(toSimpleOrFunctionExp(exp, isPipe ? '$msg' : '$event'))
+  let handler = evalExp()
 
   // Anything except a function is a path to an array, which each message is added to.  It is read again each time,
   // because the variable can be replaced.
   if (isPipe && !isFunction(handler)) {
     handler = (msg: unknown) => {
-      const list = read()
+      const list = evalExp()
       if (isArray(list)) {
         list.push(msg)
-        trigger(read)
+        trigger(evalExp)
       } else {
         logWarn(`[${full}] not an array`)
       }
@@ -66,7 +66,7 @@ export const _event: DirectiveHandler = (
   const wait = toMs(mods[MOD_DEBOUNCE] ?? mods[MOD_THROTTLE] ?? 250, full)
   let timer: number | undefined
 
-  const listener: handlerFunc =
+  const listener: EventHandler =
     // Every event starts the wait again, and only the last one is handled.
     MOD_DEBOUNCE in mods ? event => {
       clearTimeout(timer)
@@ -89,14 +89,14 @@ export const _event: DirectiveHandler = (
     const parent = el.parentElement
     // Set once `.once` is used up.  The listener is not removed then, because `.prevent` and `.stop` still apply to
     // later events, and because it would be added again when the component is put back.
-    let done = false
+    let isOnceUsed = false
     const keys = getModValues(mods, MOD_KEY)
     const heldKeys = getModValues(mods, MOD_HOLD)
 
     const isOutside = MOD_OUTSIDE in mods
     // For `.outside`: the events which have not come through the element.  They are followed on their way down,
     // because the window cannot see into a closed shadow root.
-    const outside = new WeakSet<Event>()
+    const outsideEvents = new WeakSet<Event>()
 
     // Whether the event passes `.self`, `.outside`, `.key` and `.hold`.  A modifier which is not set always passes.
     const isMatch = (event: any) => {
@@ -104,10 +104,10 @@ export const _event: DirectiveHandler = (
       const isKey = !keys.length || keys.includes(keyName(event))
       // These are properties of the event, such as `shiftKey`.
       const isHeld = heldKeys.every(name => event[`${name}Key`])
-      return isSelf && isKey && isHeld && (!isOutside || outside.has(event))
+      return isSelf && isKey && isHeld && (!isOutside || outsideEvents.has(event))
     }
 
-    const onEvent: handlerFunc = event => {
+    const onEvent: EventHandler = event => {
       // Checked first, so that an event which is ignored is not prevented or stopped, and does not use up `.once`.
       if (isMatch(event)) {
         // Also for an event which is not handled because of `.once`, `.debounce` or `.throttle`.  Otherwise the
@@ -118,8 +118,8 @@ export const _event: DirectiveHandler = (
         if (MOD_STOP in mods) {
           event.stopPropagation()
         }
-        if (!done) {
-          done = MOD_ONCE in mods
+        if (!isOnceUsed) {
+          isOnceUsed = MOD_ONCE in mods
           listener(event)
         }
       }
@@ -128,7 +128,7 @@ export const _event: DirectiveHandler = (
     ctx.effect(() => {
       const controller = new AbortController
       const {signal} = controller
-      const own =
+      const target =
         !isMeta ? el :
         // Directly in a branch, such as `*if`, there was no parent yet, but by now the content is in its place.
         parent ?? ctx.start.parentElement ?? ctx.host
@@ -136,10 +136,10 @@ export const _event: DirectiveHandler = (
       if (isOutside) {
         // The window comes first.  An event which is already past it is ignored, such as the click which has just
         // opened a menu.
-        window.addEventListener(kebab, event => outside.add(event), {signal, capture: true})
-        own.addEventListener(kebab, event => outside.delete(event), {signal, capture: true})
+        window.addEventListener(kebab, event => outsideEvents.add(event), {signal, capture: true})
+        target.addEventListener(kebab, event => outsideEvents.delete(event), {signal, capture: true})
       }
-      (isOutside || MOD_WINDOW in mods ? window : own).addEventListener(kebab, onEvent, {signal})
+      (isOutside || MOD_WINDOW in mods ? window : target).addEventListener(kebab, onEvent, {signal})
       return () => controller.abort()
     })
   }
