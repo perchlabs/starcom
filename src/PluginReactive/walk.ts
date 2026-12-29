@@ -1,40 +1,26 @@
-import type {
-  DirectiveDef,
-} from '../reference.ts'
-import { DIR_FULL, DIR_OP } from '../reference.ts'
+import type { DirectiveDef } from '../reference.ts'
+import { DIR_FULL } from '../reference.ts'
 import type {
   Context,
   ContextableNode,
   BranchDirectiveHandler,
-  DirectiveHandler,
   NextElement,
 } from './reference.ts'
-import {
-  isMetaElement,
-  ObjectKeys,
-  prefixRegExp,
-} from '../common.ts'
-import {
-  getDirectives,
-  pullDir,
-} from '../directive.ts'
-import {
-  nextWalkable,
-} from './utils.ts'
-
+import { isMetaElement } from '../common.ts'
+import { getDirectives, pullDir } from '../directive.ts'
+import type { HandlerMap, HandlerSet } from './directive_handlers.ts'
+import { makeHandlerSet, runDirectives } from './directive_handlers.ts'
+import { nextWalkable } from './utils.ts'
+// Branch Directives
 import { _if } from './directives_branch/_if.ts'
 import { _each } from './directives_branch/_each.ts'
-import {
-  _promise,
-  promiseOps,
-} from './directives_branch/_promise.ts'
+import { _promise, promiseOps } from './directives_branch/_promise.ts'
 import { _use } from './directives_branch/_use.ts'
-
+// Normal Directives
 import { _text, _html, _clearContent } from './directives/_text.ts'
 import { _event, OP_EVENT_PIPE } from './directives/_event.ts'
 import { _attribute } from './directives/_attribute.ts'
 import { _bind } from './directives/_bind.ts'
-
 import { _data } from './directives/_data.ts'
 import { _cssprop } from './directives/_cssprop.ts'
 import { _data_cssprop } from './directives/_data_cssprop.ts'
@@ -43,10 +29,13 @@ import { _contentContext } from './directives/_contentContext.ts'
 import { _setting } from './request.ts'
 import { _dataPipe, _pipe, _pipeText, _pipeHtml } from './directives/_pipe.ts'
 
-type HandlerMap = Record<string, DirectiveHandler>
-type WalkDefinition = [RegExp, HandlerMap]
 // What runs before and after the children are walked.
-type WalkDefinitions = [pre: WalkDefinition, post: WalkDefinition]
+const enum Step {
+  Pre,
+  Post,
+}
+// Indexed by `Step`.
+type WalkHandlerSets = [pre: HandlerSet, post: HandlerSet]
 
 export const walk = (ctx: Context, el: Element): NextElement => {
   let dir: DirectiveDef | undefined
@@ -59,24 +48,20 @@ export const walk = (ctx: Context, el: Element): NextElement => {
   }
 
   const isContainer = !isMetaElement(el)
-  const walkDefList = isContainer ? containerWalk : metaWalk
-  const dirLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
+  const handlerSets = isContainer ? containerWalk : metaWalk
+  const dirLists = handlerSets.map(([reFilter]) => getDirectives(el, reFilter))
 
   if (isContainer && dirLists.flat().length) {
     ctx = ctx.scope()
   }
 
-  // At this point nothing has been changed yet.
-  const run = (step: number) => dirLists[step].forEach(dir => {
-    // Labels the current lifecycle for effect logging.
-    ctx.label = dir[DIR_FULL]
-    walkDefList[step][1][dir[DIR_OP]](ctx, el, dir)
-  })
-  run(0)
+  // Both lists were read first, so that no handler can change what is found.
+  const run = (step: Step) => runDirectives(ctx, el, dirLists[step], handlerSets[step])
+  run(Step.Pre)
   if (isContainer) {
     walkChildren(ctx.content ?? ctx, el)
   }
-  run(1)
+  run(Step.Post)
 
   if (!isContainer) {
     const next = nextWalkable(el)
@@ -92,12 +77,7 @@ export const walkChildren = (ctx: Context, node: ContextableNode) => {
   }
 }
 
-const makeWalkDefinition = (map: HandlerMap): WalkDefinition => [
-  prefixRegExp(ObjectKeys(map)),
-  map,
-]
-
-// These directives must match exact string
+// These directives must match the exact string.  The first one which an element has is used, so the order matters.
 const branchDirs: [string, BranchDirectiveHandler][] = [
   ['*if', _if],
   ['*each', _each],
@@ -115,7 +95,7 @@ const sharedPreHandlers: HandlerMap = {
   '$|': _dataPipe,
   '+': _setting,
 }
-const postWalk = makeWalkDefinition({
+const postWalk = makeHandlerSet({
   '()': _effect,
   '@': _event,
   '?': _attribute,
@@ -129,8 +109,8 @@ const postWalk = makeWalkDefinition({
   [OP_EVENT_PIPE]: _event,
 })
 
-const containerWalk: WalkDefinitions = [
-  makeWalkDefinition({
+const containerWalk: WalkHandlerSets = [
+  makeHandlerSet({
     ...sharedPreHandlers,
     '%': _clearContent,
     '%%': _clearContent,
@@ -141,7 +121,7 @@ const containerWalk: WalkDefinitions = [
 ]
 
 // A `<meta>` has no children, but its data is still set up first.
-const metaWalk: WalkDefinitions = [
-  makeWalkDefinition(sharedPreHandlers),
+const metaWalk: WalkHandlerSets = [
+  makeHandlerSet(sharedPreHandlers),
   postWalk,
 ]

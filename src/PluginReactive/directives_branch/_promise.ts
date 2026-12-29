@@ -9,6 +9,7 @@ import {
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
+import { consumeDirectives, makeHandlerSet } from '../directive_handlers.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
@@ -47,11 +48,14 @@ const blockOps = ['', '*then', '*catch']
 
 const rePromise = prefixRegExp(promiseOps)
 
+// What a promise directive needs before it runs.
+const settingHandlers = makeHandlerSet({'+': _setting})
+
 // Everything which prints or sends the result.  `|@name` does neither, because it handles messages.
 const rePrint = /^(%|\|(?!@))/
 
 export const _promise: BranchDirectiveHandler = (
-  ctxOuter,
+  ctxParent,
   el,
   dir,
 ) => {
@@ -72,9 +76,10 @@ export const _promise: BranchDirectiveHandler = (
   getDirectives(el, rePromise).forEach(promiseDir => el.removeAttribute(promiseDir[DIR_FULL]))
   const blocks: BlockSpecs = [[el, exp]]
 
-  // The fetch settings on the element itself are also for its own request.
-  const ctxRequest = ctxOuter.scope()
-  getDirectives(el, /^\+/).forEach(settingDir => _setting(ctxRequest, el, settingDir))
+  // The fetch settings on the element are for its own request, and for the content of every block.
+  const ctxOuter = ctxParent.scope()
+  consumeDirectives(ctxOuter, el, settingHandlers)
+  ctxOuter.label = dir[DIR_FULL]
 
   // Scanning stops for good at an element which starts its own promise directive.
   let done = false
@@ -150,7 +155,7 @@ export const _promise: BranchDirectiveHandler = (
     const {signal} = controller = new AbortController
 
     try {
-      const source = method && isUrlPath(exp) ? exp : ctxRequest.eval(exp)
+      const source = method && isUrlPath(exp) ? exp : ctxOuter.eval(exp)
       if (source == null) {
         // There is nothing to wait for yet, or not anymore.
         clear()
@@ -160,7 +165,7 @@ export const _promise: BranchDirectiveHandler = (
           if (!isString(source)) {
             throw `[${op}] URL is not a string`
           }
-          promise = request(ctxRequest.data, method, source, undefined, signal)
+          promise = request(ctxOuter.data, method, source, undefined, signal)
         } else {
           promise = Promise.resolve(source)
         }

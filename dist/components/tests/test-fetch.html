@@ -63,6 +63,16 @@
   </script>
 </template>
 
+<!-- The settings of a fetch directive are also for the content of its blocks. -->
+<template *com="test-fetch-block">
+  <div *get="'/a'" +headers="{own: token}" *then="token"><a class="same" @click="$get('/same')"></a></div>
+  <template *get="'/b'" +headers="{own: 1}" *then><a class="template" @click="$get('/template')"></a></template>
+  <div *get="'/c'" +headers="{own: 1}"></div>
+  <div *then><a class="separate" @click="$get('/separate')"></a></div>
+  <a class="outside" @click="$get('/outside')"></a>
+  <meta $token="1">
+</template>
+
 <div class="place" hidden></div>
 
 <h4>Try it</h4>
@@ -149,6 +159,16 @@
       check('Settings can come after the elements which use them',
         lateGet.headers === 'a=section,b=section,c=top,own=1', lateGet.cache === 'reload',
         lateClick.headers === 'a=section,b=inner,c=top', lateClick.cache === 'reload', lateClick.mode === 'cors')
+
+      requests = []
+      const block = await add('test-fetch-block')
+      const sent = requests.map(req => req.headers).join()
+      const inBlock = async name => (await take(() => block.$querySelector(name).click())).headers
+      check('The settings of a fetch directive are for the content of its blocks',
+        sent === 'own=1,own=1,own=1', await inBlock('.separate') === 'own=1', await inBlock('.outside') === '')
+      check('That is also for a <template>', await inBlock('.template') === 'own=1')
+      check('They do not use the result', await inBlock('.same') === 'own=1')
+      block.remove()
 
       const remote = await add('test-fetch-remote')
       const press = name => take(() => remote.$querySelector(name).click())

@@ -3,7 +3,7 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.2k` minified
+- `23.3k` minified
 - `11.3k` gzipped
 
 **Notice** This technology is currently unversioned.
@@ -718,7 +718,7 @@ Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`
 <div *get="'/messages'"></div>
 
 <section +cache="'default'">
-  <!-- Only for this request -->
+  <!-- Only for this request, and the content which it shows -->
   <div *get="'/news'" +headers="{Accept: 'text/html'}"></div>
   <button @click="$post('/seen', null, {keepalive: true})">Seen</button>
 </section>
