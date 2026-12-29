@@ -43,7 +43,7 @@ import { hasBranchDir, walkChildren } from './walk.ts'
 type Accessor = (value?: any) => any
 
 // The data of `.sync`, `.save` and `.cache`, which every component of the same name shares.
-const syncMap: Record<string, Accessor> = {}
+const sharedAccessors: Record<string, Accessor> = {}
 
 // The end of every scope chain, which is only asked for names which no scope has.  Every expression can use the
 // fetch helpers from here.
@@ -199,11 +199,11 @@ export const makeContext = (
     },
 
     [STORE_MOD_VAR](entry) {
-      addValue(entry)
+      addVar(entry)
     },
 
     [STORE_MOD_CALC]([camel, getter]) {
-      addItem(camel, createComputed(getter, ctx.label))
+      defineVar(camel, createComputed(getter, ctx.label))
     },
 
     [STORE_MOD_SYNC]([camel, value]) {
@@ -220,12 +220,12 @@ export const makeContext = (
   }
 
   const addStored = ([camel, value]: StoreAdderEntry, limit?: number, isCache?: boolean) => {
-    addShared(camel, keyId => {
+    addShared(camel, storageKey => {
       const isFunc = isFunction(value)
-      let json = !isFunc && localStorage.getItem(keyId)
+      let json = !isFunc && localStorage.getItem(storageKey)
       // When the limit started to count.  Only stored with a limit.
-      const keyTime = `${keyId}.time`
-      let time = limit != null && localStorage.getItem(keyTime)
+      const timeKey = `${storageKey}.time`
+      let time = limit != null && localStorage.getItem(timeKey)
       // Only checked here, so a value which is in use stays until the page is loaded again.
       if (time && Date.now() - +time >= limit!) {
         json = time = null
@@ -236,10 +236,10 @@ export const makeContext = (
         // stored as the text "undefined", which cannot be read again.  An empty text is stored instead, so
         // that the default is used after a reload.
         createEffect(() => {
-          localStorage.setItem(keyId, JSON.stringify(signal()) ?? '')
+          localStorage.setItem(storageKey, JSON.stringify(signal()) ?? '')
           if (limit != null) {
             // The first run is not a change, so `.cache` keeps the time which was loaded.
-            localStorage.setItem(keyTime, `${isCache && time || Date.now()}`)
+            localStorage.setItem(timeKey, `${isCache && time || Date.now()}`)
             time = null
           }
         }, ctx.label)(true)
@@ -248,16 +248,16 @@ export const makeContext = (
     })
   }
 
-  const addShared = (camel: string | symbol, create: (keyId: string) => Accessor) => {
+  const addShared = (camel: string | symbol, create: (sharedKey: string) => Accessor) => {
     if (!isSymbol(camel)) {
       // Not the name of the element, which is only `p` for a component which extends `<p is="my-component">`.
       const {name} = host.constructor.def
-      const keyId = `${SYS_CODE}-${name}-${camel}`
-      addItem(camel, syncMap[keyId] ??= create(keyId))
+      const sharedKey = `${SYS_CODE}-${name}-${camel}`
+      defineVar(camel, sharedAccessors[sharedKey] ??= create(sharedKey))
     }
   }
 
-  const addItem = (camel: string | symbol, accessor: Accessor, configurable?: boolean) => {
+  const defineVar = (camel: string | symbol, accessor: Accessor, configurable?: boolean) => {
     ObjectDefineProperty(data, camel, {
       get: accessor,
       set: accessor,
@@ -269,9 +269,9 @@ export const makeContext = (
   const createValue = (value: any) => createSignal(isFunction(value) ? value.bind(host) : value)
 
   // A function, such as one of the component class, can be replaced by a variable of the same name.
-  const addValue = ([camel, value]: StoreAdderEntry) => addItem(camel, createValue(value), isFunction(value))
+  const addVar = ([camel, value]: StoreAdderEntry) => defineVar(camel, createValue(value), isFunction(value))
 
-  Reflect.ownKeys(dataRaw).forEach(camel => addValue([camel, dataRaw[camel]]))
+  Reflect.ownKeys(dataRaw).forEach(camel => addVar([camel, dataRaw[camel]]))
 
   return ctx
 }
