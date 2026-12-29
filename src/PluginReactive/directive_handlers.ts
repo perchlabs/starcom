@@ -18,7 +18,8 @@ export const withOps = <T extends DirectiveHandler>(
 
 export type HandlerMap<T extends DirectiveHandler> = Record<string, WithOps<T>>
 
-// The handlers by each of their ops, in the same order.
+// The handlers by each of their ops.  A handler with several ops, such as `_promise`, has an entry for each.
+// The order is kept, because it decides which branch directive of an element is used.
 export const byOp = <T extends DirectiveHandler = PassiveHandler>(handlers: WithOps<T>[]): HandlerMap<T> =>
   Object.fromEntries(handlers.flatMap(handler => [handler.ops].flat().map(op => [op, handler])))
 
