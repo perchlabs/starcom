@@ -26,8 +26,8 @@ export const _each: BranchDirectiveHandler = (
   let valueExp = inMatch[1].trim().replace(stripParensRE, '').trim()
   let destructureBindings: string[] | undefined
   let isArrayDestructure = false
-  let indexExp = 'index'
-  let objIndexExp: string | undefined
+  let indexName = 'index'
+  let objIndexName: string | undefined
 
   // Rows are matched to the previous render by this key, or by their position when there is none.
   const keyExp = pullAttr(el, '+key')
@@ -35,8 +35,8 @@ export const _each: BranchDirectiveHandler = (
   let match
   if ((match = valueExp.match(forIteratorRE))) {
     valueExp = valueExp.replace(forIteratorRE, '').trim()
-    indexExp = match[1].trim()
-    objIndexExp = match[2]?.trim()
+    indexName = match[1].trim()
+    objIndexName = match[2]?.trim()
   }
 
   if ((match = valueExp.match(destructureRE))) {
@@ -61,9 +61,9 @@ export const _each: BranchDirectiveHandler = (
       data[valueExp] = value
     }
 
-    data[indexExp] = objKey ?? index
-    if (objIndexExp) {
-      data[objIndexExp] = index
+    data[indexName] = objKey ?? index
+    if (objIndexName) {
+      data[objIndexName] = index
     }
 
     return data
@@ -95,8 +95,8 @@ export const _each: BranchDirectiveHandler = (
   let keyMap = new Map<unknown, Context>()
 
   // Changes with each update and on teardown, so that the remaining parts of an older update are dropped.
-  let run = 0
-  ctxOuter.onTeardown(() => run++)
+  let latestRun = 0
+  ctxOuter.onTeardown(() => latestRun++)
 
   ctxOuter.effect(() => {
     const prevKeyMap = keyMap
@@ -122,8 +122,8 @@ export const _each: BranchDirectiveHandler = (
     ctxs.forEach(ctx => kept.has(ctx) || ctx.teardown())
 
     // New rows are mounted in parts, from the first one on, so that the browser can paint in between.
-    const current = ++run
-    const place = (size: number) => {
+    const run = ++latestRun
+    const placeRows = (size: number) => {
       const start = performance.now()
       const added = new Set(nextCtxs.filter(ctx => !ctx.end.parentNode).slice(0, size))
 
@@ -148,14 +148,14 @@ export const _each: BranchDirectiveHandler = (
         // A message is used, because timers are slowed down in a hidden tab.
         const {port1, port2} = new MessageChannel
         port1.onmessage = () => {
-          if (current === run) {
-            place(nextSize)
+          if (run === latestRun) {
+            placeRows(nextSize)
           }
         }
         port2.postMessage(0)
       }
     }
-    place(20)
+    placeRows(20)
 
     ctxs = nextCtxs
     keyMap = nextKeyMap
