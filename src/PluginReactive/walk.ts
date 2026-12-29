@@ -78,10 +78,10 @@ export const walkChildren = (ctx: Context, node: ContextableNode) => {
   }
 }
 
-// Nothing is compared for an element with only one.
+// The ops are tried in their order, so the first match is used.
 const firstBranchDir = (dirs: DirectiveDef[]): DirectiveDef | undefined =>
-  dirs.
-  filter(dir => dir[DIR_OP] in branchHandlers).
-  sort((a, b) => branchOps.indexOf(a[DIR_OP]) - branchOps.indexOf(b[DIR_OP]))[0]
+  branchOps.
+  map(op => dirs.find(dir => dir[DIR_OP] === op)).
+  find(dir => dir)
 
 export const hasBranchDir = (el: Element) => !!firstBranchDir(getDirectives(el, /^\*/))
