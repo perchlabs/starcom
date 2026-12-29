@@ -54,10 +54,10 @@ export const _promise: BranchDirectiveHandler = (
   el,
   dir,
 ) => {
-  const [expRoot] = dir
+  const [exp] = dir
   const op = dir[DIR_OP]
 
-  if (!expRoot) {
+  if (!exp) {
     return
   }
   let ctx: Context | undefined
@@ -68,7 +68,7 @@ export const _promise: BranchDirectiveHandler = (
 
   // Remove promise initiators.
   getDirectives(el, rePromise).forEach(promiseDir => el.removeAttribute(promiseDir[DIR_FULL]))
-  const blocks: BlockSpecs = [[el, expRoot]]
+  const blocks: BlockSpecs = [[el, exp]]
 
   // The fetch settings on the element itself are also for its own request.
   const ctxRequest = ctxOuter.scope()
@@ -127,10 +127,10 @@ export const _promise: BranchDirectiveHandler = (
   const show = (key: Block, value?: unknown) => {
     clear()
     if (blocks[key]) {
-      const [blockEl, exp] = blocks[key]
+      const [blockEl, name] = blocks[key]
       const data: DataRecord = {}
       if (key !== Block.Pending) {
-        data[exp || DEFAULT_KEY] = value
+        data[name || DEFAULT_KEY] = value
       }
       attempt(
         () => ctx = ctxOuter.scope(data).mount(anchor, blockEl),
@@ -148,7 +148,7 @@ export const _promise: BranchDirectiveHandler = (
     const {signal} = controller = new AbortController
 
     try {
-      const source = method && isUrlPath(expRoot) ? expRoot : ctxRequest.eval(expRoot)
+      const source = method && isUrlPath(exp) ? exp : ctxRequest.eval(exp)
       if (source == null) {
         // There is nothing to wait for yet, or not anymore.
         clear()
