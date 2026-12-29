@@ -1,13 +1,13 @@
 import type { DirectiveDef } from '../reference.ts'
-import { DIR_FULL } from '../reference.ts'
+import { DIR_FULL, DIR_OP } from '../reference.ts'
 import type {
   Context,
   ContextableNode,
   BranchDirectiveHandler,
   NextElement,
 } from './reference.ts'
-import { isMetaElement } from '../common.ts'
-import { getDirectives, pullDir } from '../directive.ts'
+import { isMetaElement, logWarn, ObjectKeys } from '../common.ts'
+import { getDirectives } from '../directive.ts'
 import type { HandlerMap, HandlerSet } from './directive_handlers.ts'
 import { makeHandlerSet, runDirectives } from './directive_handlers.ts'
 import { nextWalkable } from './utils.ts'
@@ -38,14 +38,16 @@ const enum Step {
 type WalkHandlerSets = [pre: HandlerSet, post: HandlerSet]
 
 export const walk = (ctx: Context, el: Element): NextElement => {
-  let dir: DirectiveDef | undefined
-
-  for (const [key, handler] of branchDirs) {
-    if (dir = pullDir(el, key)) {
-      ctx.label = dir[DIR_FULL]
-      return handler(ctx, el, dir)
-    }
+  const dirs = getDirectives(el, reBranch)
+  const dir = firstBranchDir(dirs)
+  if (dir) {
+    el.removeAttribute(dir[DIR_FULL])
+    ctx.label = dir[DIR_FULL]
+    return branchHandlers[dir[DIR_OP]](ctx, el, dir)
   }
+
+  // A misspelled name, or one without its opener, such as a `*then` which no promise directive took.
+  dirs.forEach(dir => logWarn(`[${dir[DIR_FULL]}] directive ignored`))
 
   const isContainer = !isMetaElement(el)
   const handlerSets = isContainer ? containerWalk : metaWalk
@@ -77,16 +79,24 @@ export const walkChildren = (ctx: Context, node: ContextableNode) => {
   }
 }
 
-// These directives must match the exact string.  The first one which an element has is used, so the order matters.
-const branchDirs: [string, BranchDirectiveHandler][] = [
-  ['*if', _if],
-  ['*each', _each],
-  ['*use', _use],
+const reBranch = /^\*/
 
-  ...promiseOps.map((op): [string, BranchDirectiveHandler] => [op, _promise]),
-]
+// When an element has several of these, the first one here is used, so the order matters.
+const branchHandlers: Record<string, BranchDirectiveHandler> = {
+  '*if': _if,
+  '*each': _each,
+  '*use': _use,
+  ...Object.fromEntries(promiseOps.map(op => [op, _promise])),
+}
+const branchOps = ObjectKeys(branchHandlers)
 
-export const hasBranchDir = (el: Element) => branchDirs.some(([key]) => el.hasAttribute(key))
+// Nothing is compared for an element with only one.
+const firstBranchDir = (dirs: DirectiveDef[]): DirectiveDef | undefined =>
+  dirs.
+  filter(dir => dir[DIR_OP] in branchHandlers).
+  sort((a, b) => branchOps.indexOf(a[DIR_OP]) - branchOps.indexOf(b[DIR_OP]))[0]
+
+export const hasBranchDir = (el: Element) => !!firstBranchDir(getDirectives(el, reBranch))
 
 // Directives which work the same on a `<meta>` as on any other element.
 const sharedPreHandlers: HandlerMap = {

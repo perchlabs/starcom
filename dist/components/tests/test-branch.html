@@ -1,0 +1,56 @@
+<!--
+  A branch directive, such as `*if`, replaces its element.  An element can have several, which always run in the same
+  order.
+-->
+<template *com="test-branch-parts">
+  <meta $on=false $list="['a', 'b']">
+
+  <!-- The order in which they are written does not matter. -->
+  <p class="each"><b *await="item" *then="value" %value *each="item in list"></b></p>
+  <p class="if-each"><b *each="item in list" %item *if="on"></b></p>
+
+  <!-- Modifiers which a directive does not have are ignored. -->
+  <p class="mod"><b *if.any="on">yes</b></p>
+  <p class="mod-each"><b *each.any.other(1)="item in list" %item></b></p>
+  <p class="mod-then"><b *await.any="1">pending</b><b *then.any="n" %n></b></p>
+  <p class="mod-template"><template *if="true" *each.any="item in list"><i %item></i></template></p>
+
+  <!-- These are not used by anything, and each logs a warning. -->
+  <p class="unknown"><b *iff="on">shown</b><b *then="n">stray</b></p>
+</template>
+
+<div class="place" hidden></div>
+<p>This test has nothing to try by hand.</p>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 200))
+
+  export async function run() {
+    const el = document.createElement('test-branch-parts')
+    this.$querySelector('.place').append(el)
+    await wait()
+    const has = (name, text) => el.$querySelector(`.${name}`).textContent.trim() === text
+
+    const noneYet = has('if-each', '')
+    const modOff = has('mod', '')
+    const eachFirst = has('each', 'ab')
+    el.$data.on = true
+    await wait()
+    const result = [
+      ['*if comes before *each, in any order', noneYet && has('if-each', 'ab')],
+      ['*each comes before *await, in any order', eachFirst],
+      ['*if and *each can have a modifier', modOff && has('mod', 'yes') && has('mod-each', 'ab')],
+      ['*await and *then can have a modifier', has('mod-then', '1')],
+      ['A modifier also works on a <template>', has('mod-template', 'ab')],
+      ['An element with a directive which is not used is still shown', has('unknown', 'shownstray')],
+    ]
+    el.remove()
+    return result
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+</style>

@@ -2,9 +2,9 @@ import type {
   DirectiveDef,
   DirectiveMods,
 } from './reference.ts'
+import { DIR_FULL } from './reference.ts'
 import {
   attributeEntries,
-  pullAttr,
   kebabToCamel,
   logWarn,
 } from './common.ts'
@@ -15,17 +15,19 @@ export const getDirectives = (el: Element, reFilter?: RegExp) =>
   map(item => parseDirective(...item)).
   filter(dir => !!dir)
 
-export const pullDir = (el: Element, key: string) => {
-  const attr = pullAttr(el, key)
-  if (attr !== null) {
-    return parseDirective(key, attr)
+// The first directive which matches is removed from its element.
+export const pullDir = (el: Element, reFilter: RegExp) => {
+  const [dir] = getDirectives(el, reFilter)
+  if (dir) {
+    el.removeAttribute(dir[DIR_FULL])
   }
+  return dir
 }
 
 // Regex source for a kebab-case name.
 const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
-const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\+|\$\|?|\$--|--|\|?%%?|[?|]@?|@|\(\))(${KEBAB})?((\.[a-z0-9,\(\)]+)*))$`)
+const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z]+)|(\+|\$\|?|\$--|--|\|?%%?|[?|]@?|@|\(\))(${KEBAB})?)((\.[a-z0-9,\(\)]+)*)$`)
 
 // A modifier can have a value, such as `.debounce(300)`, or a list, such as `.key(enter,space)`.
 const reMod = /\.([a-z]+)(?:\(([a-z0-9,]+)\))?/g

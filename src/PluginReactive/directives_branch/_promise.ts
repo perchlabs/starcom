@@ -43,8 +43,11 @@ type BlockSpec = [
 // Indexed by `Block`.
 type BlockSpecs = [pending: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 
-// The directive which marks each result block, indexed by `Block`.  The pending block has none.
-const blockOps = ['', '*then', '*catch']
+// What finds the directive of each result block, with any modifiers.
+const blockFilters = {
+  [Block.Then]: /^\*then\b/,
+  [Block.Catch]: /^\*catch\b/,
+}
 
 const rePromise = prefixRegExp(promiseOps)
 
@@ -91,7 +94,7 @@ export const _promise: BranchDirectiveHandler = (
       if (getDirectives(nextEl, rePromise).length) {
         done = true
       } else {
-        const blockDir = pullDir(nextEl, blockOps[key])
+        const blockDir = pullDir(nextEl, blockFilters[key])
         if (blockDir) {
           block = blocks[key] = [nextEl, blockDir[DIR_EXP]]
         }
