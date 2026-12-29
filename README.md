@@ -369,7 +369,7 @@ Use `?@` to also set the variable when the user changes a form field, or when a 
 <my-counter ?@count="total"></my-counter>
 ```
 
-A number or range field gives a number, or `null` when it is empty.  Properties work too, such as `?@value="user.name"`.
+A number or range field gives a number, or `null` when it is empty.  A property of an object works too, such as `?@value="user.name"`.
 
 #### Flags
 
@@ -466,9 +466,9 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 <my-color color="purple"></my-color>
 
 <template *com="my-color">
-  <!-- Create element attribute and property defaulting to green. -->
+  <!-- Create a prop which is green by default -->
   <param $color="'green'">
-  <!-- Have the CSS custom property track the element attribute -->
+  <!-- Have the CSS custom property follow the prop -->
   <meta --color>
 
   <!-- Print the current color of the component -->
