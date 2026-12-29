@@ -5,7 +5,7 @@ import type {
   NextElement,
 } from '../reference.ts'
 import {
-  STORE_DEFAULT_INDEX,
+  DEFAULT_KEY,
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
@@ -33,7 +33,7 @@ const enum Block {
   Catch,
 }
 
-// A block element and the name its value is bound to (empty for the default store index).
+// A block element and the name its value is bound to (empty for the default store value).
 type BlockSpec = [
   el: Element,
   exp: string,
@@ -130,7 +130,7 @@ export const _promise: BranchDirectiveHandler = (
       const [blockEl, exp] = blocks[key]
       const data: DataRecord = {}
       if (key !== Block.Pending) {
-        data[exp || STORE_DEFAULT_INDEX] = value
+        data[exp || DEFAULT_KEY] = value
       }
       attempt(
         () => ctx = ctxOuter.scope(data).mount(anchor, blockEl),

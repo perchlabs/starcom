@@ -118,4 +118,6 @@ export const MOD_REMOTE = 'remote'
 // Only for pipes.  How long a message is valid for, such as `.expire(5s)`.
 export const MOD_EXPIRE = 'expire'
 
-export const STORE_DEFAULT_INDEX = Symbol()
+// Where a scope has the default store value: a result without a name, such as the one of `*get` or of a `*then` without
+// a value.  `%` and `|name` use it when they have no value either.
+export const DEFAULT_KEY = Symbol()

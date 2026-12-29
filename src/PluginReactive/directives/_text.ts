@@ -8,7 +8,7 @@ import {
   logWarn,
 } from '../../common.ts'
 import {
-  STORE_DEFAULT_INDEX,
+  DEFAULT_KEY,
   TEXT_MOD_APPEND,
   TEXT_MOD_PREPEND,
   TEXT_MOD_REPLACE,
@@ -39,7 +39,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
     el[TEXT_MOD_PREPEND in mods ? 'prepend' : 'append'](start, end)
   }
 
-  printEffect(ctx.content ?? ctx, expOrName || STORE_DEFAULT_INDEX, mods, value => {
+  printEffect(ctx.content ?? ctx, expOrName || DEFAULT_KEY, mods, value => {
     const text = toText(value)
     if (isHTML) {
       removeBetween(start, end)

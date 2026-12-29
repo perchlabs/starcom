@@ -3,7 +3,7 @@ import type {
   WebComponent,
 } from '../reference.ts'
 import {
-  SYS_CODE,
+  COM_ATTR,
 } from '../reference.ts'
 import type {
   Context,
@@ -252,7 +252,7 @@ export const makeContext = (
     if (!isSymbol(camel)) {
       // Not the name of the element, which is only `p` for a component which extends `<p is="my-component">`.
       const {name} = host.constructor.def
-      const sharedKey = `${SYS_CODE}-${name}-${camel}`
+      const sharedKey = `${COM_ATTR}-${name}-${camel}`
       defineVar(camel, sharedAccessors[sharedKey] ??= create(sharedKey))
     }
   }

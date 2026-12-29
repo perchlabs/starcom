@@ -4,7 +4,7 @@ import type {
 import type { DirectiveDef } from '../../reference.ts'
 import { DIR_CAMEL, DIR_EXP, DIR_FULL } from '../../reference.ts'
 import {
-  STORE_DEFAULT_INDEX,
+  DEFAULT_KEY,
   TEXT_MOD_APPEND,
   TEXT_MOD_PREPEND,
 } from '../reference.ts'
@@ -45,7 +45,7 @@ export const _pipe: DirectiveHandler = (ctx, _el, dir) => {
   const [exp, , mods] = dir
   const [pipe, limit] = findPipe(ctx, dir)
   if (pipe) {
-    printEffect(ctx, exp || STORE_DEFAULT_INDEX, mods, value => pipe.send(value, limit))
+    printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
   }
 }
 
