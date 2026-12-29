@@ -52,10 +52,10 @@ const rePrint = /^(%|\|(?!@))/
 export const _promise: BranchDirectiveHandler = (
   ctxOuter,
   el,
-  dirRoot,
+  dir,
 ) => {
-  const [expRoot] = dirRoot
-  const op = dirRoot[DIR_OP]
+  const [expRoot] = dir
+  const op = dir[DIR_OP]
 
   if (!expRoot) {
     return
@@ -67,12 +67,12 @@ export const _promise: BranchDirectiveHandler = (
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
   // Remove promise initiators.
-  getDirectives(el, rePromise).forEach(def => el.removeAttribute(def[DIR_FULL]))
+  getDirectives(el, rePromise).forEach(promiseDir => el.removeAttribute(promiseDir[DIR_FULL]))
   const blocks: BlockSpecs = [[el, expRoot]]
 
   // The fetch settings on the element itself are also for its own request.
   const ctxRequest = ctxOuter.scope()
-  getDirectives(el, /^\+/).forEach(def => _setting(ctxRequest, el, def))
+  getDirectives(el, /^\+/).forEach(settingDir => _setting(ctxRequest, el, settingDir))
 
   // Scanning stops for good at an element which starts its own promise directive.
   let done = false
@@ -84,9 +84,9 @@ export const _promise: BranchDirectiveHandler = (
       if (getDirectives(nextEl, rePromise).length) {
         done = true
       } else {
-        const dir = pullDir(nextEl, blockOps[key])
-        if (dir) {
-          block = blocks[key] = [nextEl, dir[DIR_EXP]]
+        const blockDir = pullDir(nextEl, blockOps[key])
+        if (blockDir) {
+          block = blocks[key] = [nextEl, blockDir[DIR_EXP]]
         }
         if (block || alwaysAdvance) {
           nextEl = nextWalkable(nextEl)

@@ -12,13 +12,13 @@ import {
 export const getDirectives = (el: Element, reFilter?: RegExp) =>
   attributeEntries(el).
   filter(([k]) => reFilter?.test(k) ?? true).
-  map(item => createDirectiveDefinition(...item)).
-  filter(def => !!def)
+  map(item => parseDirective(...item)).
+  filter(dir => !!dir)
 
 export const pullDir = (el: Element, key: string) => {
   const attr = pullAttr(el, key)
   if (attr !== null) {
-    return createDirectiveDefinition(key, attr)
+    return parseDirective(key, attr)
   }
 }
 
@@ -33,7 +33,7 @@ const reMod = /\.([a-z]+)(?:\(([a-z0-9,]+)\))?/g
 // The values of a modifier, such as `.key(enter,space)`.  Empty when it is not set or has no value.
 export const getModValues = (mods: DirectiveMods, mod: string) => mods[mod]?.split(',') ?? []
 
-export const createDirectiveDefinition = (full: string, exp: string): DirectiveDef | undefined => {
+export const parseDirective = (full: string, exp: string): DirectiveDef | undefined => {
   const match = full.match(reDirectiveExpand)
   if (match) {
     // The fourth group is the last part of the name.

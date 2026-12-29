@@ -33,9 +33,9 @@ const keyName = ({key}: KeyboardEvent) => key === ' ' ? 'space' : key?.toLowerCa
 export const _event: DirectiveHandler = (
   ctx,
   el,
-  def,
+  dir,
 ) => {
-  const [exp, , mods, op, kebab, full] = def
+  const [exp, , mods, op, kebab, full] = dir
   const isPipe = op === OP_EVENT_PIPE
   if (!kebab) {
     return
@@ -82,7 +82,7 @@ export const _event: DirectiveHandler = (
     run
 
   if (isPipe) {
-    pipeEffect(ctx, def, listener)
+    pipeEffect(ctx, dir, listener)
   } else {
     const isMeta = isMetaElement(el)
     // Read now, because the `<meta>` is removed before the effect runs.

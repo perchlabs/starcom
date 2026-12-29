@@ -10,10 +10,10 @@ import { _attribute } from './_attribute.ts'
 
 // `?@name` binds in both directions.  It passes a value as `?name` does, and sets the variable when the user
 // changes the form field, or when the component changes its prop.
-export const _bind: DirectiveHandler = (ctx, el, def) => {
-  _attribute(ctx, el, def)
+export const _bind: DirectiveHandler = (ctx, el, dir) => {
+  _attribute(ctx, el, dir)
 
-  const [exp, camel, , , name, full] = def
+  const [exp, camel, , , name, full] = dir
   const path = exp || camel!
   const assign = ctx.eval(`$value => { ${path} = $value }`) as undefined | ((value: unknown) => void)
 

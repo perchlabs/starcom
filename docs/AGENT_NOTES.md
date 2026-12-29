@@ -30,7 +30,7 @@ Prefer nesting code inside a positive condition over the "happy path" guard patt
 ## Code style: destructuring directive tuples
 A directive definition (`DirectiveDef` in `src/reference.ts`) is a tuple.  When destructuring one, the pattern may skip at most two positions in a row, such as `[exp, , , op]`.  Separate single holes are fine, such as `[exp, , mods, , kebab]`.
 
-- If a pattern would need three or more holes in a row, name the fields with the `DIR_*` index constants instead: either an object pattern, `{[DIR_EXP]: exp, [DIR_KEBAB]: attrName}`, or indexing, `def[DIR_OP]`.
+- If a pattern would need three or more holes in a row, name the fields with the `DIR_*` index constants instead: either an object pattern, `{[DIR_EXP]: exp, [DIR_KEBAB]: attrName}`, or indexing, `dir[DIR_OP]`.
 - Use whichever of the two builds smaller at that site.
 - This rule takes priority over saving bytes.  It may make the bundle slightly larger.
 

@@ -19,16 +19,16 @@ import {
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
 import { printEffect, toText } from '../print.ts'
 
-const warnValue = (def: DirectiveDef) => {
-  if (def[DIR_EXP]) {
-    logWarn(`[${def[DIR_FULL]}] value ignored`)
+const warnValue = (dir: DirectiveDef) => {
+  if (dir[DIR_EXP]) {
+    logWarn(`[${dir[DIR_FULL]}] value ignored`)
   }
 }
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
-export const _dataPipe: DirectiveHandler = (ctx, _el, def) => {
-  const camel = def[DIR_CAMEL]
-  warnValue(def)
+export const _dataPipe: DirectiveHandler = (ctx, _el, dir) => {
+  const camel = dir[DIR_CAMEL]
+  warnValue(dir)
   if (camel) {
     const accessor = pipeAccessor(camel)
     // This fails when the scope already has a variable of the same name.
@@ -36,14 +36,14 @@ export const _dataPipe: DirectiveHandler = (ctx, _el, def) => {
       get: accessor,
       set: accessor,
       enumerable: true,
-    }), def[DIR_FULL])
+    }), dir[DIR_FULL])
   }
 }
 
 // `|name` sends the value of its expression to a pipe, or the default store value without one.
-export const _pipe: DirectiveHandler = (ctx, _el, def) => {
-  const [exp, , mods] = def
-  const [pipe, limit] = findPipe(ctx, def)
+export const _pipe: DirectiveHandler = (ctx, _el, dir) => {
+  const [exp, , mods] = dir
+  const [pipe, limit] = findPipe(ctx, dir)
   if (pipe) {
     printEffect(ctx, exp || STORE_DEFAULT_INDEX, mods, value => pipe.send(value, limit))
   }
@@ -51,20 +51,20 @@ export const _pipe: DirectiveHandler = (ctx, _el, def) => {
 
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.
-const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, def) => {
-  const [, , mods] = def
+const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, dir) => {
+  const [, , mods] = dir
   const start = new Text
   const end = new Text
   const isMeta = isMetaElement(el)
 
-  warnValue(def)
+  warnValue(dir)
 
   // A `<meta>` prints in its own place.
   if (isMeta) {
     el.before(start, end)
   }
 
-  pipeEffect(ctx, def, value => {
+  pipeEffect(ctx, dir, value => {
     const text = toText(value)
     const content = isHTML ? createTemplate(text).content : text
 

@@ -49,28 +49,28 @@ type WalkDefinition = [RegExp, HandlerMap]
 type WalkDefinitions = [pre: WalkDefinition, post: WalkDefinition]
 
 export const walk = (ctx: Context, el: Element): NextElement => {
-  let def: DirectiveDef | undefined
+  let dir: DirectiveDef | undefined
 
   for (const [key, handler] of branchDirs) {
-    if (def = pullDir(el, key)) {
-      ctx.label = def[DIR_FULL]
-      return handler(ctx, el, def)
+    if (dir = pullDir(el, key)) {
+      ctx.label = dir[DIR_FULL]
+      return handler(ctx, el, dir)
     }
   }
 
   const isContainer = !isMetaElement(el)
   const walkDefList = isContainer ? containerWalk : metaWalk
-  const defLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
+  const dirLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
 
-  if (isContainer && defLists.flat().length) {
+  if (isContainer && dirLists.flat().length) {
     ctx = ctx.scope()
   }
 
   // At this point nothing has been changed yet.
-  const run = (step: number) => defLists[step].forEach(def => {
+  const run = (step: number) => dirLists[step].forEach(dir => {
     // Labels the current lifecycle for effect logging.
-    ctx.label = def[DIR_FULL]
-    walkDefList[step][1][def[DIR_OP]](ctx, el, def)
+    ctx.label = dir[DIR_FULL]
+    walkDefList[step][1][dir[DIR_OP]](ctx, el, dir)
   })
   run(0)
   if (isContainer) {
