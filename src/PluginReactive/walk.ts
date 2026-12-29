@@ -7,7 +7,7 @@ import type {
   ContextableNode,
   BranchDirectiveHandler,
   DirectiveHandler,
-  WalkableReturn,
+  NextElement,
 } from './reference.ts'
 import {
   isMetaElement,
@@ -48,7 +48,7 @@ type WalkDefinition = [RegExp, HandlerMap]
 // What runs before and after the children are walked.
 type WalkDefinitions = [pre: WalkDefinition, post: WalkDefinition]
 
-export const walk = (ctx: Context, el: Element): WalkableReturn => {
+export const walk = (ctx: Context, el: Element): NextElement => {
   let def: DirectiveDef | undefined
 
   for (const [key, handler] of branchDirs) {
@@ -59,7 +59,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
   }
 
   const isContainer = !isMetaElement(el)
-  const walkDefList = isContainer ? containerWalk : voidWalk
+  const walkDefList = isContainer ? containerWalk : metaWalk
   const defLists = walkDefList.map(([reFilter]) => getDirectives(el, reFilter))
 
   if (isContainer && defLists.flat().length) {
@@ -86,7 +86,7 @@ export const walk = (ctx: Context, el: Element): WalkableReturn => {
 }
 
 export const walkChildren = (ctx: Context, node: ContextableNode) => {
-  let child: WalkableReturn = node.firstElementChild
+  let child: NextElement = node.firstElementChild
   while (child) {
     child = walk(ctx, child) ?? nextWalkable(child)
   }
@@ -109,7 +109,7 @@ const branchDirs: [string, BranchDirectiveHandler][] = [
 export const hasBranchDir = (el: Element) => branchDirs.some(([key]) => el.hasAttribute(key))
 
 // Directives which work the same on a `<meta>` as on any other element.
-const sharedPreWalk: HandlerMap = {
+const sharedPreHandlers: HandlerMap = {
   $: _data,
   '$--': _data_cssprop,
   '$|': _dataPipe,
@@ -131,7 +131,7 @@ const postWalk = makeWalkDefinition({
 
 const containerWalk: WalkDefinitions = [
   makeWalkDefinition({
-    ...sharedPreWalk,
+    ...sharedPreHandlers,
     '%': _clearContent,
     '%%': _clearContent,
     '|%': _contentContext,
@@ -141,7 +141,7 @@ const containerWalk: WalkDefinitions = [
 ]
 
 // A `<meta>` has no children, but its data is still set up first.
-const voidWalk: WalkDefinitions = [
-  makeWalkDefinition(sharedPreWalk),
+const metaWalk: WalkDefinitions = [
+  makeWalkDefinition(sharedPreHandlers),
   postWalk,
 ]

@@ -65,10 +65,10 @@ export type ContextableNode = DocumentFragment | Element
 export type StoreAdder = (entry: StoreAdderEntry, limit?: number) => void
 export type StoreAdderEntry = [key: string | symbol, val: any]
 
-export type WalkableReturn = Element | undefined | void | null
+export type NextElement = Element | undefined | void | null
 
 export type BranchDirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
-  => WalkableReturn
+  => NextElement
 
 export type DirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
   => undefined | void | null

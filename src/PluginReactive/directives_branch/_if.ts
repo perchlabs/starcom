@@ -1,7 +1,7 @@
 import type {
   Context,
   BranchDirectiveHandler,
-  WalkableReturn,
+  NextElement,
 } from '../reference.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import { pullAttr } from '../../common.ts'
@@ -19,7 +19,7 @@ export const _if: BranchDirectiveHandler = (
   const branches: Branch[] = [[el, exp]]
 
   // locate else branch
-  let elseEl: WalkableReturn
+  let elseEl: NextElement
   let elseExp: string | null
   while (elseEl = nextWalkable(el)) {
     elseExp = null

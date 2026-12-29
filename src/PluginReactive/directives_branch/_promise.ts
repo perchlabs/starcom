@@ -2,7 +2,7 @@ import type {
   Context,
   DataRecord,
   BranchDirectiveHandler,
-  WalkableReturn,
+  NextElement,
 } from '../reference.ts'
 import {
   STORE_DEFAULT_INDEX,
@@ -61,7 +61,7 @@ export const _promise: BranchDirectiveHandler = (
     return
   }
   let ctx: Context | undefined
-  let nextEl: WalkableReturn = el
+  let nextEl: NextElement = el
 
   // Every op other than `*await` is a fetch, named after its HTTP method (`*get` is GET).
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()

@@ -1,6 +1,6 @@
 import type {
   // ContextableNode,
-  WalkableReturn,
+  NextElement,
 } from './reference.ts'
 import {
   ObjectDefineProperty,
@@ -8,7 +8,7 @@ import {
 
 // export const contextableParent = (el: Node) => el?.parentNode as ContextableNode | null
 
-export const nextWalkable = (el: Element): WalkableReturn => el.nextElementSibling
+export const nextWalkable = (el: Element): NextElement => el.nextElementSibling
 
 // Replace an element with a comment which marks its place.
 export const swapForAnchor = (el: Element) => {
