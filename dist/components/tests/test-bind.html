@@ -1,5 +1,5 @@
 <!--
-  `?@` keeps a variable the same as a form field or the parameter of a component, in both directions.  To try it
+  `?@` keeps a variable the same as a form field or the prop of a component, in both directions.  To try it
   by hand, change the fields and click the counter: the text below them must follow.
 -->
 <template *com="test-bind-counter">
@@ -147,7 +147,7 @@
     await press('rounded', 'i')
     check('A new array inside the component is passed out', $data.given.join() === '0,1')
     await press('box')
-    check('A property of an object can be bound to a parameter', $data.box.n === 4, find('box-text').textContent === '4')
+    check('A property of an object can be bound to a prop', $data.box.n === 4, find('box-text').textContent === '4')
 
     if (!customElements.get('test-bind-late')) {
       const template = document.createElement('template')

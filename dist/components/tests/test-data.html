@@ -21,7 +21,7 @@
 
   <!-- The buttons write in different ways on purpose. -->
   <div class="row count">
-    <span>Parameter</span>
+    <span>Prop</span>
     <button @click="count--">−</button>
     <b %count></b>
     <button @click="increaseCount($data)">+</button>
@@ -141,7 +141,7 @@
 
 <h4>Try it</h4>
 <meta $outer=5>
-<button @click="outer++">Increase the parameter of the first counter</button>
+<button @click="outer++">Increase the prop of the first counter</button>
 Outside it is <b %outer></b>
 
 <div class="counters">
@@ -171,7 +171,7 @@ Outside it is <b %outer></b>
     await press(one, 'count', '+')
     const countUp = read(one, 'count') === 1 && one.count === 1
     await press(one, 'count', '-')
-    check('A parameter can be changed like other data', countUp, read(one, 'count') === 0, one.count === 0)
+    check('A prop can be changed like other data', countUp, read(one, 'count') === 0, one.count === 0)
 
     await press(one, 'local', '+')
     const localUp = read(one, 'local') === 1 && read(two, 'local') === 0

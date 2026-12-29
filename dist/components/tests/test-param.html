@@ -1,5 +1,5 @@
 <!--
-  The parameters of a component, which are set with an attribute or a property, and the modifiers which convert
+  The props of a component, which are set with an attribute or a property, and the modifiers which convert
   their values.  A flag is true whenever its attribute is present, whatever its text is.
 -->
 <template *com="test-param-types">
@@ -45,11 +45,11 @@
 
     // Defaults and text
 
-    check('A parameter has its default without an attribute', shown(preset) === 'none,1,1.5,0,false')
+    check('A prop has its default without an attribute', shown(preset) === 'none,1,1.5,0,false')
     check('Without a default it is an empty text, or 0 for a number', preset.plain === '', preset.zero === 0)
     check('Each component has its own default array',
       Array.isArray(preset.items), preset.items !== other.items, preset.points !== other.points)
-    check('An attribute sets the parameter', shown(given) === 'given,3,1.25,2,true')
+    check('An attribute sets the prop', shown(given) === 'given,3,1.25,2,true')
     check('.int rounds to a whole number', given.count === 3)
     check('A name with a dash is a property in camel case', given.longName === 'x', preset.longName === 'long')
 
@@ -58,13 +58,13 @@
     const attributeChanged = given.text === 'changed' && shown(given).startsWith('changed,')
     given.removeAttribute('text')
     await wait()
-    check('Changing the attribute changes the parameter, and removing it gives the default',
+    check('Changing the attribute changes the prop, and removing it gives the default',
       attributeChanged, given.text === 'none')
 
     given.text = 'property'
     given.count = '7.2'
     await wait()
-    check('A parameter is a property of the element, which is converted too',
+    check('A prop is a property of the element, which is converted too',
       given.count === 7, given.$data.count === 7, shown(given).startsWith('property,7,'))
     given.text = null
     const fromNull = given.text === 'none'

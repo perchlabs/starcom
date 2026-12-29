@@ -1,5 +1,5 @@
 <!--
-  `?` on an ordinary element, or for a name which is not a parameter of a component.  It sets an attribute, with
+  `?` on an ordinary element, or for a name which is not a prop of a component.  It sets an attribute, with
   special cases for `class`, `style`, `aria-` and the value of a form control.
 -->
 <template *com="test-attribute-plain"></template>
@@ -42,7 +42,7 @@
     check('true is an empty attribute', attrs('.names', 'hidden')[0] === '')
     check('false, null and undefined have no attribute',
       ...attrs('.names', 'download', 'rel').map(value => value === null), attrs('.aria', 'disabled')[0] === null)
-    check('A component gets an attribute for a name which is not a parameter',
+    check('A component gets an attribute for a name which is not a prop',
       attrs('test-attribute-plain', 'aria-label', 'data-id').join() === 'a,a')
 
     const ariaBefore = attrs('.aria', 'aria-expanded', 'aria-current').join() === 'false,one'
