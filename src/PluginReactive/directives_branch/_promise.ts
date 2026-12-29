@@ -17,6 +17,7 @@ import {
   isPromisePending,
   attempt,
   logError,
+  logWarn,
 } from '../../common.ts'
 import {
   getDirectives,
@@ -58,6 +59,7 @@ export const _promise: BranchDirectiveHandler = (
   const op = dir[DIR_OP]
 
   if (!exp) {
+    logWarn(`[${op}] empty expression`)
     return
   }
   let ctx: Context | undefined
