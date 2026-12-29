@@ -34,7 +34,7 @@ export interface Context {
   // The directive being set up, as it was written.  Set before each handler is called.
   label?: string
 
-  // The context of the content of an element, only set by `_contentContext`.  It is torn down when the content
+  // The context of the content of an element, only set by `contentContext`.  It is torn down when the content
   // is replaced.
   content?: Context
   // Mark the start and end of the mounted content.

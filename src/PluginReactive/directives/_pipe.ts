@@ -17,7 +17,6 @@ import {
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
 import { printEffect, toText, warnValueIgnored } from '../print.ts'
 import { withOps } from '../directive_handlers.ts'
-import { contentContext } from '../content_context.ts'
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
 export const _dataPipe = withOps<PassiveHandler>('$|', (ctx, _el, dir) => {
@@ -78,6 +77,13 @@ const pipePrintHandler = (isHTML: boolean): PassiveHandler => (ctx, el, dir) => 
       end.before(content)
     }
   })
+}
+
+// Gives the content of an element its own context, because a message can replace the content while the element stays.
+// Tearing down `ctx.content` then stops the directives of the content, but not those of the element.  This must run
+// before the children are walked.
+const contentContext: PassiveHandler = ctx => {
+  ctx.content ??= ctx.scope()
 }
 
 export const _pipeText = withOps('|%', pipePrintHandler(false), contentContext)
