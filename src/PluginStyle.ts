@@ -17,11 +17,11 @@ import {
 let sheets: CSSStyleSheet[] = []
 
 export default {
-  async start(_man: ComponentManager) {
+  async onStart(_man: ComponentManager) {
     sheets = await loadSheets()
   },
 
-  construct({root}: PluginConstructParams): void {
+  onConstruct({root}: PluginConstructParams): void {
     root.adoptedStyleSheets.push(...sheets)
   },
 } as Plugin

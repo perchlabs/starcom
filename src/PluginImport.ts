@@ -24,11 +24,11 @@ import {
 } from './common.ts'
 
 export default {
-  async parse({man, def, frag}: PluginParseParams) {
+  async onParse({man, def, frag}: PluginParseParams) {
     await importElements(man, ArrayFrom(frag.children), def)
   },
 
-  construct({man, el, root}: PluginConstructParams): void {
+  onConstruct({man, el, root}: PluginConstructParams): void {
     (el as UpgradeComponent).$import = async (ref: unknown) => {
       if (isString(ref)) {
         return man.get(ref, el)

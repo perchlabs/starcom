@@ -28,17 +28,17 @@ export default (plugins: Plugin[]): PluginManager  => {
       plugins.forEach(async (p: Partial<PluginCallbacks>) => p[key]?.(params, ...args))
 
   return {
-    async start(man: ComponentManager) {
-      await Promise.all(plugins.map(v => v.start?.(man)))
+    async onStart(man: ComponentManager) {
+      await Promise.all(plugins.map(v => v.onStart?.(man)))
     },
-    async parse(params: PluginParseParams) {
-      for (const p of plugins) await p.parse?.(params)
+    async onParse(params: PluginParseParams) {
+      for (const p of plugins) await p.onParse?.(params)
     },
-    async define(params: PluginDefineParams) {
-      for (const p of plugins) await p.define?.(params)
+    async onDefine(params: PluginDefineParams) {
+      for (const p of plugins) await p.onDefine?.(params)
     },
-    construct(params: PluginConstructParams): void {
-      plugins.forEach(p => p.construct?.(params))
+    onConstruct(params: PluginConstructParams): void {
+      plugins.forEach(p => p.onConstruct?.(params))
     },
 
     [ATTRIBUTE_CHANGED]: run(ATTRIBUTE_CHANGED),

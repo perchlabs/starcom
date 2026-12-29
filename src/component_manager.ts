@@ -142,7 +142,7 @@ export default async (pluginsRaw: Plugin[]) => {
   if (document.readyState === 'loading') {
     await new Promise(resolve => listen(document, 'DOMContentLoaded', resolve))
   }
-  plugins.start(man)
+  plugins.onStart(man)
 }
 
 const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
@@ -171,7 +171,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   // Copy the fragment so that the original version will be available for printing.
   const frag = cloneTemplateContent(tpl)
 
-  await plugins.parse({man, def, frag})
+  await plugins.onParse({man, def, frag})
 
   const script = frag.querySelector('script')
   script?.remove()
@@ -246,7 +246,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     constructor() {
       super()
 
-      plugins.construct(this.#pluginParams)
+      plugins.onConstruct(this.#pluginParams)
     }
 
     async [ATTRIBUTE_CHANGED](...args: Parameters<AttributeChangedCallback>) {
@@ -309,7 +309,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     }
   }
 
-  await plugins.define({man, Com, Raw, frag, exports, params})
+  await plugins.onDefine({man, Com, Raw, frag, exports, params})
   customElements.define(name, Com, {
     extends: options.extends,
   })

@@ -18,7 +18,7 @@ import {
 } from './common.ts'
 
 export default {
-  async start(man: ComponentManager) {
+  async onStart(man: ComponentManager) {
     // Watch first, so that a template which is added while the others are processed is not missed.
     observeMutations(document, el =>
       processTemplates(man,
@@ -31,7 +31,7 @@ export default {
     await processTemplates(man, queryForTemplates(document))
   },
 
-  async parse({man, def, frag}: PluginParseParams) {
+  async onParse({man, def, frag}: PluginParseParams) {
     await processTemplates(man, queryForTemplates(frag), def)
   },
 } as Plugin

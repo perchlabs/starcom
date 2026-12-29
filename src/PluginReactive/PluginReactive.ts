@@ -64,7 +64,7 @@ const CONTEXT_KEY = Symbol()
 const CONNECTION_KEY = Symbol()
 
 export default {
-  async define({Com, Raw, params}: PluginDefineParams) {
+  async onDefine({Com, Raw, params}: PluginDefineParams) {
     const Upgrade = Com as UpgradeComponentConstructor
     const proto = Upgrade.prototype
     const rawProto = Raw.prototype

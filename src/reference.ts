@@ -49,17 +49,17 @@ export type PluginCallbacks = {
 }
 
 export interface Plugin extends Partial<PluginCallbacks> {
-  start?: PluginStart
-  parse?: PluginParse
-  define?: PluginDefine
-  construct?: PluginConstruct
+  onStart?: PluginStart
+  onParse?: PluginParse
+  onDefine?: PluginDefine
+  onConstruct?: PluginConstruct
 }
 
 export interface PluginManager extends PluginCallbacks {
-  start: PluginStart
-  parse: PluginParse
-  define: PluginDefine
-  construct: PluginConstruct
+  onStart: PluginStart
+  onParse: PluginParse
+  onDefine: PluginDefine
+  onConstruct: PluginConstruct
 }
 
 export interface ComponentManager {
