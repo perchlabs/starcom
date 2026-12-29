@@ -10,11 +10,12 @@ export type ComputedFunction = () => any
 // An element whose properties are read and written by their name.
 export type PropertyElement = Element & Record<string, unknown>
 
-// The parameters of a component by the name of their attribute.
+// The props of a component by the name of their attribute.  A prop is what a `$name` on a `<param>` becomes: a property
+// of the element, an attribute and a variable in one.
 export type PropDefs = Record<string, PropDef>
 export type PropDef = [
   camel: string,
-  // Turns a value which is passed in, or the text of an attribute, into the value of the parameter.
+  // Turns a value which is passed in, or the text of an attribute, into the value of the prop.
   convert: (v: any) => any,
   isReflected: boolean,
   // The text which the attribute has for a value, or null when it has no attribute.

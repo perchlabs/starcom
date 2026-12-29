@@ -17,9 +17,9 @@ export const swapForAnchor = (el: Element) => {
   return anchor
 }
 
-// Keep the value of a parameter on an element which is not a connected component yet.  The component takes it
+// Keep the value of a prop on an element which is not a connected component yet.  The component takes it
 // when it connects.  Defined instead of assigned, so that a setter such as the one of `title` does not run.
-export const setEarly = (el: Element, camel: string, value: unknown) => {
+export const setBeforeConnect = (el: Element, camel: string, value: unknown) => {
   ObjectDefineProperty(el, camel, {
     value,
     configurable: true,

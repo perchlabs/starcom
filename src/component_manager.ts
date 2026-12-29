@@ -49,7 +49,7 @@ import plugMan from './plugin_manager.ts'
 const AUTO_NAME_PREFIX = 'starcom'
 
 // The URL of a base, or of the page without one.  An element is told apart by its type, because it can have a
-// `path` parameter.
+// `path` prop.
 const baseURL = (base: ComponentBase = document.baseURI) =>
   isString(base) ? base : (isElement(base as Node) ? (base as WebComponent).constructor.def : base as ComponentDef).path
 

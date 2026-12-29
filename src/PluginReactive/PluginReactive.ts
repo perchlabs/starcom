@@ -46,8 +46,8 @@ import {
   ObjectCreate,
 } from '../common.ts'
 import { makeContext } from './context.ts'
-import { setEarly } from './utils.ts'
-import { params, setParams } from './params.ts'
+import { setBeforeConnect } from './utils.ts'
+import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
 import { fetchHelpers } from './request.ts'
 import { walkChildren } from './walk.ts'
@@ -78,8 +78,8 @@ export default {
       }
     })
 
-    const propDefs = parseParams(params)
-    setParams(Com.def.name, propDefs)
+    const propDefs = takeProps(params)
+    registerProps(Com.def.name, propDefs)
     Upgrade[FunctionsIndex] = funcs
 
     // A name may be in it twice, because the browser only checks if it contains the name.
@@ -104,7 +104,7 @@ export default {
             // Not connected yet, so keep it for `makeContextData`.
             // This allows programmatic creation of elements with assigned attributes
             // before they're connected, which would otherwise be ignored.
-            setEarly(this, camel, value)
+            setBeforeConnect(this, camel, value)
           }
         },
       })
@@ -126,7 +126,7 @@ export default {
   ) {
     const data = el[DataIndex]
     // The component class may also observe attributes which are not a `<param>`.
-    const def = params[Com.def.name][kebab]
+    const def = propsByComponent[Com.def.name][kebab]
 
     if (data && def) {
       const [camel, convert, , toText] = def
@@ -151,7 +151,7 @@ export default {
         $effect(fn: EffectFunc) { el[ConnectionIndex].effect(fn, '$effect') }
       })
       walkChildren(ctx, content)
-      ObjectEntriesEach(params[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
+      ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
           ctx.effect(() => writeAttr(el, kebab, toText(ctx.data[camel])), kebab)
         }
@@ -166,7 +166,9 @@ export default {
   },
 } as Plugin
 
-const parseParams = (params: ComponentParams): PropDefs => {
+// Take the props out of the params of a component, which are all the directives on its `<param>` elements.  What is
+// left is for other plugins.
+const takeProps = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
@@ -218,7 +220,7 @@ const makeContextData = (
   el: UpgradeComponent,
 ) => {
   const data: DataRecord = {...funcs}
-  ObjectEntriesEach(params[def.name], ([kebab, [camel, convert]]) => {
+  ObjectEntriesEach(propsByComponent[def.name], ([kebab, [camel, convert]]) => {
     // A property which was set before now is on the element itself, where it hides the one of the class.  It
     // wins over the attribute.
     data[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
