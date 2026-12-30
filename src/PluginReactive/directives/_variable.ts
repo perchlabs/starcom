@@ -5,7 +5,7 @@ import { addVar } from '../variable.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
 // `$name` declares a variable.  Without a name it sets the default store value, which `%` prints.
-export const _data = {
+export const _variable = {
   ops: '$',
   prepare: (ctx, _el, dir) => {
     const [exp, mods, , camel] = dir

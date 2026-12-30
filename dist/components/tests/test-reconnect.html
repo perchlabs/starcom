@@ -1,6 +1,6 @@
 <!--
-  A component which is removed and put back later keeps its data and its elements.  Its effects stop while
-  it is away.  When it is back they start again, and only run if their data has changed or if they had a cleanup.
+  A component which is removed and put back later keeps its variables and its elements.  Its effects stop while
+  it is away.  When it is back they start again, and only run if their variables have changed or if they had a cleanup.
 -->
 <template *com="test-reconnect-child">
   <param $count.int=0>
@@ -199,7 +199,7 @@
     await wait()
     const quick = el.$data.log.slice(before).join() === 'stop,run 8'
 
-    // Another component changes the shared data while this one is away.
+    // Another component changes the shared variable while this one is away.
     const other = make()
     place.append(other)
     el.remove()
@@ -263,7 +263,7 @@
       ['Removing a component stops its effects and runs their cleanup', cleaned],
       ['Nothing runs while it is away', still],
       ['Changes from that time show when it is back', catchUp],
-      ['Its data, elements and typed text are still there', state],
+      ['Its variables, elements and typed text are still there', state],
       ['A component inside keeps a prop which it changed itself', child],
       ['An element of *use is still the same one', dynamic],
       ['A pipe does not repeat a message', piped],
@@ -271,13 +271,13 @@
       ['A *post is not sent again', requested],
       ['Components inside a *post and %% keep their state', insideKept],
       ['() and ().once do not run again without a change', unchanged],
-      ['Data which changed in place, and only that, runs its effects', inPlace],
+      ['A variable which changed in place, and only that, runs its effects', inPlace],
       ['A request which was on its way is not sent again, and its result works', inFlight],
       ['Buttons, rows, pipes and props still work', works],
       ['$effect in connectedCallback does not run twice', effects],
       ['An *if which was closed in the meantime is gone', closed],
       ['It can be put back straight away', quick],
-      ['Shared data is up to date again', shared],
+      ['A shared variable is up to date again', shared],
       ['A component which is removed at once starts when it is back', first],
       ['A change which was still waiting when it was removed shows when it is back', waiting],
       ['An effect which removes its own component stops', selfRemoved],
