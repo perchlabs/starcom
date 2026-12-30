@@ -57,7 +57,7 @@ export const createElement = document.createElement.bind(document)
 export const createComponent = (name: string) => {
   const el = new (customElements.get(name)!)
   if (el.localName !== name) {
-    el.setAttribute('is', name)
+    setAttr(el, 'is', name)
   }
   return el
 }
@@ -86,6 +86,8 @@ export const prefixRegExp = (prefixes: string[]) =>
 export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
 
 export const getAttr = (el: Element, name: string) => el.getAttribute(name)
+export const setAttr = (el: Element, name: string, value: string) => el.setAttribute(name, value)
+export const removeAttr = (el: Element, name: string) => el.removeAttribute(name)
 
 // The text of a value in an attribute, or null when it has none.  False, null and undefined have none.  Other
 // values do, including 0 and ''.
@@ -95,20 +97,27 @@ export const toAttrText = (value: unknown) =>
 export const writeAttr = (el: Element, name: string, value: unknown) => {
   const text = toAttrText(value)
   if (text === null) {
-    el.removeAttribute(name)
+    removeAttr(el, name)
   } else {
-    el.setAttribute(name, text)
+    setAttr(el, name, text)
   }
 }
 
 export const pullAttr = (el: Element, name: string) => {
   let val = getAttr(el, name)
   if (val != null) {
-    el.removeAttribute(name)
+    removeAttr(el, name)
     val = val.trim()
   }
   return val
 }
+
+export const listen = (
+  target: EventTarget,
+  name: string,
+  fn: (event: any) => unknown,
+  options?: AddEventListenerOptions,
+) => target.addEventListener(name, fn, options)
 
 export const attributeEntries = (el: Element): [k: string, v: string][] =>
   ArrayFrom(el.attributes, ({name, value}) => [name, value])

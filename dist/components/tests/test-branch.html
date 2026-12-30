@@ -1,0 +1,71 @@
+<!--
+  A branch directive, such as `*if`, replaces its element.  An element can have several, which always run in the same
+  order.
+-->
+<template *com="test-branch-parts">
+  <meta $on=false $list="['a', 'b']">
+
+  <!-- The order in which they are written does not matter. -->
+  <p class="each"><b *await="item" *then="value" %value *each="item in list"></b></p>
+  <p class="if-each"><b *each="item in list" %item *if="on"></b></p>
+
+  <!-- Modifiers which a directive does not have are ignored. -->
+  <p class="mod"><b *if.any="on">yes</b></p>
+  <p class="mod-each"><b *each.any.other(1)="item in list" %item></b></p>
+  <p class="mod-then"><b *await.any="1">pending</b><b *then.any="n" %n></b></p>
+  <p class="mod-template"><template *if="true" *each.any="item in list"><i %item></i></template></p>
+  <p class="mod-else"><b *if="on">if</b><b *else.any>else</b></p>
+  <p class="mod-chain"><b *if="on">if</b><b *else-if.any="!list">1</b><b *else-if.any.other(1)="list">2</b><b *else.any>else</b></p>
+  <p class="mod-else-template"><template *if="on">if</template><template *else.any>else</template></p>
+
+  <!-- Without a condition, `*else-if` is the same as `*else`.  The value of an `*else` is ignored, and logs a warning. -->
+  <p class="else-empty"><b *if="on">if</b><b *else-if>else</b></p>
+  <p class="else-value"><b *if="on">if</b><b *else="false">else</b></p>
+
+  <!-- These are not used by anything, and each logs a warning. -->
+  <p class="unknown"><b *iff="on">shown</b><b *then="n">stray</b></p>
+</template>
+
+<div class="place" hidden></div>
+<p>This test has nothing to try by hand.</p>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 200))
+
+  export async function run() {
+    const el = document.createElement('test-branch-parts')
+    this.$querySelector('.place').append(el)
+    await wait()
+    const has = (name, text) => el.$querySelector(`.${name}`).textContent.trim() === text
+
+    const noneYet = has('if-each', '')
+    const modOff = has('mod', '')
+    const eachFirst = has('each', 'ab')
+    const elseOff = has('mod-else', 'else') && has('mod-else-template', 'else')
+    const chainOff = has('mod-chain', '2')
+    const emptyOff = has('else-empty', 'else')
+    const valueOff = has('else-value', 'else')
+    el.$data.on = true
+    await wait()
+    const result = [
+      ['*if comes before *each, in any order', noneYet && has('if-each', 'ab')],
+      ['*each comes before *await, in any order', eachFirst],
+      ['*if and *each can have a modifier', modOff && has('mod', 'yes') && has('mod-each', 'ab')],
+      ['*await and *then can have a modifier', has('mod-then', '1')],
+      ['*else can have a modifier', elseOff && has('mod-else', 'if') && has('mod-else-template', 'if')],
+      ['*else-if can have a modifier', chainOff && has('mod-chain', 'if')],
+      ['*else-if without a condition is the same as *else', emptyOff && has('else-empty', 'if')],
+      ['The value of an *else is ignored', valueOff && has('else-value', 'if')],
+      ['A modifier also works on a <template>', has('mod-template', 'ab')],
+      ['An element with a directive which is not used is still shown', has('unknown', 'shownstray')],
+    ]
+    el.remove()
+    return result
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+</style>

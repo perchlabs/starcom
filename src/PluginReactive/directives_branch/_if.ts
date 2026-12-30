@@ -1,17 +1,23 @@
+import type { DirectiveDef } from '../../reference.ts'
+import { DIR_EXP, DIR_OP } from '../../reference.ts'
 import type {
   Context,
-  BranchDirectiveHandler,
+  BranchHandler,
   NextElement,
 } from '../reference.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
-import { pullAttr } from '../../common.ts'
+import { pullDir, warnValueIgnored } from '../../directive.ts'
+import { withOps } from '../directive_handlers.ts'
 
 type Branch = [
   el: Element,
-  exp: string | null
+  exp: string
 ]
 
-export const _if: BranchDirectiveHandler = (
+// `*else` or `*else-if`, with any modifiers.
+const reElse = /^\*else(-if)?(\.|$)/
+
+export const _if = withOps<BranchHandler>('*if', (
   ctxOuter,
   el,
   [exp],
@@ -20,18 +26,17 @@ export const _if: BranchDirectiveHandler = (
 
   // locate else branch
   let elseEl: NextElement
-  let elseExp: string | null
-  while (elseEl = nextWalkable(el)) {
-    elseExp = null
-    if (
-      pullAttr(elseEl, '*else') === '' ||
-      (elseExp = pullAttr(elseEl, '*else-if'))
-    ) {
-      elseEl.remove()
-      branches.push([elseEl, elseExp])
+  let elseDir: DirectiveDef | undefined
+  while ((elseEl = nextWalkable(el)) && (elseDir = pullDir(elseEl, reElse))) {
+    elseEl.remove()
+    // Only `*else-if` has a condition.
+    let elseExp = ''
+    if (elseDir[DIR_OP] === '*else') {
+      warnValueIgnored(elseDir)
     } else {
-      break
+      elseExp = elseDir[DIR_EXP]
     }
+    branches.push([elseEl, elseExp])
   }
 
   const next = nextWalkable(el)
@@ -51,4 +56,4 @@ export const _if: BranchDirectiveHandler = (
   })
 
   return next
-}
+})

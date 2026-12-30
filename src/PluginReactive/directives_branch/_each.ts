@@ -1,25 +1,25 @@
 import type {
   Context,
-  BranchDirectiveHandler,
+  BranchHandler,
   DataRecord,
 } from '../reference.ts'
-import { isObject, isArray, pullAttr, logWarn } from '../../common.ts'
+import { isObject, isArray, pullAttr } from '../../common.ts'
 import { swapForAnchor, nextWalkable } from '../utils.ts'
+import { withOps } from '../directive_handlers.ts'
 
 const forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/
 const forIteratorRE = /,([^,\}\]]*)(?:,([^,\}\]]*))?$/
 const stripParensRE = /^\(|\)$/g
 const destructureRE = /^[{[]\s*((?:[\w_$]+\s*,?\s*)+)[\]}]$/
 
-export const _each: BranchDirectiveHandler = (
+export const _each = withOps<BranchHandler>('*each', (
   ctxOuter,
   el,
   [exp],
 ) => {
   const inMatch = exp.match(forAliasRE)
   if (!inMatch) {
-    logWarn(`[*each] expression: ${exp}`)
-    return
+    throw `expression: ${exp}`
   }
 
   const sourceExp = inMatch[2].trim()
@@ -162,4 +162,4 @@ export const _each: BranchDirectiveHandler = (
   })
 
   return next
-}
+})

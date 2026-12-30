@@ -1,50 +1,50 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
-import { DIR_CAMEL, DIR_FULL } from '../../reference.ts'
+import { DIR_CAMEL } from '../../reference.ts'
 import {
   DEFAULT_KEY,
   TEXT_MOD_APPEND,
   TEXT_MOD_PREPEND,
 } from '../reference.ts'
 import {
-  attempt,
   createTemplate,
   isMetaElement,
   ObjectDefineProperty,
   removeBetween,
 } from '../../common.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
-import { printEffect, toText, warnValueIgnored } from '../print.ts'
+import { INVALID, warnValueIgnored } from '../../directive.ts'
+import { printEffect, toText } from '../print.ts'
+import { withOps } from '../directive_handlers.ts'
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
-export const _dataPipe: DirectiveHandler = (ctx, _el, dir) => {
+export const _dataPipe = withOps<PassiveHandler>('$|', (ctx, _el, dir) => {
   const camel = dir[DIR_CAMEL]
   warnValueIgnored(dir)
-  if (camel) {
-    const accessor = pipeAccessor(camel)
-    // This fails when the scope already has a variable of the same name.
-    attempt(() => ObjectDefineProperty(ctx.data, camel, {
-      get: accessor,
-      set: accessor,
-      enumerable: true,
-    }), dir[DIR_FULL])
+  if (!camel) {
+    throw INVALID
   }
-}
+  const accessor = pipeAccessor(camel)
+  // This fails when the scope already has a variable of the same name.
+  ObjectDefineProperty(ctx.data, camel, {
+    get: accessor,
+    set: accessor,
+    enumerable: true,
+  })
+})
 
 // `|name` sends the value of its expression to a pipe, or the default store value without one.
-export const _pipe: DirectiveHandler = (ctx, _el, dir) => {
-  const [exp, , mods] = dir
+export const _pipe = withOps<PassiveHandler>('|', (ctx, _el, dir) => {
+  const [exp, mods] = dir
   const [pipe, limit] = findPipe(ctx, dir)
-  if (pipe) {
-    printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
-  }
-}
+  printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
+})
 
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.
-const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, dir) => {
-  const [, , mods] = dir
+const pipePrintHandler = (isHTML: boolean): PassiveHandler => (ctx, el, dir) => {
+  const [, mods] = dir
   const start = new Text
   const end = new Text
   const isMeta = isMetaElement(el)
@@ -78,5 +78,12 @@ const pipePrintHandler = (isHTML: boolean): DirectiveHandler => (ctx, el, dir) =
   })
 }
 
-export const _pipeText = pipePrintHandler(false)
-export const _pipeHtml = pipePrintHandler(true)
+// Gives the content of an element its own context, because a message can replace the content while the element stays.
+// Tearing down `ctx.content` then stops the directives of the content, but not those of the element.  This must run
+// before the children are walked.
+const contentContext: PassiveHandler = ctx => {
+  ctx.content ??= ctx.scope()
+}
+
+export const _pipeText = withOps('|%', pipePrintHandler(false), contentContext)
+export const _pipeHtml = withOps('|%%', pipePrintHandler(true), contentContext)

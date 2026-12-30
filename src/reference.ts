@@ -32,15 +32,15 @@ export type FormDisabledCallback = (isDisabled: boolean) => CustomElementCallbac
 export type FormResetCallback = () => CustomElementCallbackReturn
 export type FormStateRestoreCallback = (state: string | File | FormData, reason: 'autocomplete' | 'restore') => CustomElementCallbackReturn
 
-// What each lifecycle callback receives from the browser.
+// The steps of a plugin for the lifecycle callbacks of a component, with what each one receives from the browser.
 export type PluginCallbackArgs = {
-  attributeChangedCallback: Parameters<AttributeChangedCallback>
-  connectedCallback: Parameters<ConnectedCallback>
-  disconnectedCallback: Parameters<DisconnectedCallback>
-  // formAssociatedCallback: Parameters<FormAssociatedCallback>
-  // formDisabledCallback: Parameters<FormDisabledCallback>
-  // formResetCallback: Parameters<FormResetCallback>
-  // formStateRestoreCallback: Parameters<FormStateRestoreCallback>
+  onAttributeChanged: Parameters<AttributeChangedCallback>
+  onConnected: Parameters<ConnectedCallback>
+  onDisconnected: Parameters<DisconnectedCallback>
+  // onFormAssociated: Parameters<FormAssociatedCallback>
+  // onFormDisabled: Parameters<FormDisabledCallback>
+  // onFormReset: Parameters<FormResetCallback>
+  // onFormStateRestore: Parameters<FormStateRestoreCallback>
 }
 export type PluginCallbackKey = keyof PluginCallbackArgs
 
@@ -49,17 +49,17 @@ export type PluginCallbacks = {
 }
 
 export interface Plugin extends Partial<PluginCallbacks> {
-  start?: PluginStart
-  parse?: PluginParse
-  define?: PluginDefine
-  construct?: PluginConstruct
+  onStart?: PluginStart
+  onParse?: PluginParse
+  onDefine?: PluginDefine
+  onConstruct?: PluginConstruct
 }
 
 export interface PluginManager extends PluginCallbacks {
-  start: PluginStart
-  parse: PluginParse
-  define: PluginDefine
-  construct: PluginConstruct
+  onStart: PluginStart
+  onParse: PluginParse
+  onDefine: PluginDefine
+  onConstruct: PluginConstruct
 }
 
 export interface ComponentManager {
@@ -103,23 +103,25 @@ export type ComponentParams = Set<DirectiveDef>
 // The modifiers of a directive and their values.  A modifier without a value is `undefined`, so test for one with `in`.
 export type DirectiveMods = {[mod: string]: string | undefined}
 
-// Ordered by how often each field is read, so that destructuring needs few holes.
-export type DirectiveDef = [
+// Ordered by which fields are read together, so that destructuring needs few holes.
+type DirectiveFields<Name> = [
   exp: string,
-  camel: string | undefined,
   mods: DirectiveMods,
-  op: string,
-  kebab: string | undefined,
   full: string,
+  camel: Name,
+  kebab: Name,
+  op: string,
 ]
+// `camel` and `kebab` are the same name, so a directive has both or neither.  A check of one is enough for both.
+export type DirectiveDef = DirectiveFields<string> | DirectiveFields<undefined>
 
 // Indexes into a DirectiveDef tuple.  esbuild inlines these, so they cost nothing in the bundle.
 export const DIR_EXP = 0
-export const DIR_CAMEL = 1
-export const DIR_MODS = 2
-export const DIR_OP = 3
+export const DIR_MODS = 1
+export const DIR_FULL = 2
+export const DIR_CAMEL = 3
 export const DIR_KEBAB = 4
-export const DIR_FULL = 5
+export const DIR_OP = 5
 
 export interface RawComponent extends HTMLElement {
   attributeChangedCallback?(...args: Parameters<AttributeChangedCallback>): CustomElementCallbackReturn
@@ -167,16 +169,6 @@ export const FORM_DISABLED = 'formDisabledCallback'
 export const FORM_RESET = 'formResetCallback'
 export const FORM_STATE_RESTORE = 'formStateRestoreCallback'
 
-// export const CUSTOM_CALLBACKS = [
-//   ATTRIBUTE_CHANGED,
-//   CONNECTED,
-//   DISCONNECTED,
-//   FORM_ASSOCIATED,
-//   FORM_DISABLED,
-//   FORM_RESET,
-//   FORM_STATE_RESTORE,
-// ]
-// export const CUSTOM_CALLBACKS_SET = new Set(CUSTOM_CALLBACKS)
 
 export const STATIC_FORM_ASSOCIATED = 'formAssociated'
 export const STATIC_OBSERVED_ATTRIBUTES = 'observedAttributes'

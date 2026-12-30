@@ -1,27 +1,23 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import {
   createElement,
   isMetaElement,
 } from '../../common.ts'
+import { INVALID } from '../../directive.ts'
+import { withOps } from '../directive_handlers.ts'
 
-export const _cssprop: DirectiveHandler = (
+export const _cssprop = withOps<PassiveHandler>('--', (
   ctx,
   el,
-  [
-    exp,
-    camel,
-    mods,
-    ,
-    kebab,
-  ],
+  [exp, mods, , camel, kebab],
 ) => {
   if (!kebab) {
-    return
+    throw INVALID
   }
 
-  const expOrName = exp || camel!
+  const expOrName = exp || camel
   const cssName = `--${kebab}`
 
   let style: HTMLStyleElement
@@ -63,4 +59,4 @@ export const _cssprop: DirectiveHandler = (
       (el as HTMLElement).style.setProperty(cssName, value)
     }
   })
-}
+})

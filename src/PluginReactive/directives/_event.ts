@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import {
   MOD_ONCE,
@@ -13,15 +13,16 @@ import {
   MOD_KEY,
   MOD_HOLD,
 } from '../reference.ts'
-import { isArray, isFunction, isMetaElement, logWarn, toMs } from '../../common.ts'
-import { getModValues } from '../../directive.ts'
+import { isArray, isFunction, isMetaElement, listen, logWarn, toMs } from '../../common.ts'
+import { getModValues, INVALID } from '../../directive.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
 import { trigger } from '../store.ts'
+import { withOps } from '../directive_handlers.ts'
 
 type EventHandler = ($event: any) => any
 
-export const OP_EVENT_PIPE = '|@'
+const OP_EVENT_PIPE = '|@'
 
 // The name of the pressed key as `.key` has it, which is in lower case as attribute names are.
 // A browser which fills in a form can send a key event without a key.
@@ -30,15 +31,15 @@ const keyName = ({key}: KeyboardEvent) => key === ' ' ? 'space' : key?.toLowerCa
 // `@name` handles an event of its element, and `|@name` handles the messages of a pipe.  On a `<meta>`,
 // which is not in the page, `@name` handles an event of its container, which is the component itself at the top level.
 // With `.window` it handles an event of the window, and with `.outside` one which did not come through its element.
-export const _event: DirectiveHandler = (
+export const _event = withOps<PassiveHandler>(['@', OP_EVENT_PIPE], (
   ctx,
   el,
   dir,
 ) => {
-  const [exp, , mods, op, kebab, full] = dir
+  const [exp, mods, full, , kebab, op] = dir
   const isPipe = op === OP_EVENT_PIPE
   if (!kebab) {
-    return
+    throw INVALID
   }
 
   const evalExp = () => ctx.eval(toSimpleOrFunctionExp(exp, isPipe ? '$msg' : '$event'))
@@ -59,8 +60,7 @@ export const _event: DirectiveHandler = (
   }
 
   if (!isFunction(handler)) {
-    logWarn(`[${full}] not a function: ${exp}`)
-    return
+    throw `not a function: ${exp}`
   }
 
   const run = handler.bind(el)
@@ -137,12 +137,12 @@ export const _event: DirectiveHandler = (
       if (isOutside) {
         // The window comes first.  An event which is already past it is ignored, such as the click which has just
         // opened a menu.
-        window.addEventListener(kebab, event => outsideEvents.add(event), {signal, capture: true})
-        target.addEventListener(kebab, event => outsideEvents.delete(event), {signal, capture: true})
+        listen(window, kebab, event => outsideEvents.add(event), {signal, capture: true})
+        listen(target, kebab, event => outsideEvents.delete(event), {signal, capture: true})
       }
-      (isOutside || MOD_WINDOW in mods ? window : target).addEventListener(kebab, onEvent, {signal})
+      listen(isOutside || MOD_WINDOW in mods ? window : target, kebab, onEvent, {signal})
       return () => controller.abort()
     })
   }
   ctx.onTeardown(() => clearTimeout(timer))
-}
+})

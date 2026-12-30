@@ -1,5 +1,5 @@
 import type {
-  BranchDirectiveHandler,
+  BranchHandler,
   Context,
 } from '../reference.ts'
 import type { ComponentIdentity } from '../../reference.ts'
@@ -9,9 +9,10 @@ import {
   cloneTemplateContent,
   createComponent,
   isTemplateElement,
-  logWarn,
+  setAttr,
 } from '../../common.ts'
 import { walk } from '../walk.ts'
+import { withOps } from '../directive_handlers.ts'
 
 // Load the component of a name or a URL, and give its name once the browser knows it.  Gives nothing for an empty
 // value, or for one which cannot be resolved, which is logged.
@@ -29,18 +30,16 @@ const load = async ({man, host}: Context, ref: string): Promise<string | undefin
   }
 }
 
-export const _use: BranchDirectiveHandler = (
+export const _use = withOps<BranchHandler>('*use', (
   ctx,
   el,
   [exp],
 ) => {
   if (!exp) {
-    logWarn(`[*use] empty expression`)
-    return
+    throw 'empty expression'
   }
   if (!isTemplateElement(el)) {
-    logWarn(`[*use] not a template`)
-    return
+    throw 'not a template'
   }
 
   let current: Element | undefined
@@ -60,7 +59,7 @@ export const _use: BranchDirectiveHandler = (
 
       if (name) {
         const next = current = createComponent(name)
-        attributeEntries(el).forEach(e => next.setAttribute(...e))
+        attributeEntries(el).forEach(e => setAttr(next, ...e))
         next.append(cloneTemplateContent(el))
         currentCtx = ctx.scope()
         walk(currentCtx, next)
@@ -69,4 +68,4 @@ export const _use: BranchDirectiveHandler = (
     }
   })
   ctx.onTeardown(() => latestRun = undefined)
-}
+})

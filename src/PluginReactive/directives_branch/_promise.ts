@@ -1,7 +1,7 @@
 import type {
   Context,
   DataRecord,
-  BranchDirectiveHandler,
+  BranchHandler,
   NextElement,
 } from '../reference.ts'
 import {
@@ -9,16 +9,17 @@ import {
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
-import { consumeDirectives, makeHandlerSet } from '../directive_handlers.ts'
+import { consumeDirectives, withOps } from '../directive_handlers.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
   isUrlPath,
   prefixRegExp,
+  removeAttr,
+  setAttr,
   isPromisePending,
   attempt,
   logError,
-  logWarn,
 } from '../../common.ts'
 import {
   getDirectives,
@@ -26,7 +27,7 @@ import {
 } from '../../directive.ts'
 
 const OP_AWAIT = '*await'
-export const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]
+const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
 const enum Block {
@@ -43,18 +44,18 @@ type BlockSpec = [
 // Indexed by `Block`.
 type BlockSpecs = [pending: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
 
-// The directive which marks each result block, indexed by `Block`.  The pending block has none.
-const blockOps = ['', '*then', '*catch']
+// What finds the directive of each result block, with any modifiers.
+const blockFilters = {
+  [Block.Then]: /^\*then\b/,
+  [Block.Catch]: /^\*catch\b/,
+}
 
 const rePromise = prefixRegExp(promiseOps)
-
-// What a promise directive needs before it runs.
-const settingHandlers = makeHandlerSet({'+': _setting})
 
 // Everything which prints or sends the result.  `|@name` does neither, because it handles messages.
 const rePrint = /^(%|\|(?!@))/
 
-export const _promise: BranchDirectiveHandler = (
+export const _promise = withOps<BranchHandler>(promiseOps, (
   ctxParent,
   el,
   dir,
@@ -63,8 +64,7 @@ export const _promise: BranchDirectiveHandler = (
   const op = dir[DIR_OP]
 
   if (!exp) {
-    logWarn(`[${op}] empty expression`)
-    return
+    throw 'empty expression'
   }
   let ctx: Context | undefined
   let nextEl: NextElement = el
@@ -73,12 +73,12 @@ export const _promise: BranchDirectiveHandler = (
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
   // Remove promise initiators.
-  getDirectives(el, rePromise).forEach(promiseDir => el.removeAttribute(promiseDir[DIR_FULL]))
+  getDirectives(el, rePromise).forEach(promiseDir => removeAttr(el, promiseDir[DIR_FULL]))
   const blocks: BlockSpecs = [[el, exp]]
 
   // The fetch settings on the element are for its own request, and for the content of every block.
   const ctxOuter = ctxParent.scope()
-  consumeDirectives(ctxOuter, el, settingHandlers)
+  consumeDirectives(ctxOuter, el, _setting)
   ctxOuter.label = dir[DIR_FULL]
 
   // Scanning stops for good at an element which starts its own promise directive.
@@ -91,7 +91,7 @@ export const _promise: BranchDirectiveHandler = (
       if (getDirectives(nextEl, rePromise).length) {
         done = true
       } else {
-        const blockDir = pullDir(nextEl, blockOps[key])
+        const blockDir = pullDir(nextEl, blockFilters[key])
         if (blockDir) {
           block = blocks[key] = [nextEl, blockDir[DIR_EXP]]
         }
@@ -117,7 +117,7 @@ export const _promise: BranchDirectiveHandler = (
     blocks[Block.Then] = [el, '']
     // A result which is sent to a pipe is printed by the listeners instead.  (The response body can only be read once.)
     if (!getDirectives(el, rePrint).length) {
-      el.setAttribute('%%', '')
+      setAttr(el, '%%', '')
     }
   }
   const hasSeparatePendingBlock = el !== blocks[Block.Then]?.[0] && el !== blocks[Block.Catch]?.[0]
@@ -193,4 +193,4 @@ export const _promise: BranchDirectiveHandler = (
   })
 
   return nextEl
-}
+})

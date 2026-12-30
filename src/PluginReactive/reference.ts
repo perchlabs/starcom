@@ -34,7 +34,7 @@ export interface Context {
   // The directive being set up, as it was written.  Set before each handler is called.
   label?: string
 
-  // The context of the content of an element, only set by `_contentContext`.  It is torn down when the content
+  // The context of the content of an element, only set by `contentContext`.  It is torn down when the content
   // is replaced.
   content?: Context
   // Mark the start and end of the mounted content.
@@ -67,10 +67,10 @@ export type StoreAdderEntry = [key: string | symbol, val: any]
 
 export type NextElement = Element | undefined | void | null
 
-export type BranchDirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
+export type BranchHandler = (ctx: Context, el: Element, dir: DirectiveDef)
   => NextElement
 
-export type DirectiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
+export type PassiveHandler = (ctx: Context, el: Element, dir: DirectiveDef)
   => undefined | void | null
 
 

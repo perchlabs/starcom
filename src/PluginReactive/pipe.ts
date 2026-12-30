@@ -77,35 +77,32 @@ const createPipe = (name: string): PipeAccessor => {
 }
 
 // The pipe which a directive names and its `.expire` limit.  Like any variable, the pipe must have been
-// declared in a scope around the directive.
+// declared in a scope around the directive.  Throws when it has not been.
 export const findPipe = (
   ctx: Context,
-  [, camel, mods, , , full]: DirectiveDef,
-): [pipe?: Pipe, limit?: number] => {
-  const pipe = ctx.data[camel!]
-  if (pipe && pipe === pipes[camel!]?.()) {
+  [, mods, full, camel]: DirectiveDef,
+): [pipe: Pipe, limit?: number] => {
+  const pipe = camel && ctx.data[camel]
+  if (pipe && pipe === pipes[camel]?.()) {
     return [pipe, toLimit(MOD_EXPIRE in mods ? mods[MOD_EXPIRE] ?? '' : null, full)]
   }
-  logWarn(`[${full}] pipe not declared`)
-  return []
+  throw 'pipe not declared'
 }
 
 // Call `handler` with each message of the pipe which a directive names, while the component is in the page.
 // When it is put back, it only gets the kept messages which it has not had yet.
 export const pipeEffect = (ctx: Context, dir: DirectiveDef, handler: (value: any) => void) => {
-  const [, , mods, , , full] = dir
+  const [, mods, full] = dir
   const [pipe, limit] = findPipe(ctx, dir)
-  if (pipe) {
-    let last = 0
-    const receive: Receive = ([value, id]) => {
-      if (id > last) {
-        // With `.once` no later message is newer than this.
-        last = MOD_ONCE in mods ? Infinity : id
-        attempt(() => handler(value), full)
-      }
+  let last = 0
+  const receive: Receive = ([value, id]) => {
+    if (id > last) {
+      // With `.once` no later message is newer than this.
+      last = MOD_ONCE in mods ? Infinity : id
+      attempt(() => handler(value), full)
     }
-    ctx.effect(() => untracked(() => pipe.listen(receive, limit)))
   }
+  ctx.effect(() => untracked(() => pipe.listen(receive, limit)))
 }
 
 const toLimit = (expire: unknown, label: string) => {

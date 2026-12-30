@@ -40,6 +40,7 @@ import {
   reComponentPath,
   hashContent,
   camelToKebab,
+  listen,
   logError,
   logWarn,
 } from './common.ts'
@@ -139,29 +140,25 @@ export default async (pluginsRaw: Plugin[]) => {
   }
 
   if (document.readyState === 'loading') {
-    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve))
+    await new Promise(resolve => listen(document, 'DOMContentLoaded', resolve))
   }
-  plugins.start(man)
+  plugins.onStart(man)
 }
 
 const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
   const res = await fetch(path)
-  if (!res.ok) {
-    throwFetchError(path, `Status ${res.status}`)
-  }
-  if (!res.headers.get('Content-Type')?.startsWith('text/html')) {
-    throwFetchError(path, 'Content-Type is not text/html')
-  }
-  const text = await res.text()
-  if (/^\s*<!doctype/i.test(text)) {
-    throwFetchError(path, 'Content started with <!DOCTYPE')
+  let text = ''
+  // Why the file cannot be used, if so.  The content is only read when the rest is right.
+  const reason =
+    !res.ok ? `Status ${res.status}` :
+    !res.headers.get('Content-Type')?.startsWith('text/html') ? 'Content-Type is not text/html' :
+    /^\s*<!doctype/i.test(text = await res.text()) ? 'Content started with <!DOCTYPE' :
+    ''
+  if (reason) {
+    throw Error(`Component '${path}', ${reason}`)
   }
 
   return createTemplate(text)
-}
-
-const throwFetchError = (path: string, reason: string): never => {
-  throw Error(`Component '${path}', ${reason}`)
 }
 
 const defineComponent = async (man: ComponentManager, plugins: PluginManager, def: ComponentDef) => {
@@ -170,7 +167,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
   // Copy the fragment so that the original version will be available for printing.
   const frag = cloneTemplateContent(tpl)
 
-  await plugins.parse({man, def, frag})
+  await plugins.onParse({man, def, frag})
 
   const script = frag.querySelector('script')
   script?.remove()
@@ -204,7 +201,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   const options: Record<string, string | undefined> = {}
   for (const dir of params) {
-    const [exp, camel, , op] = dir
+    const [exp, , , camel, , op] = dir
 
     if (op === '+' && camel) {
       params.delete(dir)
@@ -245,18 +242,18 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     constructor() {
       super()
 
-      plugins.construct(this.#pluginParams)
+      plugins.onConstruct(this.#pluginParams)
     }
 
     async [ATTRIBUTE_CHANGED](...args: Parameters<AttributeChangedCallback>) {
-      plugins[ATTRIBUTE_CHANGED](this.#pluginParams, ...args)
+      plugins.onAttributeChanged(this.#pluginParams, ...args)
       await super[ATTRIBUTE_CHANGED]?.(...args)
     }
 
     async [CONNECTED]() {
       if (!this.#live) {
         this.#live = true
-        plugins[CONNECTED](this.#pluginParams)
+        plugins.onConnected(this.#pluginParams)
         // Add the content after the plugins have set up its directives.  Adding it connects the child
         // components, which then already have the values passed to them with `?`.  When the element is put
         // back after a removal, the content is already in place and this adds nothing.
@@ -272,28 +269,28 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     async [DISCONNECTED]() {
       if (!this.isConnected) {
         this.#live = false
-        plugins[DISCONNECTED](this.#pluginParams)
+        plugins.onDisconnected(this.#pluginParams)
         await super[DISCONNECTED]?.()
       }
     }
 
     // async [FORM_ASSOCIATED](...args: Parameters<FormAssociatedCallback>) {
-    //   plugins[FORM_ASSOCIATED](this.#pluginParams, ...args)
+    //   plugins.onFormAssociated(this.#pluginParams, ...args)
     //   await super[FORM_ASSOCIATED]?.(...args)
     // }
 
     // async [FORM_DISABLED](...args: Parameters<FormDisabledCallback>) {
-    //   plugins[FORM_DISABLED](this.#pluginParams, ...args)
+    //   plugins.onFormDisabled(this.#pluginParams, ...args)
     //   await super[FORM_DISABLED]?.(...args)
     // }
 
     // async [FORM_RESET]() {
-    //   plugins[FORM_RESET](this.#pluginParams)
+    //   plugins.onFormReset(this.#pluginParams)
     //   await super[FORM_RESET]?.()
     // }
 
     // async [FORM_STATE_RESTORE](...args: Parameters<FormStateRestoreCallback>) {
-    //   plugins[FORM_STATE_RESTORE](this.#pluginParams, ...args)
+    //   plugins.onFormStateRestore(this.#pluginParams, ...args)
     //   await super[FORM_STATE_RESTORE]?.(...args)
     // }
 
@@ -308,7 +305,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     }
   }
 
-  await plugins.define({man, Com, Raw, frag, exports, params})
+  await plugins.onDefine({man, Com, Raw, frag, exports, params})
   customElements.define(name, Com, {
     extends: options.extends,
   })

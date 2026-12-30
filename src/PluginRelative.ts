@@ -5,7 +5,7 @@ import type {
 import { queryAll } from './common.ts'
 
 export default {
-  async parse({
+  async onParse({
     frag,
     def: {path},
   }: PluginParseParams) {

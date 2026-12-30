@@ -1,13 +1,14 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import { MOD_ONCE } from '../reference.ts'
 import { DIR_EXP, DIR_MODS } from '../../reference.ts'
-import { isFunction, logWarn } from '../../common.ts'
+import { isFunction } from '../../common.ts'
 import { untracked } from '../store.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
+import { withOps } from '../directive_handlers.ts'
 
-export const _effect: DirectiveHandler = (
+export const _effect = withOps<PassiveHandler>('()', (
   ctx,
   _el,
   {
@@ -17,10 +18,9 @@ export const _effect: DirectiveHandler = (
 ) => {
   const func = ctx.eval(toSimpleOrFunctionExp(exp))
   if (!isFunction(func)) {
-    logWarn(`[()] not a function: ${exp}`)
-    return
+    throw `not a function: ${exp}`
   }
 
   // Nothing is tracked with `.once`, so it never reruns.
   ctx.effect(MOD_ONCE in mods ? () => untracked(func) : func)
-}
+})
