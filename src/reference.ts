@@ -1,4 +1,4 @@
-import type { DATA, INTERNALS, ROOT } from './helpers.ts'
+import type { DATA, ROOT } from './helpers.ts'
 
 export interface ComponentIdentity {
   readonly path: string,
@@ -21,6 +21,8 @@ export type PluginCallbackParams = {
   root: ShadowRoot,
   // A copy of the template content.  It becomes empty when it's added to root because its elements are transferred.
   content: DocumentFragment,
+  // What the component starts with: its functions, `root` and maybe `internals`.
+  vars: DataRecord,
 }
 
 type CustomElementCallbackReturn = void | Promise<void>
@@ -155,7 +157,6 @@ export interface WebComponent extends RawComponent {
   // The variables at the top of the component.
   readonly [DATA]: DataRecord
   readonly [ROOT]: ShadowRoot
-  readonly [INTERNALS]?: ElementInternals
   // The same for scripts, which a variable called `data` replaces.
   $data: DataRecord
   constructor: WebComponentConstructor

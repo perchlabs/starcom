@@ -17,11 +17,9 @@ import type {
   PropDefs,
 } from './reference.ts'
 import {
-  CONSTRUCTOR,
   STATIC_OBSERVED_ATTRIBUTES,
 } from '../reference.ts'
 import {
-  isFunction,
   ObjectAssign,
   ObjectKeys,
   ObjectEntriesEach,
@@ -40,18 +38,14 @@ import {
 } from '../store.ts'
 import {
   ObjectDefineProperty,
-  ObjectDescriptors,
   ObjectCreate,
 } from '../common.ts'
 import { makeContext } from './context.ts'
 import { setBeforeConnect } from './utils.ts'
 import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
-import { componentOf, DATA, helpers, INTERNALS, ROOT } from '../helpers.ts'
+import { componentOf, DATA, helpers } from '../helpers.ts'
 import { walkChildren } from './walk.ts'
-
-// Proto and constructor constants.
-const FUNCTIONS_KEY = Symbol()
 
 //////////////////////////
 // Instance constants.
@@ -68,23 +62,12 @@ ObjectAssign(helpers, {
 })
 
 export default {
-  async onDefine({Com, Raw, params}: PluginDefineParams) {
+  async onDefine({Com, params}: PluginDefineParams) {
     const Upgrade = Com as UpgradeComponentConstructor
     const proto = Upgrade.prototype
-    const rawProto = Raw.prototype
-
-    // From user custom prototype.
-    const funcs: FunctionRecord = {}
-    // Descriptors are used because reading a getter here would run it without an element.
-    ObjectEntriesEach(ObjectDescriptors(rawProto), ([k, {value}]) => {
-      if (k !== CONSTRUCTOR && isFunction(value)) {
-        funcs[k] = value
-      }
-    })
 
     const propDefs = takeProps(params)
     registerProps(Com.def.name, propDefs)
-    Upgrade[FUNCTIONS_KEY] = funcs
 
     // A name may be in it twice, because the browser only checks if it contains the name.
     Com[STATIC_OBSERVED_ATTRIBUTES] = Com[STATIC_OBSERVED_ATTRIBUTES].concat(ObjectKeys(propDefs))
@@ -135,13 +118,14 @@ export default {
     }
   },
 
-  onConnected({Com, el, content}: UpgradedPluginCallbackParams) {
+  onConnected(params: UpgradedPluginCallbackParams) {
+    const {Com, el, content} = params
     let ctx = el[CONTEXT_KEY]
     if (ctx) {
       // It was removed and put back.  The data and the elements are still there.
       ctx.updateEffects()
     } else {
-      ctx = makeContext(el, makeContextData(Com, el), el[DATA])
+      ctx = makeContext(el, makeContextData(params), el[DATA])
       el[CONTEXT_KEY] = ctx
       walkChildren(ctx, content)
       ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
@@ -215,22 +199,10 @@ const takeProps = (params: ComponentParams): PropDefs => {
   return propDefs
 }
 
-const makeContextData = (
-  {
-    [FUNCTIONS_KEY]: funcs,
-    def,
-  }: UpgradeComponentConstructor,
-  el: UpgradeComponent,
-) => {
-  const internals = el[INTERNALS]
-  // A function or a prop of the same name replaces the first two.
-  const data: DataRecord = {
-    root: el[ROOT],
-    // Only include internals if it's defined.
-    ...internals && {internals},
-    ...funcs,
-  }
-  ObjectEntriesEach(propsByComponent[def.name], ([kebab, [camel, convert]]) => {
+// The first variables of a component, with its props.  A prop replaces a function of the same name.
+const makeContextData = ({Com, el, vars}: UpgradedPluginCallbackParams) => {
+  const data = {...vars}
+  ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, convert]]) => {
     // A property which was set before now is on the element itself, where it hides the one of the class.  It
     // wins over the attribute.
     data[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
@@ -239,8 +211,6 @@ const makeContextData = (
   return data
 }
 
-type FunctionRecord = Record<string, (...args: any[]) => any>
-
 interface UpgradeComponent extends WebComponent {
   [CONTEXT_KEY]: Context
   [CONNECTION_KEY]: Context
@@ -248,7 +218,6 @@ interface UpgradeComponent extends WebComponent {
 
 interface UpgradeComponentConstructor extends WebComponentConstructor {
   new (...args: any[]): UpgradeComponent
-  [FUNCTIONS_KEY]: FunctionRecord
 }
 
 type UpgradedPluginCallbackParams = {
@@ -256,4 +225,5 @@ type UpgradedPluginCallbackParams = {
   el: UpgradeComponent
   root: ShadowRoot
   content: DocumentFragment
+  vars: DataRecord
 }

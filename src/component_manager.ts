@@ -24,6 +24,7 @@ import {
   ATTRIBUTE_CHANGED,
   CONNECTED,
   CONNECTED_MOVE,
+  CONSTRUCTOR,
   DISCONNECTED,
   // FORM_ASSOCIATED,
   // FORM_DISABLED,
@@ -35,6 +36,7 @@ import {
   ArrayFrom,
   createTemplate,
   isElement,
+  isFunction,
   isString,
   cloneTemplateContent,
   lowerNodeName,
@@ -47,8 +49,9 @@ import {
   ObjectAssign,
   ObjectEntriesEach,
   ObjectCreate,
+  ObjectDescriptors,
 } from './common.ts'
-import { DATA, helpers, HOST, INTERNALS, noData, ROOT } from './helpers.ts'
+import { DATA, helpers, HOST, noData, ROOT } from './helpers.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
 
@@ -233,6 +236,17 @@ const defineComponent = async (def: ComponentDef) => {
     delegatesFocus: 'delegatesFocus' in options,
   }
 
+  // What the script exports belongs to the class, as its own methods do.
+  ObjectAssign(Raw.prototype, exports)
+
+  // Read before the helpers are added.  Descriptors are used because reading a getter here would run it without an element.
+  const funcs: DataRecord = {}
+  ObjectEntriesEach(ObjectDescriptors(Raw.prototype), ([k, {value}]) => {
+    if (k !== CONSTRUCTOR && isFunction(value)) {
+      funcs[k] = value
+    }
+  })
+
   const Com = class extends Raw implements WebComponent {
     // Only a type, because TypeScript gives every class a plain `Function` here.  The brackets are needed, as
     // without them it would be the constructor method.
@@ -245,10 +259,15 @@ const defineComponent = async (def: ComponentDef) => {
     #live = false
     #content = frag.cloneNode(true) as DocumentFragment
     readonly [ROOT] = this.attachShadow(shadowRootOpts)
-    readonly [INTERNALS] = 'internals' in options ? this.attachInternals() : undefined
     // The variables at the top of the component.  They are only added once it connects.
     readonly [DATA]: DataRecord = ObjectCreate(noData, {[HOST]: {value: this}})
     $data = this[DATA]
+    // The first variables.  A function of the same name replaces the others.
+    #vars: DataRecord = {
+      root: this[ROOT],
+      ...'internals' in options && {internals: this.attachInternals()},
+      ...funcs,
+    }
 
     constructor() {
       super()
@@ -311,14 +330,13 @@ const defineComponent = async (def: ComponentDef) => {
         el: this,
         root: this[ROOT],
         content: this.#content,
+        vars: this.#vars,
       }
     }
   }
 
-  // What the script exports belongs to the class, as its own methods do.
-  ObjectAssign(Raw.prototype, exports)
   await plugins.onDefine({Com, Raw, frag, params})
-  // After the plugins have read the functions of the component, which can replace a helper.
+  // A function of the component can replace a helper.
   ObjectEntriesEach(helpers, ([name, fn]) => (Raw.prototype as DataRecord)[name] ??= fn)
   customElements.define(name, Com, {
     extends: options.extends,

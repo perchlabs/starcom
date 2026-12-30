@@ -5,11 +5,10 @@ import type { DataRecord, WebComponent } from './reference.ts'
 // scopes.  Plugins add theirs before the first component is defined.
 export const helpers: DataRecord = {}
 
-// What a component also has as `$data`, and as the variables `root` and `internals`.  Starcom only uses these, because
-// another variable of the same name replaces the public one.
+// What a component also has as `$data`, and as the variable `root`.  Starcom only uses these, because another variable of
+// the same name replaces the public one.
 export const DATA = Symbol()
 export const ROOT = Symbol()
-export const INTERNALS = Symbol()
 
 // Where the scopes of a component have its element.
 export const HOST = Symbol()
