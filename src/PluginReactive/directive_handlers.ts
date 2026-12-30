@@ -1,6 +1,6 @@
 import type { DirectiveDef } from '../reference.ts'
-import { DIR_FULL, DIR_OP } from '../reference.ts'
-import type { BranchHandler, Context, PassiveHandler } from './reference.ts'
+import { DIR_FULL } from '../reference.ts'
+import type { BranchHandler, Context, NextElement, PassiveHandler } from './reference.ts'
 import { attempt, prefixRegExp, removeAttr } from '../common.ts'
 import { getDirectives } from '../directive.ts'
 
@@ -25,26 +25,28 @@ export interface BranchDirective {
 export const byOp = <T extends PassiveDirective | BranchDirective>(directives: T[]): Record<string, T> =>
   Object.fromEntries(directives.flatMap(directive => [directive.ops].flat().map(op => [op, directive])))
 
-// Run the handler which `pick` gives for the op of each directive, if any.
-export const runDirectives = (
+// Run one step of a directive, if it has that step.  An error is logged, and does not stop the other directives.
+// Returns the next element from a branch directive, or nothing after an error, so that the walk goes on as usual.
+export const runDirective = (
   ctx: Context,
   el: Element,
-  dirs: DirectiveDef[],
-  pick: (op: string) => PassiveHandler | undefined,
-) => dirs.forEach(dir => {
-  const handler = pick(dir[DIR_OP])
+  dir: DirectiveDef,
+  handler: PassiveHandler | BranchHandler | undefined,
+  // Remove the attribute first, so that the directive does not run again when its element is mounted.
+  isRemoved?: boolean,
+): NextElement => {
+  const full = dir[DIR_FULL]
+  if (isRemoved) {
+    removeAttr(el, full)
+  }
   if (handler) {
     // Labels the current lifecycle for effect logging.
-    ctx.label = dir[DIR_FULL]
-    // An error in one directive is logged, and does not stop the others.
-    attempt(() => handler(ctx, el, dir), dir[DIR_FULL])
+    ctx.label = full
+    return attempt(() => handler(ctx, el, dir), full) as NextElement
   }
-})
-
-// For a branch directive which needs the directives of another handler first.  They are removed, so that they do not run
-// again when the element is mounted.
-export const consumeDirectives = (ctx: Context, el: Element, directive: PassiveDirective) => {
-  const dirs = getDirectives(el, prefixRegExp([directive.ops].flat()))
-  dirs.forEach(dir => removeAttr(el, dir[DIR_FULL]))
-  runDirectives(ctx, el, dirs, () => directive.prepare)
 }
+
+// For a branch directive which needs the directives of another handler first.
+export const consumeDirectives = (ctx: Context, el: Element, directive: PassiveDirective) =>
+  getDirectives(el, prefixRegExp([directive.ops].flat())).
+  forEach(dir => runDirective(ctx, el, dir, directive.prepare, true))

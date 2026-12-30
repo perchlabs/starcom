@@ -5,10 +5,10 @@ import type {
   ContextableNode,
   NextElement,
 } from './reference.ts'
-import { attempt, isMetaElement, ObjectKeys, removeAttr } from '../common.ts'
+import { isMetaElement, ObjectKeys } from '../common.ts'
 import { getDirectives, reDirective, warnInvalid } from '../directive.ts'
 import type { BranchDirective, PassiveDirective } from './directive_handlers.ts'
-import { byOp, runDirectives } from './directive_handlers.ts'
+import { byOp, runDirective } from './directive_handlers.ts'
 import { nextWalkable } from './utils.ts'
 // Branch Directives
 import { _if } from './directives_branch/_if.ts'
@@ -41,10 +41,7 @@ export const walk = (ctx: Context, el: Element): NextElement => {
   const dirs = getDirectives(el, reDirective)
   const branchDir = firstBranchDir(dirs)
   if (branchDir) {
-    removeAttr(el, branchDir[DIR_FULL])
-    ctx.label = branchDir[DIR_FULL]
-    // After an error the element stays as it is, and the walk goes on with the next one.
-    return attempt(() => branchHandlers[branchDir[DIR_OP]].run(ctx, el, branchDir), branchDir[DIR_FULL]) as NextElement
+    return runDirective(ctx, el, branchDir, branchHandlers[branchDir[DIR_OP]].run, true)
   }
 
   const isContainer = !isMetaElement(el)
@@ -53,11 +50,11 @@ export const walk = (ctx: Context, el: Element): NextElement => {
   }
 
   // This also sets up the data, so that the children can use it.
-  runDirectives(ctx, el, dirs, op => handlers[op]?.prepare)
+  dirs.forEach(dir => runDirective(ctx, el, dir, handlers[dir[DIR_OP]]?.prepare))
   if (isContainer) {
     walkChildren(ctx.content ?? ctx, el)
   }
-  runDirectives(ctx, el, dirs, op => handlers[op]?.run)
+  dirs.forEach(dir => runDirective(ctx, el, dir, handlers[dir[DIR_OP]]?.run))
 
   // A misspelled op, or one without its opener, such as a `*else`, `*else-if`, `*then` and `*catch`.
   dirs.forEach(({[DIR_OP]: op, [DIR_FULL]: full}) =>
