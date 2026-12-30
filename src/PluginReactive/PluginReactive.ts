@@ -88,7 +88,7 @@ export default {
               data[camel] = next
             }
           } else {
-            // Not connected yet, so keep it for `makeContextData`.
+            // Not connected yet, so keep it for `onConnected`.
             // This allows programmatic creation of elements with assigned props
             // before they're connected, which would otherwise be ignored.
             setBeforeConnect(this, camel, value)
@@ -118,17 +118,24 @@ export default {
     }
   },
 
-  onConnected(params: UpgradedPluginCallbackParams) {
-    const {Com, el, content} = params
+  onConnected({Com, el, content, vars}: UpgradedPluginCallbackParams) {
     let ctx = el[CONTEXT_KEY]
     if (ctx) {
       // It was removed and put back.  The data and the elements are still there.
       ctx.updateEffects()
     } else {
-      ctx = makeContext(el, makeContextData(params), el[DATA])
+      const props = propsByComponent[Com.def.name]
+      // A prop replaces a function of the same name.
+      ObjectEntriesEach(props, ([kebab, [camel, convert]]) => {
+        // A property which was set before now is on the element itself, where it hides the one of the class.  It
+        // wins over the attribute.
+        vars[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
+        delete (el as DataRecord)[camel]
+      })
+      ctx = makeContext(el, vars, el[DATA])
       el[CONTEXT_KEY] = ctx
       walkChildren(ctx, content)
-      ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
+      ObjectEntriesEach(props, ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
           ctx.effect(() => writeAttr(el, kebab, toText(ctx.data[camel])), kebab)
         }
@@ -197,18 +204,6 @@ const takeProps = (params: ComponentParams): PropDefs => {
   }
 
   return propDefs
-}
-
-// The first variables of a component, with its props.  A prop replaces a function of the same name.
-const makeContextData = ({Com, el, vars}: UpgradedPluginCallbackParams) => {
-  const data = {...vars}
-  ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, convert]]) => {
-    // A property which was set before now is on the element itself, where it hides the one of the class.  It
-    // wins over the attribute.
-    data[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
-    delete (el as DataRecord)[camel]
-  })
-  return data
 }
 
 interface UpgradeComponent extends WebComponent {
