@@ -76,11 +76,10 @@ export const makeContext = (
   const ctx: Context = {
     man,
     host,
-
+    data,
+    // Insertion Markers
     start,
     end,
-
-    data,
 
     scope(dataNew: DataRecord = {}) {
       const child = makeContext(

@@ -90,7 +90,6 @@ Element IDs are sandboxed via shadow dom.
 | [`?`](#props) | pass a value to a prop, a form field or an attribute (offers special case ?class and ?style) |
 | [`?@`](#two-way-binding) | prop or form field in both directions |
 | [`()`](#reactive-effect) | effect runner |
-| [`$\|`](#piping) | declare a pipe |
 | [`\|`](#piping) | send to a pipe |
 | [`\|%`](#piping)<br>[`\|%%`](#piping) | print the messages of a pipe as text / html |
 | [`\|@`](#piping) | handle the messages of a pipe |

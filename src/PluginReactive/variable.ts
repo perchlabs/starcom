@@ -50,9 +50,9 @@ const makeShared = (ctx: Context, camel: string | symbol, make: (sharedKey: stri
 
 const makePlain = ({host}: Context, value: any) => createSignal(isFunction(value) ? value.bind(host) : value)
 
-const makeStored = (mod: 'save' | 'cache'): MakeAccessor => (ctx, camel, value, mods) => {
+const makeStored: MakeAccessor = (ctx, camel, value, {save, cache}) => {
   const label = ctx.label!
-  const maxAge = mods[mod]?.[0]
+  const maxAge = (save ?? cache)?.[0]
   const limit = maxAge ? toMs(maxAge, label) : undefined
 
   return makeShared(ctx, camel, storageKey => {
@@ -74,7 +74,7 @@ const makeStored = (mod: 'save' | 'cache'): MakeAccessor => (ctx, camel, value, 
         localStorage.setItem(storageKey, JSON.stringify(signal()) ?? '')
         if (limit != null) {
           // The first run is not a change, so `.cache` keeps the time which was loaded.
-          localStorage.setItem(timeKey, `${mod === 'cache' && time || Date.now()}`)
+          localStorage.setItem(timeKey, `${cache && time || Date.now()}`)
           time = null
         }
       }, label)(true)
@@ -87,8 +87,8 @@ const makeStored = (mod: 'save' | 'cache'): MakeAccessor => (ctx, camel, value, 
 const kinds: Record<keyof VarMods, MakeAccessor> = {
   calc: ({label}, _camel, getter) => createComputed(getter, label),
   sync: (ctx, camel, value) => makeShared(ctx, camel, () => makePlain(ctx, value)),
-  save: makeStored('save'),
-  cache: makeStored('cache'),
+  save: makeStored,
+  cache: makeStored,
   pipe: (_ctx, camel) => pipeAccessor(toName(camel)),
 }
 const kindMods = ObjectKeys(kinds) as (keyof VarMods)[]
