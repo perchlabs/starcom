@@ -1,8 +1,12 @@
-import { MOD_ONCE } from '../reference.ts'
 import { isFunction } from '../../common.ts'
-import { untracked } from '../store.ts'
+import { untracked } from '../../store.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
+import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
+
+type EffectMods = {
+  once?: ModFlag
+}
 
 export const _effect = {
   ops: '()',
@@ -13,6 +17,6 @@ export const _effect = {
     }
 
     // Nothing is tracked with `.once`, so it never reruns.
-    ctx.effect(MOD_ONCE in mods ? () => untracked(func) : func)
+    ctx.effect(mods.once ? () => untracked(func) : func)
   },
-} satisfies PassiveDirective
+} satisfies PassiveDirective<EffectMods>

@@ -51,7 +51,6 @@
   const wait = () => new Promise(resolve => setTimeout(resolve, 100))
 
   export async function run() {
-    const {$data} = this
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
     const find = name => this.$querySelector(`.${name}`)
@@ -72,47 +71,47 @@
 
     await enter('name', 'Cid')
     check('Entering text sets the variable, and every field which uses it',
-      $data.name === 'Cid', shown().startsWith('Cid,'), find('same').value === 'Cid', find('plain').value === 'Cid')
+      this.$name === 'Cid', shown().startsWith('Cid,'), find('same').value === 'Cid', find('plain').value === 'Cid')
     await enter('plain', 'x')
-    check('With only `?` the variable stays the same', $data.name === 'Cid')
-    $data.name = 'Dee'
+    check('With only `?` the variable stays the same', this.$name === 'Cid')
+    this.$name = 'Dee'
     await wait()
     check('Setting the variable changes the fields', find('name').value === 'Dee', find('plain').value === 'Dee')
 
     await enter('age', '20.5')
     await enter('level', '30')
-    check('Number and range fields give a number', $data.age === 20.5, $data.level === 30)
+    check('Number and range fields give a number', this.$age === 20.5, this.$level === 30)
     await enter('age', '1.0')
-    check('A number which is still being typed is not rewritten', $data.age === 1, find('age').value === '1.0')
-    $data.age = 2
+    check('A number which is still being typed is not rewritten', this.$age === 1, find('age').value === '1.0')
+    this.$age = 2
     await wait()
     const changed = find('age').value === '2'
-    $data.age = 1
+    this.$age = 1
     await wait()
     check('It is when the variable is set by something else', changed, find('age').value === '1')
     await enter('age', '')
-    check('An empty number is null', $data.age === null, find('age').value === '')
+    check('An empty number is null', this.$age === null, find('age').value === '')
 
     const box = find('agree')
     box.click()
     await wait()
-    const on = $data.agree === true
+    const on = this.$agree === true
     box.click()
     await wait()
-    check('A checkbox sets true and false', on, $data.agree === false)
+    check('A checkbox sets true and false', on, this.$agree === false)
     await enter('color', 'blue')
     await enter('note', 'two')
-    check('A select and a textarea work too', $data.color === 'blue', $data.note === 'two')
+    check('A select and a textarea work too', this.$color === 'blue', this.$note === 'two')
 
     await enter('user', 'Eve')
     await enter('tag', 'y')
     check('A property of an object can be bound, and what shows it is updated',
-      $data.user.name === 'Eve', shown().endsWith('Eve,5'), find('tags').textContent === 'y')
+      this.$user.name === 'Eve', shown().endsWith('Eve,5'), find('tags').textContent === 'y')
     await enter('short', 'long')
-    check('The short form uses the variable with the name of the attribute', $data.value === 'long', find('value').textContent === 'long')
+    check('The short form uses the variable with the name of the attribute', this.$value === 'long', find('value').textContent === 'long')
 
     await enter('handler', 'three')
-    check('@input on the same field sees the new value', $data.note === 'three', find('seen').textContent === 'three')
+    check('@input on the same field sees the new value', this.$note === 'three', find('seen').textContent === 'three')
 
     const [first, second] = this.$querySelectorAll('.row')
     first.value = 'changed'
@@ -122,7 +121,7 @@
       this.$querySelectorAll('.row-text').map(el => el.textContent).join() === 'changed,row 2')
 
     check('On anything else it still sets the attribute',
-      find('wrong').getAttribute('title') === $data.name, find('wrong2').getAttribute('title') === $data.name)
+      find('wrong').getAttribute('title') === this.$name, find('wrong2').getAttribute('title') === this.$name)
 
     // Components
 
@@ -131,23 +130,23 @@
       await wait()
     }
     const total = find('total')
-    const first5 = total.count === 5 && $data.total === 5
+    const first5 = total.count === 5 && this.$total === 5
     await press('total')
     check('A change inside a component sets the variable, and every component which uses it',
-      first5, $data.total === 6, shown().endsWith(',6'), find('total2').count === 6, find('one-way').count === 6)
-    $data.total = 10
+      first5, this.$total === 6, shown().endsWith(',6'), find('total2').count === 6, find('one-way').count === 6)
+    this.$total = 10
     await wait()
     check('Setting the variable changes the components', total.count === 10, find('total2').count === 10)
     await press('one-way')
-    check('With only `?` a component does not change the variable', find('one-way').count === 11, $data.total === 10)
+    check('With only `?` a component does not change the variable', find('one-way').count === 11, this.$total === 10)
     check('A variable without a value gets the default',
-      $data.unset === 1, Array.isArray($data.made), $data.made === find('unset').list)
+      this.$unset === 1, Array.isArray(this.$made), this.$made === find('unset').list)
     check('The variable gets the converted value, and the same object',
-      $data.rounded === 7, $data.given === find('rounded').list)
+      this.$rounded === 7, this.$given === find('rounded').list)
     await press('rounded', 'i')
-    check('A new array inside the component is passed out', $data.given.join() === '0,1')
+    check('A new array inside the component is passed out', this.$given.join() === '0,1')
     await press('box')
-    check('A property of an object can be bound to a prop', $data.box.n === 4, find('box-text').textContent === '4')
+    check('A property of an object can be bound to a prop', this.$box.n === 4, find('box-text').textContent === '4')
 
     if (!customElements.get('test-bind-late')) {
       const template = document.createElement('template')
@@ -157,19 +156,19 @@
       await wait()
     }
     const late = this.$querySelector('test-bind-late')
-    const lateFirst = late.size === 4 && $data.later === 4
+    const lateFirst = late.size === 4 && this.$later === 4
     late.$querySelector('button').click()
     await wait()
-    check('A component which loads later is bound too, and does not reset the variable', lateFirst, $data.later === 5)
+    check('A component which loads later is bound too, and does not reset the variable', lateFirst, this.$later === 5)
 
     total.remove()
     await wait()
-    $data.total = 20
+    this.$total = 20
     await wait()
     find('fields').append(total)
     await wait()
     await press('total')
-    check('It still works after the component was removed and put back', total.count === 21, $data.total === 21)
+    check('It still works after the component was removed and put back', total.count === 21, this.$total === 21)
 
     return checks
   }

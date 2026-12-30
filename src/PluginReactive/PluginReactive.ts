@@ -5,17 +5,20 @@ import type {
   Plugin,
   PluginDefineParams,
   ComponentParams,
+  DataRecord,
+  DirectiveDef,
+  ModFlag,
   // AttributeChangedCallback,
   // ConnectedCallback,
   // DisconnectedCallback,
 } from '../reference.ts'
 import type {
   Context,
-  DataRecord,
   EffectFunc,
   PropDefs,
 } from './reference.ts'
 import {
+  CONSTRUCTOR,
   STATIC_OBSERVED_ATTRIBUTES,
 } from '../reference.ts'
 import {
@@ -23,7 +26,6 @@ import {
   ObjectAssign,
   ObjectKeys,
   ObjectEntriesEach,
-  isUserKey,
   logWarn,
   attempt,
   isString,
@@ -36,7 +38,7 @@ import {
   createSignal as $signal,
   trigger as $trigger,
   untracked,
-} from './store.ts'
+} from '../store.ts'
 import {
   ObjectDefineProperty,
   ObjectDescriptors,
@@ -46,7 +48,7 @@ import { makeContext } from './context.ts'
 import { setBeforeConnect } from './utils.ts'
 import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
-import { fetchHelpers } from './request.ts'
+import { componentOf, DATA, helpers, INTERNALS, ROOT } from '../helpers.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
@@ -55,10 +57,16 @@ const FUNCTIONS_KEY = Symbol()
 //////////////////////////
 // Instance constants.
 //////////////////////////
-const DATA_KEY = '$data'
 const CONTEXT_KEY = Symbol()
 // Of one connection, for `$effect`, because `connectedCallback` runs again when the element is put back.
 const CONNECTION_KEY = Symbol()
+
+ObjectAssign(helpers, {
+  $computed: <T>(fn: (prev?: T) => T) => createComputed(fn, '$computed'),
+  $signal,
+  $trigger,
+  $effect(fn: EffectFunc) { componentOf(this)[CONNECTION_KEY].effect(fn, '$effect') },
+})
 
 export default {
   async onDefine({Com, Raw, params}: PluginDefineParams) {
@@ -70,7 +78,7 @@ export default {
     const funcs: FunctionRecord = {}
     // Descriptors are used because reading a getter here would run it without an element.
     ObjectEntriesEach(ObjectDescriptors(rawProto), ([k, {value}]) => {
-      if (isUserKey(k) && isFunction(value)) {
+      if (k !== CONSTRUCTOR && isFunction(value)) {
         funcs[k] = value
       }
     })
@@ -85,11 +93,11 @@ export default {
     ObjectEntriesEach(propDefs, ([_kebab, [camel, convert]]) => {
       ObjectDefineProperty(proto, camel, {
         get() {
-          return this[DATA_KEY]?.[camel]
+          return this[DATA]?.[camel]
         },
         set(value) {
-          const data = this[DATA_KEY]
-          if (data) {
+          const data = this[DATA]
+          if (this[CONTEXT_KEY]) {
             const next = convert(value)
             // The same object again means that it was changed in place, which the signal does not notice.
             if (Object(next) === next && next === untracked(() => data[camel])) {
@@ -106,13 +114,6 @@ export default {
         },
       })
     })
-
-    ObjectAssign(proto, {
-      $computed: <T>(fn: (prev?: T) => T) => createComputed(fn, '$computed'),
-      $signal,
-      $trigger,
-      ...fetchHelpers,
-    })
   },
 
   onAttributeChanged(
@@ -121,11 +122,11 @@ export default {
     _oldValue: string | null,
     newValue: string | null,
   ) {
-    const data = el[DATA_KEY]
+    const data = el[DATA]
     // The component class may also observe attributes which do not belong to a prop.
     const def = propsByComponent[Com.def.name][kebab]
 
-    if (data && def) {
+    if (el[CONTEXT_KEY] && def) {
       const [camel, convert, , toText] = def
       // Nothing changes when the attribute already matches, as when `.reflect` has just written it.  Its text
       // must not replace the real value.
@@ -141,12 +142,8 @@ export default {
       // It was removed and put back.  The data and the elements are still there.
       ctx.updateEffects()
     } else {
-      ctx = makeContext(man, el, makeContextData(Com, el))
-      ObjectAssign(el, {
-        [CONTEXT_KEY]: ctx,
-        [DATA_KEY]: ctx.data,
-        $effect(fn: EffectFunc) { el[CONNECTION_KEY].effect(fn, '$effect') }
-      })
+      ctx = makeContext(man, el, makeContextData(Com, el), el[DATA])
+      el[CONTEXT_KEY] = ctx
       walkChildren(ctx, content)
       ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
@@ -163,13 +160,23 @@ export default {
   },
 } as Plugin
 
+// How the attribute of a prop is read.
+type PropMods = {
+  flag?: ModFlag
+  int?: ModFlag
+  num?: ModFlag
+  json?: ModFlag
+  // Also write the prop to its attribute.
+  reflect?: ModFlag
+}
+
 // Take the props out of the params of a component, which are all the directives on its `<param>` elements.  What is
 // left is for other plugins.
 const takeProps = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
-    const [exp, mods, full, camel, kebab, op] = dir
+    const [exp, mods, full, camel, kebab, op]: DirectiveDef<PropMods> = dir
 
     if (op === '$' && kebab) {
       params.delete(dir)
@@ -177,10 +184,10 @@ const takeProps = (params: ComponentParams): PropDefs => {
       // A default cannot use the data or the functions of the component.  It is evaluated each time, so that
       // instances do not share one array or object.
       const getDefault = () => exp ? evaluate(exp) : ''
-      const isJson = 'json' in mods
+      const isJson = mods.json
       let convert: (v: any) => any
 
-      if ('flag' in mods) {
+      if (mods.flag) {
         if (exp) {
           logWarn(`<param> [${full}] flag default not allowed.`)
         }
@@ -192,15 +199,15 @@ const takeProps = (params: ComponentParams): PropDefs => {
         const parse = (v: any) => isJson && isString(v) ? attempt(() => JSON.parse(v), full) : v
         const toValue = (v: any) => parse(v) ?? getDefault()
         const toNumber = (v: any) => Number(toValue(v)) || 0
-        convert = 'int' in mods
+        convert = mods.int
           ? v => Math.round(toNumber(v))
-          : 'num' in mods ? toNumber : toValue
+          : mods.num ? toNumber : toValue
       }
 
       propDefs[kebab] = [
         camel,
         convert,
-        'reflect' in mods,
+        !!mods.reflect,
         isJson ? v => JSON.stringify(v) ?? null : toAttrText,
       ]
     }
@@ -216,7 +223,14 @@ const makeContextData = (
   }: UpgradeComponentConstructor,
   el: UpgradeComponent,
 ) => {
-  const data: DataRecord = {...funcs}
+  const internals = el[INTERNALS]
+  // A function or a prop of the same name replaces the first two.
+  const data: DataRecord = {
+    root: el[ROOT],
+    // Only include internals if it's defined.
+    ...internals && {internals},
+    ...funcs,
+  }
   ObjectEntriesEach(propsByComponent[def.name], ([kebab, [camel, convert]]) => {
     // A property which was set before now is on the element itself, where it hides the one of the class.  It
     // wins over the attribute.
@@ -231,11 +245,6 @@ type FunctionRecord = Record<string, (...args: any[]) => any>
 interface UpgradeComponent extends WebComponent {
   [CONTEXT_KEY]: Context
   [CONNECTION_KEY]: Context
-  [DATA_KEY]: DataRecord
-  $computed: () => any
-  $effect: (fn: EffectFunc) => any
-  $signal: () => any
-  $trigger: () => any
 }
 
 interface UpgradeComponentConstructor extends WebComponentConstructor {

@@ -152,7 +152,7 @@
     #hasDragged = false
 
     connectedCallback() {
-      if (!this.$data.game) {
+      if (!this.$game) {
         this.#deal()
       }
     }
@@ -204,10 +204,9 @@
     // Player actions
 
     newGame() {
-      const {$data} = this
       // All cards go back to the stock first.
-      $data.game = null
-      $data.finishing = false
+      this.$game = null
+      this.$finishing = false
       clearTimeout(this.#timer)
       this.#timer = setTimeout(() => this.#deal(), 350)
     }
@@ -215,14 +214,14 @@
     undo() {
       const game = this.#history.pop()
       if (game) {
-        this.$data.game = game
-        this.$data.canUndo = this.#history.length > 0
+        this.$game = game
+        this.$canUndo = this.#history.length > 0
       }
     }
 
     // Draws from the stock, or puts the waste back when it is empty.
     turnOver() {
-      const {game, draw, finishing} = this.$data
+      const {$game: game, $draw: draw, $finishing: finishing} = this
       if (game && !finishing) {
         const piles = [...game.piles]
         const stock = piles[STOCK]
@@ -242,7 +241,7 @@
 
     // Sends a card to the best place where it fits.
     tap(id, event) {
-      const {game, finishing} = this.$data
+      const {$game: game, $finishing: finishing} = this
       if (this.#hasDragged) {
         this.#hasDragged = false
       } else if (game && !finishing) {
@@ -268,7 +267,7 @@
     }
 
     grab(id, event) {
-      const {game, finishing} = this.$data
+      const {$game: game, $finishing: finishing} = this
       this.#hasDragged = false
       if (game && !finishing && event.button === 0) {
         const {from, ids} = liftable(game, id)
@@ -285,10 +284,10 @@
         const y = clientY - this.#grabbed.y
         // A click may shake a little.
         if (this.#hasDragged || Math.hypot(x, y) > 5) {
-          this.$data.drag = {x, y}
+          this.$drag = {x, y}
           if (!this.#hasDragged) {
             this.#hasDragged = true
-            this.$data.held = this.#grabbed.ids
+            this.$held = this.#grabbed.ids
           }
         }
       }
@@ -296,7 +295,7 @@
 
     // Takes the pile which is covered the most by the dragged card.
     drop() {
-      const {game, cards, drag} = this.$data
+      const {$game: game, $cards: cards, $drag: drag} = this
       if (this.#grabbed && this.#hasDragged) {
         const {ids, from} = this.#grabbed
         const x = cards[ids[0]].x + drag.x
@@ -324,17 +323,16 @@
 
     letGo() {
       this.#grabbed = undefined
-      this.$data.held = []
+      this.$held = []
     }
 
     // Plays the rest by itself.
     finish() {
-      const {$data} = this
-      $data.finishing = this.canFinish($data.game)
-      if ($data.finishing) {
+      this.$finishing = this.canFinish(this.$game)
+      if (this.$finishing) {
         for (const from of TABLEAU) {
-          const ids = $data.game.piles[from].slice(-1)
-          const to = ids.length ? FOUNDATIONS.find(i => fits($data.game, ids, i)) : undefined
+          const ids = this.$game.piles[from].slice(-1)
+          const to = ids.length ? FOUNDATIONS.find(i => fits(this.$game, ids, i)) : undefined
           if (to !== undefined) {
             this.#move(ids, from, to)
             break
@@ -347,20 +345,19 @@
     // Game
 
     #deal() {
-      const {$data} = this
       const stock = shuffle(CARDS)
       const piles = [stock, [], [], [], [], [], ...TABLEAU.map((_, i) => stock.splice(0, i + 1))]
       this.#history = []
-      Object.assign($data, {
-        canUndo: false,
-        dealing: true,
-        game: {piles, open: TABLEAU.map(i => piles[i].at(-1)), moves: 0},
+      Object.assign(this, {
+        $canUndo: false,
+        $dealing: true,
+        $game: {piles, open: TABLEAU.map(i => piles[i].at(-1)), moves: 0},
       })
-      this.#timer = setTimeout(() => $data.dealing = false, 1200)
+      this.#timer = setTimeout(() => this.$dealing = false, 1200)
     }
 
     #move(ids, from, to) {
-      const {game} = this.$data
+      const {$game: game} = this
       const piles = [...game.piles]
       piles[from] = piles[from].slice(0, -ids.length)
       piles[to] = [...piles[to], ...ids]
@@ -370,17 +367,16 @@
     }
 
     #commit(piles, open, moved) {
-      const {$data} = this
-      this.#history.push($data.game)
-      $data.canUndo = true
-      $data.dealing = false
-      $data.game = {piles, open, moved, moves: $data.game.moves + 1}
-      if ($data.won) {
-        const {moves} = $data.game
-        $data.wins++
-        $data.fewest = Math.min($data.fewest || moves, moves)
+      this.#history.push(this.$game)
+      this.$canUndo = true
+      this.$dealing = false
+      this.$game = {piles, open, moved, moves: this.$game.moves + 1}
+      if (this.$won) {
+        const {moves} = this.$game
+        this.$wins++
+        this.$fewest = Math.min(this.$fewest || moves, moves)
         this.#history = []
-        $data.canUndo = false
+        this.$canUndo = false
       }
     }
   }

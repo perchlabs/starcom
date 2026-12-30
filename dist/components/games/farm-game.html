@@ -1602,18 +1602,18 @@
     // Player actions
 
     newGame() {
-      Object.assign(this.$data, {level: 1, score: 0})
+      Object.assign(this, {$level: 1, $score: 0})
       this.#start()
     }
 
     nextLevel() {
-      this.$data.level++
+      this.$level++
       this.#start()
     }
 
     resume() {
       this.#letGo()
-      this.$data.phase = 'playing'
+      this.$phase = 'playing'
       this.$querySelector('main').focus({preventScroll: true})
       this.#last = undefined
       this.#run()
@@ -1621,14 +1621,14 @@
 
     // Also when the board loses the focus, because the keys do not get here then.
     pause() {
-      if (this.$data.phase === 'playing') {
+      if (this.$phase === 'playing') {
         cancelAnimationFrame(this.#frame)
-        this.$data.phase = 'paused'
+        this.$phase = 'paused'
       }
     }
 
     shout() {
-      if (this.$data.phase === 'playing') {
+      if (this.$phase === 'playing') {
         shout(this.#world)
         this.#react()
         this.$querySelector('main').focus({preventScroll: true})
@@ -1636,7 +1636,7 @@
     }
 
     press(event) {
-      const {phase} = this.$data
+      const {$phase: phase} = this
       const isOnBoard = event.target === event.currentTarget
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return
@@ -1669,7 +1669,7 @@
 
     // Click to walk somewhere, or hold to lead the way.
     walkTo(event, isStart) {
-      if (this.$data.phase === 'playing' && event.buttons) {
+      if (this.$phase === 'playing' && event.buttons) {
         const {left, top, width} = event.currentTarget.getBoundingClientRect()
         const scale = WIDTH / width
         if (isStart) {
@@ -1685,8 +1685,8 @@
     // Game
 
     #start() {
-      this.#world = createWorld(this.$data.level)
-      Object.assign(this.$data, {news: 'The garden is waiting.'})
+      this.#world = createWorld(this.$level)
+      Object.assign(this, {$news: 'The garden is waiting.'})
       this.#sync()
       this.#paintFarm()
       this.resume()
@@ -1720,7 +1720,6 @@
     }
 
     #finish(phase) {
-      const {$data} = this
       const world = this.#world
       if (phase === 'won') {
         const alive = world.total - world.eaten
@@ -1729,24 +1728,23 @@
           ['No chicken was lost', world.eaten ? 0 : 200],
           [`Shouts left: ${world.shouts}`, world.shouts * 25],
         ].filter(([, points]) => points)
-        $data.bonus = bonus.map(([text, points]) => `${text}, +${points}`)
-        $data.score += bonus.reduce((sum, [, points]) => sum + points, 0)
+        this.$bonus = bonus.map(([text, points]) => `${text}, +${points}`)
+        this.$score += bonus.reduce((sum, [, points]) => sum + points, 0)
         this.#beep({hz: 523, seconds: 0.15})
         this.#beep({hz: 659, seconds: 0.15, delay: 0.14})
         this.#beep({hz: 784, seconds: 0.35, delay: 0.28})
       } else {
         this.#beep({hz: 330, to: 150, seconds: 0.8})
       }
-      $data.best = Math.max($data.best, $data.score)
-      $data.phase = phase
+      this.$best = Math.max(this.$best, this.$score)
+      this.$phase = phase
     }
 
     // Sounds, news and points of what happened.
     #react() {
-      const {$data} = this
       for (const {type, who} of this.#world.events.splice(0)) {
         if (NEWS[type]) {
-          $data.news = NEWS[type](who)
+          this.$news = NEWS[type](who)
         }
         this.#play(type)
       }
@@ -1754,15 +1752,14 @@
     }
 
     #sync() {
-      const {$data} = this
       const world = this.#world
       const {shouts, total, need, eggsFound: eggs} = world
-      $data.score += world.points
+      this.$score += world.points
       world.points = 0
-      Object.assign($data, {shouts, total, need, eggs, alive: total - world.eaten})
+      Object.assign(this, {$shouts: shouts, $total: total, $need: need, $eggs: eggs, $alive: total - world.eaten})
       // A new list only when something was picked, and not for every frame.
-      if (world.order.some((crop, i) => crop.have !== $data.order[i]?.have || crop.want !== $data.order[i].want)) {
-        $data.order = world.order.map(crop => ({...crop}))
+      if (world.order.some((crop, i) => crop.have !== this.$order[i]?.have || crop.want !== this.$order[i].want)) {
+        this.$order = world.order.map(crop => ({...crop}))
       }
     }
 
@@ -1860,7 +1857,7 @@
     }
 
     #beep({hz, to = hz, seconds, delay = 0, wave = 'triangle', tone, volume = 0.16}) {
-      if (this.$data.sound) {
+      if (this.$sound) {
         const audio = this.#audio ??= new AudioContext
         const osc = audio.createOscillator()
         osc.type = wave
@@ -1871,7 +1868,7 @@
     }
 
     #hiss(seconds, delay = 0, volume = 0.2) {
-      if (this.$data.sound) {
+      if (this.$sound) {
         const audio = this.#audio ??= new AudioContext
         const source = audio.createBufferSource()
         source.buffer = audio.createBuffer(1, audio.sampleRate * seconds, audio.sampleRate)

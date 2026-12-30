@@ -168,18 +168,18 @@
     // Player actions
 
     newGame() {
-      Object.assign(this.$data, {level: 1, lives: 3, score: 0})
+      Object.assign(this, {$level: 1, $lives: 3, $score: 0})
       this.deal()
     }
 
     nextLevel() {
-      this.$data.level++
+      this.$level++
       this.deal()
     }
 
     turn(i, by, event) {
       event?.preventDefault()
-      const {tiles, phase} = this.$data
+      const {$tiles: tiles, $phase: phase} = this
       if ((phase === 'countdown' || phase === 'flow') && !tiles[i].water.length) {
         this.#setTile(i, {turn: tiles[i].turn + by})
         this.#beep(180, 0.03)
@@ -187,9 +187,9 @@
     }
 
     openValve() {
-      this.$data.rush = true
+      this.$rush = true
       // Water which is already flowing first fills its tile.
-      if (this.$data.phase === 'countdown') {
+      if (this.$phase === 'countdown') {
         this.#flow()
       }
     }
@@ -211,8 +211,7 @@
     // Game
 
     deal(phase = 'countdown') {
-      const {$data} = this
-      const min = Math.min(9 + $data.level, 18)
+      const min = Math.min(9 + this.$level, 18)
       const route = makeRoute(min, min + 6)
       const types = ['straight', 'corner', 'corner', 'cross']
       const tiles = Array.from({length: ROWS * COLS}, () =>
@@ -230,15 +229,15 @@
       }
 
       this.#next = {row: route[0].row, col: 0, from: LEFT}
-      Object.assign($data, {
-        tiles,
-        phase,
-        coins: 0,
-        leak: null,
-        rush: false,
-        startRow: route[0].row,
-        endRow: route.at(-1).row,
-        countdown: Math.max(21 - $data.level, 8),
+      Object.assign(this, {
+        $tiles: tiles,
+        $phase: phase,
+        $coins: 0,
+        $leak: null,
+        $rush: false,
+        $startRow: route[0].row,
+        $endRow: route.at(-1).row,
+        $countdown: Math.max(21 - this.$level, 8),
       })
       if (phase === 'countdown') {
         this.#wait(1000, () => this.#tick())
@@ -246,10 +245,9 @@
     }
 
     #tick() {
-      const {$data} = this
-      $data.countdown--
-      if ($data.countdown) {
-        if ($data.countdown <= 3) {
+      this.$countdown--
+      if (this.$countdown) {
+        if (this.$countdown <= 3) {
           this.#beep(440, 0.08)
         }
         this.#wait(1000, () => this.#tick())
@@ -260,44 +258,41 @@
 
     // Lets the water into the next tile.
     #flow() {
-      const {$data} = this
       const {row, col, from} = this.#next
       const i = row * COLS + col
-      const tile = inBoard(row, col) ? $data.tiles[i] : null
+      const tile = inBoard(row, col) ? this.$tiles[i] : null
       const out = tile ? exitSide(tile, from) : undefined
-      $data.phase = 'flow'
+      this.$phase = 'flow'
 
       if (out !== undefined) {
-        const ms = $data.rush ? 130 : Math.max(1500 - $data.level * 100, 500)
+        const ms = this.$rush ? 130 : Math.max(1500 - this.$level * 100, 500)
         const isCoin = tile.coin && !tile.water.length
         this.#setTile(i, {water: [...tile.water, {from, d: waterPath(from, out), ms}]})
-        $data.score += ((isCoin ? 50 : 0) + 10) * ($data.rush ? 2 : 1)
-        $data.coins += isCoin ? 1 : 0
+        this.$score += ((isCoin ? 50 : 0) + 10) * (this.$rush ? 2 : 1)
+        this.$coins += isCoin ? 1 : 0
         this.#beep(isCoin ? 1200 : 300 + 20 * (ROWS - row) + 30 * col, isCoin ? 0.2 : 0.06)
         this.#next = {row: row + STEPS[out][0], col: col + STEPS[out][1], from: opposite(out)}
         this.#wait(ms, () => this.#flow())
-      } else if (col === COLS && row === $data.endRow) {
-        $data.score += 100 * $data.level
+      } else if (col === COLS && row === this.$endRow) {
+        this.$score += 100 * this.$level
         this.#finish('won')
         ;[523, 659, 784, 1047].forEach((hz, n) => this.#beep(hz, 0.15, n * 0.1))
       } else {
         const [x, y] = POINTS[from]
-        $data.leak = {x: (col + x / 100) / COLS * 100, y: (row + y / 100) / ROWS * 100}
-        $data.lives--
-        this.#finish($data.lives ? 'leak' : 'over')
+        this.$leak = {x: (col + x / 100) / COLS * 100, y: (row + y / 100) / ROWS * 100}
+        this.$lives--
+        this.#finish(this.$lives ? 'leak' : 'over')
         this.#beep(110, 0.5)
       }
     }
 
     #finish(phase) {
-      const {$data} = this
-      $data.best = Math.max($data.best, $data.score)
-      $data.phase = phase
+      this.$best = Math.max(this.$best, this.$score)
+      this.$phase = phase
     }
 
     #setTile(i, changes) {
-      const {$data} = this
-      $data.tiles = $data.tiles.map((tile, n) => n === i ? {...tile, ...changes} : tile)
+      this.$tiles = this.$tiles.map((tile, n) => n === i ? {...tile, ...changes} : tile)
     }
 
     // Only one thing is ever waited for.
@@ -307,7 +302,7 @@
     }
 
     #beep(hz, seconds, delay = 0) {
-      if (this.$data.sound) {
+      if (this.$sound) {
         const audio = this.#audio ??= new AudioContext
         const osc = audio.createOscillator()
         const gain = audio.createGain()

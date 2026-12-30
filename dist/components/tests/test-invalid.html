@@ -12,7 +12,7 @@
   <b ?@="x">5</b>
   <b --="x">6</b>
   <b $--="x">7</b>
-  <b $|>8</b>
+  <b $.pipe>8</b>
   <b +="x">9</b>
   <b $.sync="x">10</b>
   <i class="after" %x></i>
@@ -31,12 +31,23 @@
   <i class="after" %x></i>
 </template>
 
+<!-- The modifiers of these are not complete. -->
+<template *com="test-invalid-mod">
+  <meta $x=7>
+  <b @click.debounce(300="() => x">1</b>
+  <b @click.debounce)="() => x">2</b>
+  <b @click.debounce()="() => x">3</b>
+  <b @click.1once="() => x">4</b>
+  <b @click.="() => x">5</b>
+  <i class="after" %x></i>
+</template>
+
 <!-- The value of each of these is ignored. -->
 <template *com="test-invalid-value">
   <meta $x=7 $on=false>
   <b *if="on">0</b><b *else="on">1</b>
   <b %x="on"></b>
-  <b $|test-invalid="x">2</b>
+  <b $test-invalid.pipe="x">2</b>
   <i class="after" %x></i>
 </template>
 
@@ -49,6 +60,24 @@
   <b |@test-invalid-none="() => x">4</b>
   <b |%test-invalid-none>5</b>
   <b ?@title="x">6</b>
+  <i class="after" %x></i>
+</template>
+
+<!-- A variable has one kind at most.  Other modifiers can be added to it. -->
+<template *com="test-invalid-kind">
+  <meta $x=7>
+  <b $a.save.sync="1">1</b>
+  <b $b.calc.pipe>2</b>
+  <b $c.cache(1h).calc.save(1h)="() => 1">3</b>
+  <b $--d.calc.escape="() => 1" %d></b>
+  <i class="after" %x></i>
+</template>
+
+<!-- A wrong number is the same as none. -->
+<template *com="test-invalid-count">
+  <meta $x=7 $sum=0 $test-invalid-pipe.pipe>
+  <b class="click" @click.once(x)="sum++" @click.once(0)="sum++" %sum></b>
+  <b |@test-invalid-pipe.once(no)="() => x">1</b>
   <i class="after" %x></i>
 </template>
 
@@ -113,16 +142,20 @@
     }
 
     await component('name', 'Without a name', '1,2,3,4,5,6,7,8,9,10', [
-      ...['@', '@.once', '|@', '?', '?@', '--', '$--', '$|', '+'].map(op => `error [${op}] Invalid directive`),
+      ...['@', '@.once', '|@', '?', '?@', '--', '$--', '+'].map(op => `error [${op}] Invalid directive`),
       'error [$.sync] needs a name',
+      'error [$.pipe] needs a name',
     ])
 
     await component('unknown', 'Not used by anything', '1,2,3,4,5,6,7',
       ['*iff', '*then', '*catch', '*else', '*else-if', '%%%', '?some_name'].
       map(full => `warn Invalid directive '${full}'`))
 
+    await component('mod', 'With a wrong modifier', '1,2,3,4,5',
+      ['.debounce(300', '.debounce)', '.debounce()', '.1once', '.'].map(mod => `warn Invalid directive '@click${mod}'`))
+
     await component('value', 'A value which has no use', '1,7,2',
-      ['*else', '%x', '$|test-invalid'].map(full => `warn [${full}] value ignored`))
+      ['*else', '%x', '$test-invalid.pipe'].map(full => `warn [${full}] value ignored`))
 
     await component('use', 'A value which cannot be used', '1,2,3,4,5,6', [
       'error [@click] not a function: x',
@@ -130,6 +163,20 @@
       ...['|', '|@', '|%'].map(op => `error [${op}test-invalid-none] pipe not declared`),
       'warn [?@title] not a form field or a prop',
     ])
+
+    await component('kind', 'A variable of two kinds', '1,2,3,1', [
+      'error [$a.save.sync] .sync with .save',
+      'error [$b.calc.pipe] .calc with .pipe',
+      'error [$c.cache(1h).calc.save(1h)] .calc with .save',
+    ])
+
+    const counts = await component('count', 'A wrong count', '0,1',
+      ['@click.once(x)', '@click.once(0)', '|@test-invalid-pipe.once(no)'].map(full => `warn [${full}] invalid count`))
+    const click = counts.$querySelector('.click')
+    click.click()
+    click.click()
+    await wait()
+    check('It counts as one', click.textContent === '2')
 
     await component('branch', 'A branch directive', '1,2,3,4', [
       'error [*each] expression: x',

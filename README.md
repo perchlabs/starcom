@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.3k` minified
-- `11.3k` gzipped
+- `23.6k` minified
+- `11.4k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -82,7 +82,7 @@ Element IDs are sandboxed via shadow dom.
 
 | Symbol | Description |
 | ------ | ----------- |
-| [`$`](#reactive-data) | reactive data |
+| [`$`](#variables) | variables |
 | [`@`](#event-handler) | event handler (of the element, of the container on a `<meta>`, or of the window with `.window`) |
 | [`%`](#print-clean-text) | text (clean text) |
 | [`%%`](#print-raw-html) | html (unescaped HTML) |
@@ -90,7 +90,6 @@ Element IDs are sandboxed via shadow dom.
 | [`?`](#props) | pass a value to a prop, a form field or an attribute (offers special case ?class and ?style) |
 | [`?@`](#two-way-binding) | prop or form field in both directions |
 | [`()`](#reactive-effect) | effect runner |
-| [`$\|`](#piping) | declare a pipe |
 | [`\|`](#piping) | send to a pipe |
 | [`\|%`](#piping)<br>[`\|%%`](#piping) | print the messages of a pipe as text / html |
 | [`\|@`](#piping) | handle the messages of a pipe |
@@ -131,6 +130,8 @@ Use the `.once` modifier to only handle the first event.
 ```html
 <button @click.once="alert('only once')">Click me</button>
 ```
+
+Give it a number to handle more of them, such as `.once(3)` for the first three.
 
 Use `.debounce` to wait until the events stop, and then only handle the last one.  Use `.throttle` to handle the first event and ignore the ones which follow it for a while.  Both take the [time](#amounts-of-time) to wait, which is 250 milliseconds by default.
 
@@ -213,7 +214,7 @@ Event names are always kebab-case, so `@my-event` handles an event named `my-eve
 <my-component @my-event="save($event.detail)"></my-component>
 ```
 
-### Reactive Data
+### Variables
 
 ```html
 <meta
@@ -230,9 +231,18 @@ Event names are always kebab-case, so `@my-event` handles an event named `my-eve
 
 <div @click="var1++">Increment var1</div>
 <div @click="() => var2++">Increment var2</div>
+
+<script>
+  export function reset() {
+    this.$var1 = 5
+    this.$var2 = 2
+  }
+</script>
 ```
 
-Use reactive data modifiers `save`, `cache`, `sync`, `calc`.
+A script has the variables of its component as `this.$name`.  In a template `this` is the component too, so the same code works in both.
+
+A variable can have one of the modifiers `save`, `cache`, `sync`, `calc` or [`pipe`](#piping).
 
 ```html
 <meta
@@ -242,7 +252,7 @@ Use reactive data modifiers `save`, `cache`, `sync`, `calc`.
   $total.calc="() => normal + persist + share"
 >
 
-<!-- Normal store counter -->
+<!-- Normal variable -->
 <button @click="normal++"><meta %normal> times</button>
 
 <!-- Changes will be synchronized across all elements of the same name. -->
@@ -263,7 +273,7 @@ Use reactive data modifiers `save`, `cache`, `sync`, `calc`.
 <meta $dismissed.cache(7d)=false>
 ```
 
-Without a name, `$` sets the default store value, which `%` and `%%` print when they have no name or value either.  A [fetch](#promises-and-fetch) puts its result there too.  It cannot be changed afterwards, but with `.calc` it follows other variables.  `.sync`, `.save` and `.cache` need a name.
+Without a name, `$` sets the default store value, which `%` and `%%` print when they have no name or value either.  A [fetch](#promises-and-fetch) puts its result there too.  It cannot be changed afterwards, but with `.calc` it follows other variables.  `.sync`, `.save`, `.cache` and [`.pipe`](#piping) need a name.
 
 ```html
 <div $="'hello'" %></div>
@@ -340,7 +350,7 @@ A prop is a value which a component can be given from outside.  Add one with `$n
 
 <my-counter count="5"></my-counter>
 
-<!-- Use the '?' directive to pass a reactive value to a prop -->
+<!-- Use the '?' directive to pass a variable to a prop -->
 <my-counter $count=5 ?count="count"></my-counter>
 <!-- If the prop and the variable have the same name then it can be shortened -->
 <my-counter $count=5 ?count></my-counter>
@@ -359,7 +369,7 @@ On a component, `?` sets a prop to the value itself, so it can be an array, an o
 <my-list ?items="list" ?save="store" ?open="true"></my-list>
 ```
 
-- An array or object is shared, not copied.  Replace it to update both components (`list = [...list, 'c']`), or call `this.$trigger(() => this.$data.list)` after changing it in place.
+- An array or object is shared, not copied.  Replace it to update both components (`list = [...list, 'c']`), or call `this.$trigger(() => this.$list)` after changing it in place.
 - `null` and `undefined` give the default.
 - Any other name sets an attribute, such as `?href` or `?aria-label`.  `false`, `null` and `undefined` remove it.
 - An `aria-` attribute is written as `"true"` or `"false"`, such as `?aria-expanded="open"`.  Only `null` and `undefined` remove it.
@@ -403,7 +413,7 @@ Set options of the component itself with `+` on a `<param>`.
 | `+mode="open"` | open the shadow root, which is closed by default |
 | `+slot-assignment="manual"` | fill slots from a script with `slot.assign()` |
 | `+delegates-focus` | focusing the component focuses its first input |
-| `+internals` | add [`this._internals`](https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals), such as for form fields |
+| `+internals` | add [`this.$internals`](https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals), such as for form fields |
 | `+extends="p"` | extend a built-in element, used as `<p is="my-note">` (not in Safari) |
 
 ```html
@@ -418,9 +428,9 @@ Set options of the component itself with `+` on a `<param>`.
 <p is="my-note">Hello</p>
 ```
 
-#### Share data between components
+#### Share variables between components
 
-`?` passes the current value and passes it again when it changes.  When the component changes its prop, the value outside stays the same.  Use [`?@`](#two-way-binding) or an event to send it back, or share live data in one of these ways:
+`?` passes the current value and passes it again when it changes.  When the component changes its prop, the value outside stays the same.  Use [`?@`](#two-way-binding) or an event to send it back, or share variables in one of these ways:
 
 ```html
 <!-- Give access to all of the variables: the component can use `store.count` and `store.count++` -->
@@ -431,7 +441,7 @@ Set options of the component itself with `+` on a `<param>`.
 <my-child *if="cell" ?cell></my-child>
 <script>
   export function connectedCallback() {
-    this.$data.cell ??= this.$signal(0)
+    this.$cell ??= this.$signal(0)
   }
 </script>
 ```
@@ -448,7 +458,7 @@ Set options of the component itself with `+` on a `<param>`.
 <script>
   export function connectedCallback() {
     this.$effect(() => {
-      console.log(`count from script: ${this.$data.count}`)
+      console.log(`count from script: ${this.$count}`)
     })
   }
 </script>
@@ -466,9 +476,30 @@ Use the `.once` modifier to run an effect a single time and ignore later changes
 - An effect made with `this.$effect` ends when the component is removed.  Make it in `connectedCallback`, which runs again.
 - Hiding a component with `?hidden` also keeps its state, but its effects keep running.
 
+### Helper Functions
+
+A function which starts with `$` works in a template, and with `this.` in a script.
+
+```html
+<meta $list="[]">
+<button @click="list.push(1); $trigger(() => list)">Add <meta %="list.length"></button>
+
+<button @click="$querySelector('dialog').showModal()">Open</button>
+<dialog>Hello</dialog>
+```
+
+| Function | Description |
+| -------- | ----------- |
+| `$querySelector`, `$querySelectorAll` | find elements inside the component |
+| `$trigger` | update what uses a variable which was changed in place |
+| [`$effect`](#reactive-effect) | run a function again when its variables change (in a template use `()`) |
+| `$signal`, `$computed` | make a signal, or one which follows others |
+| [`$import`](#importing-from-a-script) | load components |
+| [`$get`, `$post`, ...](#fetch-helpers) | fetch |
+
 ### CSS Custom Properties
 
-It's possible to bridge the gap between JS and CSS using `--` and `$--` directives to pass reactive data to CSS using [CSS Custom Properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties).
+It's possible to bridge the gap between JS and CSS using `--` and `$--` directives to pass variables to CSS using [CSS Custom Properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties).
 
 ```html
 <my-color></my-color>
@@ -494,10 +525,10 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 ### Piping
 
-A pipe sends messages to other parts of the page, including inside other components.  Declare it with `$|name` in each component which uses it, before it is used.  The same name is the same pipe everywhere.
+A pipe sends messages to other parts of the page, including inside other components.  Declare it with `$name.pipe` in each component which uses it, before it is used.  The same name is the same pipe everywhere.
 
 ```html
-<meta $|cart-pipe $|log-pipe $count=0>
+<meta $cart-pipe.pipe $log-pipe.pipe $count=0>
 <button @click="count++">Increment</button>
 
 <!-- Send a value, again on every change -->
@@ -523,13 +554,13 @@ A pipe sends messages to other parts of the page, including inside other compone
 An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
 
 ```html
-<meta $|cart-pipe>
+<meta $cart-pipe.pipe>
 <meta *get="/cart.html" |cart-pipe>
 
 <cart-panel></cart-panel>
 
 <template *com="cart-panel">
-  <meta $|cart-pipe>
+  <meta $cart-pipe.pipe>
   <div |%%cart-pipe></div>
 </template>
 ```
@@ -539,7 +570,7 @@ An unnamed value sends the default store value, so a fetch result can be placed 
 - A promise is sent once it has resolved, and a `Response` is sent as its text.
 - The variable holds the pipe and not its last message, so `%name` does not print the messages.
 - Any component can send to a pipe, so everything sent to a pipe which is printed with `|%%` must be trusted.
-- Use the `.once` modifier to only send, print or handle the first message.  `|@` also takes `.debounce` and `.throttle`.
+- Use the `.once` modifier to only send, print or handle the first message.  A listener also takes a number, such as `|@name.once(3)`.  `|@` also takes `.debounce` and `.throttle`.
 
 #### How long a message is valid for
 
@@ -554,7 +585,7 @@ A listener which starts late, or again, gets the messages which the pipe has kep
 A listener can also use `.expire`, to only accept younger messages.  The maximum is 10 seconds, and a higher value is lowered to it with a warning.  A message which has been printed stays on the page after it expires.
 
 ```html
-<meta $|notice-pipe $notice="'Saved'" $count=0>
+<meta $notice-pipe.pipe $notice="'Saved'" $count=0>
 
 <!-- The pipe drops the message after 10 seconds -->
 <meta |notice-pipe.expire(10s)="notice">
@@ -653,13 +684,25 @@ While the value is `null` or `undefined` nothing is shown.  So a button can star
 <div *then="res" %%res></div>
 ```
 
-`*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
+`*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The text of the response will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
 
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->
 <!-- %% prints raw html from the default store value -->
 <div *get="/content.html" %%></div>
 ```
+
+Use `.json` to get the data of a JSON response instead of its text.
+
+```html
+<div *get.json="/users">Loading</div>
+<ul *then="users">
+  <li *each="user in users" %="user.name"></li>
+</ul>
+<div *catch="err">Failed</div>
+```
+
+Use `.response` to get the `Response` itself, such as for its `status` or `headers`.  Both also work on an `*await`, such as `*await.json="$get('/users')"`.
 
 A response with an error status (any status outside 200-299) goes to `*catch` with the `Response` as its value.  A network failure also goes to `*catch`, but its value is an `Error`, which has no `status`.  Without a `*catch` nothing is shown and the error is logged to the console.
 
@@ -668,6 +711,8 @@ A response with an error status (any status outside 200-299) goes to `*catch` wi
 <div *then="res" %%res></div>
 <div *catch="err">Failed: <meta %="err.status"> <meta %%err></div>
 ```
+
+A response can only be read once, so print `err` once, or read it yourself, such as the data of a JSON error with `%="err.json().then(data => data.message)"`.
 
 #### Fetch Helpers
 
@@ -700,7 +745,7 @@ A script can start a request when the component is added to the page, and the te
   <script>
     export function connectedCallback() {
       setTimeout(() => {
-        this.$data.users = this.$get('/users.html')
+        this.$users = this.$get('/users.html')
       }, 1000)
     }
   </script>
@@ -727,7 +772,7 @@ Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`
 - Headers are combined, so `/news` gets both `Authorization` and `Accept`.  A header which is `null` or `undefined` is removed.
 - Headers are only sent to your own site, because they can have a secret.  Use `+headers.remote` to also send them to other sites, such as an API on another domain.
 - What is given to a helper replaces only that setting.  Its headers are always sent.
-- A fetch directive runs again when the data of a setting changes, such as `token`.
+- A fetch directive runs again when a variable in a setting changes, such as `token`.
 - A component does not get the settings of the component around it.
 
 #### Promises on a `<meta>`
@@ -735,7 +780,7 @@ Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`
 Promise directives on a `<meta>` are useful to send a result to a [pipe](#piping).
 
 ```html
-<meta $|cart-pipe $|error-pipe>
+<meta $cart-pipe.pipe $error-pipe.pipe>
 
 <!-- Send the response to a pipe -->
 <meta *get="/cart.html" |cart-pipe>
@@ -757,7 +802,7 @@ A fetch without a `*then`, a `*catch`, or a directive which prints or pipes, pri
 
 #### Dynamic Component Creation
 
-`*use` creates a component whose name or path comes from a store value.
+`*use` creates a component whose name or path comes from a variable.
 
 ```html
 <dyn-amic name="my-other-component"></dyn-amic>

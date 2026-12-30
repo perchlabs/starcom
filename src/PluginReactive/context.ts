@@ -1,58 +1,27 @@
 import type {
   ComponentManager,
+  DataRecord,
   WebComponent,
-} from '../reference.ts'
-import {
-  COM_ATTR,
 } from '../reference.ts'
 import type {
   Context,
-  DataRecord,
-  StoreAdderEntry,
 } from './reference.ts'
 import {
-  STORE_MOD_VAR,
-  STORE_MOD_CALC,
-  STORE_MOD_SYNC,
-  STORE_MOD_SAVE,
-  STORE_MOD_CACHE,
-} from './reference.ts'
-import {
-  createComputed,
   createEffect,
-  createSignal,
   untracked,
-} from './store.ts'
+} from '../store.ts'
 import {
   isSymbol,
-  isFunction,
   isTemplateElement,
-  ObjectDefineProperty,
   ObjectDescriptors,
   ObjectCreate,
   cloneTemplateContent,
   removeBetween,
-  logWarn,
   attempt,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
-import { fetchHelpers } from './request.ts'
+import { addVar } from './variable.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
-
-// Reads a value when it is called without an argument, and writes it when it is called with one.
-type Accessor = (value?: any) => any
-
-// The data of `.sync`, `.save` and `.cache`, which every component of the same name shares.
-const sharedAccessors: Record<string, Accessor> = {}
-
-// The end of every scope chain, which is only asked for names which no scope has.  Every expression can use the
-// fetch helpers from here.
-const noData: DataRecord = new Proxy(fetchHelpers, {
-  set(_target, camel) {
-    logWarn(`Variable '${String(camel)}' undefined`)
-    return false
-  },
-})
 
 // What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
 interface Lifecycle {
@@ -66,7 +35,9 @@ export const makeContext = (
   host: WebComponent,
   dataRaw: DataRecord,
 
-  dataParent: DataRecord = noData,
+  // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
+  // a getter and a setter, so setting an inherited variable changes the original.
+  data: DataRecord,
   // The parent's `lifecycles`, which this context is in until it is torn down.
   siblings?: Set<Lifecycle>,
 ): Context => {
@@ -79,10 +50,6 @@ export const makeContext = (
   // In the order they were set up, so an `*if` comes before its content.
   const lifecycles = new Set<Lifecycle>()
 
-  // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
-  // a getter and a setter, so setting an inherited variable changes the original.
-  const data: DataRecord = ObjectCreate(dataParent)
-
   // What is added after the teardown, such as by an effect which tore down its own context, ends right
   // away.  Otherwise it would never end.
   const addLifecycle = (item: Lifecycle) => {
@@ -93,68 +60,13 @@ export const makeContext = (
     }
   }
 
-  const addStored = ([camel, value]: StoreAdderEntry, limit?: number, isCache?: boolean) => {
-    addShared(camel, storageKey => {
-      const isFunc = isFunction(value)
-      let json = !isFunc && localStorage.getItem(storageKey)
-      // When the limit started to count.  Only stored with a limit.
-      const timeKey = `${storageKey}.time`
-      let time = limit != null && localStorage.getItem(timeKey)
-      // Only checked here, so a value which is in use stays until the page is loaded again.
-      if (time && Date.now() - +time >= limit!) {
-        json = time = null
-      }
-      const signal = createSignal(json ? JSON.parse(json) : value)
-      if (!isFunc) {
-        // This effect should not be cleaned up with the context.  JSON has no `undefined`, and it would be
-        // stored as the text "undefined", which cannot be read again.  An empty text is stored instead, so
-        // that the default is used after a reload.
-        createEffect(() => {
-          localStorage.setItem(storageKey, JSON.stringify(signal()) ?? '')
-          if (limit != null) {
-            // The first run is not a change, so `.cache` keeps the time which was loaded.
-            localStorage.setItem(timeKey, `${isCache && time || Date.now()}`)
-            time = null
-          }
-        }, ctx.label)(true)
-      }
-      return signal
-    })
-  }
-
-  const addShared = (camel: string | symbol, create: (sharedKey: string) => Accessor) => {
-    // The default store value has no name to share it by.
-    if (isSymbol(camel)) {
-      throw 'needs a name'
-    }
-    // Not the name of the element, which is only `p` for a component which extends `<p is="my-component">`.
-    const {name} = host.constructor.def
-    const sharedKey = `${COM_ATTR}-${name}-${camel}`
-    defineVar(camel, sharedAccessors[sharedKey] ??= create(sharedKey))
-  }
-
-  const defineVar = (camel: string | symbol, accessor: Accessor, configurable?: boolean) => {
-    ObjectDefineProperty(data, camel, {
-      get: accessor,
-      set: accessor,
-      enumerable: true,
-      configurable,
-    })
-  }
-
-  const createValue = (value: any) => createSignal(isFunction(value) ? value.bind(host) : value)
-
-  // A function, such as one of the component class, can be replaced by a variable of the same name.
-  const addVar = ([camel, value]: StoreAdderEntry) => defineVar(camel, createValue(value), isFunction(value))
-
   const ctx: Context = {
     man,
     host,
-
+    data,
+    // Insertion Markers
     start,
     end,
-
-    data,
 
     scope(dataNew: DataRecord = {}) {
       const child = makeContext(
@@ -162,7 +74,7 @@ export const makeContext = (
         host,
 
         dataNew,
-        data,
+        ObjectCreate(data),
         lifecycles,
       )
       addLifecycle(child)
@@ -251,19 +163,9 @@ export const makeContext = (
         ? data[exp]
         : evaluate(exp, dataExtra ? ObjectCreate(data, ObjectDescriptors(dataExtra)) : data)
     },
-
-    [STORE_MOD_VAR]: addVar,
-
-    [STORE_MOD_CALC]: ([camel, getter]) => defineVar(camel, createComputed(getter, ctx.label)),
-
-    [STORE_MOD_SYNC]: ([camel, value]) => addShared(camel, () => createValue(value)),
-
-    [STORE_MOD_SAVE]: addStored,
-
-    [STORE_MOD_CACHE]: (entry, limit) => addStored(entry, limit, true),
   }
 
-  Reflect.ownKeys(dataRaw).forEach(camel => addVar([camel, dataRaw[camel]]))
+  Reflect.ownKeys(dataRaw).forEach(camel => addVar(ctx, camel, dataRaw[camel]))
 
   return ctx
 }

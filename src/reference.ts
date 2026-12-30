@@ -1,3 +1,4 @@
+import type { DATA, INTERNALS, ROOT } from './helpers.ts'
 
 export interface ComponentIdentity {
   readonly path: string,
@@ -87,7 +88,6 @@ export type PluginDefineParams = {
   Com: WebComponentConstructor,
   Raw: RawComponentConstructor,
   frag: DocumentFragment,
-  exports: ModuleExports,
   params: ComponentParams
 }
 export type PluginConstructParams = {
@@ -100,20 +100,31 @@ export type PluginConstructParams = {
 export type ModuleExports = Record<string, any>
 export type ComponentParams = Set<DirectiveDef>
 
-// The modifiers of a directive and their values.  A modifier without a value is `undefined`, so test for one with `in`.
-export type DirectiveMods = {[mod: string]: string | undefined}
+// The kinds of modifiers.  Each one is a list of its values, which is empty without any.  A directive lists the ones which
+// it can have, always with a `?`.  One which is not set is `undefined`, so use `!!` to pass it as a boolean.
+
+// Has no value, such as `.once`.
+export type ModFlag = []
+// Can have one value, such as `.debounce(300)`.
+export type ModValue = [value?: string]
+// Can have several values, such as `.key(enter,space)`.
+export type ModList = string[]
+// Any modifiers, which is all that is known before a directive takes them.  None of them has to be set.
+export type AnyMods = {
+  [name in string]?: ModFlag | ModValue | ModList
+}
 
 // Ordered by which fields are read together, so that destructuring needs few holes.
-type DirectiveFields<Name> = [
+type DirectiveFields<Name, Mods extends AnyMods> = [
   exp: string,
-  mods: DirectiveMods,
+  mods: Mods,
   full: string,
   camel: Name,
   kebab: Name,
   op: string,
 ]
 // `camel` and `kebab` are the same name, so a directive has both or neither.  A check of one is enough for both.
-export type DirectiveDef = DirectiveFields<string> | DirectiveFields<undefined>
+export type DirectiveDef<Mods extends AnyMods = AnyMods> = DirectiveFields<string, Mods> | DirectiveFields<undefined, Mods>
 
 // Indexes into a DirectiveDef tuple.  esbuild inlines these, so they cost nothing in the bundle.
 export const DIR_EXP = 0
@@ -140,8 +151,17 @@ export interface RawComponentConstructor {
   observedAttributes?: string[]
 }
 
+// Variables by their name, or by a symbol for what has no name.
+export type DataRecord = Record<string | symbol, any>
+
 // Plugins which add to either WebComponent or its constructor should create an Upgrade interface for it.
 export interface WebComponent extends RawComponent {
+  // The variables at the top of the component.
+  readonly [DATA]: DataRecord
+  readonly [ROOT]: ShadowRoot
+  readonly [INTERNALS]?: ElementInternals
+  // The same for scripts, which a variable called `data` replaces.
+  $data: DataRecord
   constructor: WebComponentConstructor
 }
 export interface WebComponentConstructor extends RawComponentConstructor {

@@ -1,0 +1,123 @@
+<!--
+  The promise directives read the content of a response, so `*then` gets its text, or its data with `.json`.
+-->
+<template *com="test-response-parts">
+  <meta $test-response-data.pipe $test-response-text.pipe>
+  <meta $slow $sent>
+
+  <p class="text"><i *get="/text" *then="text" %="`${typeof text} ${text}`"></i></p>
+  <p class="twice"><i *get="/text" *then="text"><b %text></b> <b %%text></b></i></p>
+  <p class="html"><i *get="/text"></i></p>
+
+  <p class="json"><i *get.json="/data" *then="user"><b %="user.name"></b><b *each="n in user.list" %n></b></i></p>
+  <p class="await"><i *await.json="$get('/data')" *then="user" %="user.name"></i></p>
+  <p class="value"><i *await.json="Promise.resolve('[1]')" *then="value" %="`${typeof value} ${value}`"></i></p>
+  <p class="wrong"><i *get.json="/text">pending</i><i *then>then</i><i *catch="err" %="err.name"></i></p>
+  <p class="response"><i *get.response="/data" *then="res" %="`${res.status} ${res.headers.get('a')}`"></i></p>
+
+  <p class="error">
+    <i *get.json="/failed">pending</i>
+    <i *catch="err"><b %="err.status"></b> <b %err></b></i>
+  </p>
+  <p class="error-json">
+    <i *get.json="/failed">pending</i>
+    <i *catch="err"><b %="err.status"></b> <b %="err.json().then(({name}) => name)"></b></i>
+  </p>
+
+  <p class="slow"><i *get="slow">pending</i><i *then="text" %text></i></p>
+
+  <p class="print"><b %="$get('/text')"></b></p>
+  <meta *get.json="/data" |test-response-data>
+  <p class="pipe-data"><b |@test-response-data="sent = $msg.name" %sent></b></p>
+  <meta |test-response-text="$get('/data')">
+  <p class="pipe-text"><b |%test-response-text></b></p>
+</template>
+
+<div class="place" hidden></div>
+
+<h4>Try it</h4>
+<meta $url $kind="'json'">
+<button @click="url = 'data:application/json,[1,2,3]'">Fetch JSON</button>
+<button @click="url = '/content.html'">Fetch a page</button>
+<p>
+  <span *get.json="url">pending…</span>
+  <span *then="list">The sum is <meta %="list.reduce((sum, n) => sum + n)">.</span>
+  <span *catch="err">Not JSON: <meta %="err.name"></span>
+</p>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 100))
+
+  const DATA = '{"name":"Ann","list":[1,2]}'
+
+  export async function run() {
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+
+    // The requests are not sent, because the server only has files.
+    const {fetch} = window
+    const bodies = {}
+    const responses = {
+      '/text': () => new Response('<u>hi</u>'),
+      '/data': () => new Response(DATA, {headers: {a: 'b'}}),
+      '/failed': () => new Response(DATA, {status: 409}),
+    }
+    // Any other response has its headers at once, and its content later.
+    window.fetch = async url => (responses[url] ?? (() =>
+      new Response(new ReadableStream({start: controller => bodies[url] = controller}))
+    ))()
+    const el = document.createElement('test-response-parts')
+    try {
+      this.$querySelector('.place').append(el)
+      await wait()
+      const has = (name, text) => el.$querySelector(`.${name}`).textContent.trim() === text
+
+      check('*then gets the text of a response', has('text', 'string <u>hi</u>'))
+      check('It can be printed more than once', has('twice', '<u>hi</u> hi'))
+      check('Without a *then it is printed as HTML', has('html', 'hi'))
+
+      check('With .json it gets the data', has('json', 'Ann12'))
+      check('*await.json too', has('await', 'Ann'))
+      check('A value which is not a response stays as it is', has('value', 'string [1]'))
+      check('Wrong JSON goes to *catch', has('wrong', 'SyntaxError'))
+      check('With .response it gets the response', has('response', '200 b'))
+
+      check('*catch gets the response, which can be printed', has('error', `409 ${DATA}`))
+      check('It can also be read in an expression', has('error-json', '409 Ann'))
+
+      check('% prints the text of a promise with a response', has('print', '<u>hi</u>'))
+      check('A fetch with .json sends its data to a pipe', has('pipe-data', 'Ann'))
+      check('A response is sent to a pipe as its text', has('pipe-text', DATA))
+
+      const finish = (url, text) => {
+        bodies[url].enqueue(new TextEncoder().encode(text))
+        bodies[url].close()
+      }
+      el.$slow = '/slow-one'
+      await wait()
+      const isPending = has('slow', 'pending')
+      el.$slow = '/slow-two'
+      await wait()
+      finish('/slow-two', 'two')
+      await wait()
+      const isShown = has('slow', 'two')
+      finish('/slow-one', 'one')
+      await wait()
+      check('The pending block stays until the content is there', isPending, isShown)
+      check('The content of a replaced fetch is ignored', isShown && has('slow', 'two'))
+    } finally {
+      window.fetch = fetch
+      el.remove()
+    }
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

@@ -1,7 +1,16 @@
-import type { DirectiveMods } from '../reference.ts'
+import type { ModFlag } from '../reference.ts'
 import type { Context } from './reference.ts'
-import { MOD_ONCE } from './reference.ts'
-import { untracked } from './store.ts'
+import { untracked } from '../store.ts'
+
+// For every directive which uses `printEffect`.
+export type PrintMods = {
+  once?: ModFlag
+}
+
+// The content of a response, or any other value as it is.  What reads a response owns it, as it can only be read once.
+// TODO: Read a `clone()` of the response if it ever has to be read more than once.
+export const readContent = (value: unknown, isJson?: boolean): unknown =>
+  value instanceof Response ? value[isJson ? 'json' : 'text']() : value
 
 export const toText = (value: unknown) => String(value ?? '')
 
@@ -9,7 +18,7 @@ export const toText = (value: unknown) => String(value ?? '')
 export const printEffect = (
   ctx: Context,
   exp: string | symbol,
-  mods: DirectiveMods,
+  mods: PrintMods,
   write: (value: unknown) => void,
 ) => {
   // Each evaluation takes a ticket.  A result is only written if no newer evaluation has started
@@ -21,12 +30,12 @@ export const printEffect = (
     const run = ++latestRun
     const valResolved = await ctx.eval(exp)
     if (run === latestRun) {
-      const val = valResolved instanceof Response ? await valResolved.text() : valResolved
+      const val = await readContent(valResolved)
       if (run === latestRun) {
         write(val)
       }
     }
   }
   // When nothing is tracked, the value is only written once.
-  ctx.effect(MOD_ONCE in mods ? () => untracked(print) : print)
+  ctx.effect(mods.once ? () => untracked(print) : print)
 }

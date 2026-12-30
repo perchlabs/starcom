@@ -23,13 +23,13 @@
 
     export function connectedCallback() {
       this.$effect(() => {
-        this.dispatchEvent(new CountEvent(this.$data.count))
+        this.dispatchEvent(new CountEvent(this.$count))
       })
     }
   </script>
 </template>
 
-<!-- Changes the data of another component, which it is given as an object or as a signal. -->
+<!-- Changes the variables of another component, which it is given as an object or as a signal. -->
 <template *com="test-pass-share">
   <param $store $cell>
   <button class="store" @click="store.shared++" %="store.shared"></button>
@@ -74,11 +74,10 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
   }
 
   export function connectedCallback() {
-    this.$data.cell ??= this.$signal(1)
+    this.$cell ??= this.$signal(1)
   }
 
   export async function run() {
-    const {$data} = this
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
     const find = selector => this.$querySelector(selector)
@@ -89,7 +88,7 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
 
     const target = find('.target')
     check('A prop receives the same array, also with .json',
-      target.items === $data.items, target.points === $data.items, text(target, 'b') === '2')
+      target.items === this.$items, target.points === this.$items, text(target, 'b') === '2')
     check('Other values are passed as they are, also with the short form',
       target.size === 2, target.label === 'a', target.longName === 'long')
     check('Text is converted by the modifier', target.ratio === 1.75)
@@ -98,54 +97,54 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
     check('It does not write the attribute',
       ['items', 'label', 'long-name', 'size', 'save', 'open', 'ratio', 'points'].every(name => !target.hasAttribute(name)))
     target.$querySelector('button').click()
-    check('A function can be passed and called', $data.told === 'saved')
+    check('A function can be passed and called', this.$told === 'saved')
 
     // Changes
 
-    $data.items.push(3)
-    this.$trigger(() => $data.items)
+    this.$items.push(3)
+    this.$trigger(() => this.$items)
     await wait()
     check('$trigger also updates a component which was given the array', text(target, 'b') === '3')
-    $data.label = undefined
-    $data.items = [1]
-    $data.yes = false
+    this.$label = undefined
+    this.$items = [1]
+    this.$yes = false
     await wait()
     check('A changed value is passed again, and undefined gives the default',
       text(target, 'b') === '1', target.label === 'none', target.open === false)
-    $data.label = 'a'
+    this.$label = 'a'
 
     const counter = find('.counter')
     const first = counter.count === 5
-    $data.given = 10
+    this.$given = 10
     await wait()
     const followed = counter.count === 10
     counter.$querySelector('button').click()
     await wait()
-    check('An event passes the value back out', first, followed, $data.given === 11, text(counter, 'button') === '11')
+    check('An event passes the value back out', first, followed, this.$given === 11, text(counter, 'button') === '11')
 
     // Components which are defined later
 
     define('test-pass-late', `<param $items $title>
-      <script>export function connectedCallback() { this.first = [this.$data.items, this.$data.title] }<\/script>`)
+      <script>export function connectedCallback() { this.first = [this.$items, this.$title] }<\/script>`)
     await wait()
     const late = find('test-pass-late')
     check('A component which loads later has the values when it starts',
-      late.first?.[0] === $data.items, late.first?.[1] === 'a', !late.hasAttribute('title'))
+      late.first?.[0] === this.$items, late.first?.[1] === 'a', !late.hasAttribute('title'))
     check('Its other attributes are set once it is loaded', late.getAttribute('aria-label') === 'a')
-    $data.items = [4, 5]
+    this.$items = [4, 5]
     await wait()
-    check('It follows later changes', late.items === $data.items)
+    check('It follows later changes', late.items === this.$items)
 
     // `is` elements are looked up by that name.  Safari does not have them.
     const place = find('.place')
     define('test-pass-extends', `<param +extends="p" $items>
-      <script>export default class extends HTMLParagraphElement { connectedCallback() { this.first = this.$data.items } }<\/script>`)
+      <script>export default class extends HTMLParagraphElement { connectedCallback() { this.first = this.$items } }<\/script>`)
     await wait()
     const custom = find('p[is]')
     const name = 'test-pass-extends'
     const canExtend = document.createElement('p', {is: name}) instanceof customElements.get(name)
     check('A customized built-in element gets the value too, where the browser supports it',
-      !canExtend || custom.first === $data.items && !custom.hasAttribute('items'))
+      !canExtend || custom.first === this.$items && !custom.hasAttribute('items'))
 
     // A custom element which is not from Starcom.
     if (!customElements.get('test-pass-foreign')) {
@@ -164,7 +163,7 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
       <meta $below=7>`)
     await wait()
     check('A component has the passed value when its effects start, and not its default first',
-      parent.$data?.given === 5, parent.$querySelector?.('.given').count === 5)
+      parent.$given === 5, parent.$querySelector?.('.given').count === 5)
     check('A value can be declared further down', parent.$querySelector?.('.below').count === 7)
 
     // Sharing
@@ -172,19 +171,19 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
     const share = find('.share')
     share.$querySelector('.store').click()
     await wait()
-    const storeUp = $data.shared === 2 && text(share, '.store') === '2'
-    $data.shared = 1
+    const storeUp = this.$shared === 2 && text(share, '.store') === '2'
+    this.$shared = 1
     await wait()
-    check('A component can change the data of another one through its $data', storeUp, text(share, '.store') === '1')
+    check('A component can change the variables of another one through its scope', storeUp, text(share, '.store') === '1')
 
     share.$querySelector('.cell').click()
     await wait()
-    const cellUp = $data.cell() === 2 && find('b.cell').textContent === '2'
-    $data.cell(1)
+    const cellUp = this.$cell() === 2 && find('b.cell').textContent === '2'
+    this.$cell(1)
     await wait()
     check('A signal can be passed and changed on both sides', cellUp, text(share, '.cell') === '1')
 
-    $data.testing = false
+    this.$testing = false
     return checks
   }
 </script>

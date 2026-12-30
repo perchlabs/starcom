@@ -45,7 +45,7 @@
     const chainOff = has('mod-chain', '2')
     const emptyOff = has('else-empty', 'else')
     const valueOff = has('else-value', 'else')
-    el.$data.on = true
+    el.$on = true
     await wait()
     const result = [
       ['*if comes before *each, in any order', noneYet && has('if-each', 'ab')],

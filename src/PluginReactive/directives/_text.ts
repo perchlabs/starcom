@@ -9,19 +9,25 @@ import {
 } from '../../common.ts'
 import {
   DEFAULT_KEY,
-  TEXT_MOD_APPEND,
-  TEXT_MOD_PREPEND,
-  TEXT_MOD_REPLACE,
 } from '../reference.ts'
 import { warnValueIgnored } from '../../directive.ts'
-import { printEffect, toText } from '../print.ts'
+import type { PrintMods } from '../io.ts'
+import { printEffect, toText } from '../io.ts'
+import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
-const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
+// Content is appended by default.
+type TextMods = PrintMods & {
+  replace?: ModFlag
+  append?: ModFlag
+  prepend?: ModFlag
+}
+
+const placements = ['replace', 'append', 'prepend'] as const
 
 // Shared by `%` (text) and `%%` (html).  Whether content is HTML is fixed by the operator, never
 // by a modifier.
-const textHandler = (isHTML: boolean): PassiveHandler => (
+const textHandler = (isHTML: boolean): PassiveHandler<TextMods> => (
   ctx,
   el,
   dir,
@@ -37,13 +43,13 @@ const textHandler = (isHTML: boolean): PassiveHandler => (
   const end = new Text
   // A `<meta>` prints in its own place, as it has no content to place anything in.
   if (isMetaElement(el)) {
-    if (placements.some(mod => mod in mods)) {
+    if (placements.some(mod => mods[mod])) {
       logWarn(`'${full}' is ignored on <meta>`)
     }
     el.before(start, end)
   } else {
     // With `.replace` the existing content has already been removed by `clearContent`.
-    el[TEXT_MOD_PREPEND in mods ? 'prepend' : 'append'](start, end)
+    el[mods.prepend ? 'prepend' : 'append'](start, end)
   }
 
   printEffect(ctx.content ?? ctx, expOrName || DEFAULT_KEY, mods, value => {
@@ -59,8 +65,8 @@ const textHandler = (isHTML: boolean): PassiveHandler => (
 
 // Remove the content of an element which prints with `.replace`.  This must run before the children
 // are walked.  Otherwise their directives would be left running without their elements.
-const clearContent: PassiveHandler = (_ctx, el, [, mods]) => {
-  if (TEXT_MOD_REPLACE in mods) {
+const clearContent: PassiveHandler<TextMods> = (_ctx, el, [, mods]) => {
+  if (mods.replace) {
     el.replaceChildren()
   }
 }
@@ -69,9 +75,9 @@ export const _text = {
   ops: '%',
   prepare: clearContent,
   run: textHandler(false),
-} satisfies PassiveDirective
+} satisfies PassiveDirective<TextMods>
 export const _html = {
   ops: '%%',
   prepare: clearContent,
   run: textHandler(true),
-} satisfies PassiveDirective
+} satisfies PassiveDirective<TextMods>

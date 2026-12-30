@@ -24,7 +24,7 @@
     <div *await="load(id)" *then="value" %value></div>
   </div>
   <div class="fetch">
-    <div *get="url">pending</div>
+    <div *get.response="url">pending</div>
     <div *then="res">then: <meta %="res.status"></div>
     <div *catch="err">catch: <meta %="err.status"></div>
   </div>
@@ -39,7 +39,7 @@
   </form>
   <p>
     <template *if="true"><i @click="sent = $get('/b')"></i></template>
-    <b *await="sent" *then="res" %="res.status"></b>
+    <b *await.response="sent" *then="res" %="res.status"></b>
     <b *catch="err" %="`failed ${err.status}`"></b>
   </p>
 </template>
@@ -72,26 +72,25 @@
     setTimeout(() => fail ? reject(value) : resolve(value), 2000))
 
   export async function run() {
-    const {$data} = this
     const has = (name, text) =>
       this.$querySelector(name).textContent.replace(/\s+/g, ' ').trim() === text
     // Gives the blocks a new promise, and returns the functions which settle it.
     const start = async () => {
       const {promise, resolve, reject} = Promise.withResolvers()
-      $data.promise = promise
+      this.$promise = promise
       await wait()
       return {resolve, reject}
     }
     await wait()
 
     const waits = has('.blocks', '') && has('.single', '') && has('.fetch', '')
-    $data.promise = 'plain'
+    this.$promise = 'plain'
     await wait()
     const plain = has('.blocks', 'then: plain')
-    $data.promise = Promise.resolve(null)
+    this.$promise = Promise.resolve(null)
     await wait()
     const givesNull = has('.blocks', 'then:')
-    $data.promise = null
+    this.$promise = null
     await wait()
     const cleared = has('.blocks', '')
 
@@ -100,7 +99,7 @@
     const observer = new MutationObserver(records => records.forEach(({addedNodes}) =>
       addedNodes.forEach(node => flashed ||= node.textContent === 'pending')))
     observer.observe(this.$querySelector('.blocks'), {childList: true})
-    $data.promise = Promise.resolve('at once')
+    this.$promise = Promise.resolve('at once')
     await wait()
     const noPending = has('.blocks', 'then: at once') && !flashed
     observer.disconnect()
@@ -133,7 +132,7 @@
     const singleAgain = single && has('.single', 'newest')
 
     const late = await start()
-    $data.promise = undefined
+    this.$promise = undefined
     await wait()
     late.resolve('late')
     await wait()
@@ -141,7 +140,7 @@
 
     // A slow server gets a few seconds.
     const fetched = async (url, text) => {
-      $data.url = url
+      this.$url = url
       for (let i = 0; i < 25 && !has('.fetch', text); i++) {
         await wait()
       }
@@ -150,13 +149,13 @@
     const fetches = await fetched('/content.html', 'then: 200') && await fetched('/does-not-exist', 'catch: 404') &&
       await fetched(null, '') && await fetched('/content.html', 'then: 200')
     // Stopped before its response is there.
-    $data.url = '/does-not-exist'
-    $data.url = undefined
+    this.$url = '/does-not-exist'
+    this.$url = undefined
     await wait()
     const fetchCleared = has('.fetch', '')
 
     const called = has('.call', 'item 1')
-    $data.id = 2
+    this.$id = 2
     await wait()
     const calledAgain = called && has('.call', 'item 2')
 
@@ -188,7 +187,7 @@
     window.fetch = fetch
     send.remove()
 
-    $data.testing = false
+    this.$testing = false
 
     return [
       ['Without a value nothing is shown', waits],

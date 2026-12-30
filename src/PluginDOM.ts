@@ -15,7 +15,14 @@ import {
   observeMutations,
   logError,
   getAttr,
+  ObjectAssign,
 } from './common.ts'
+import { componentOf, helpers, ROOT } from './helpers.ts'
+
+ObjectAssign(helpers, {
+  $querySelector(v: string) { return componentOf(this)[ROOT].querySelector(v) },
+  $querySelectorAll(v: string) { return queryAll(componentOf(this)[ROOT], v) },
+})
 
 export default {
   async onStart(man: ComponentManager) {

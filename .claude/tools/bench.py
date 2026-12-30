@@ -19,7 +19,10 @@ PAGE = page('''
 <template *com="x-block"><meta $on=false $n=0><div *if="on">ELEMENTS</div></template>
 <template *com="x-list"><meta $rows="[]"><p *each="r in rows" :key="r"><b %r></b><i ?title="r"></i></p></template>
 <script>
-(async () => {
+// Older bundles have the variables in `$data`.
+const set = (el, name, value) => el.$data ? el.$data[name] = value : el['$' + name] = value
+
+;(async () => {
   await Promise.all(['x-block', 'x-list'].map(name => customElements.whenDefined(name)))
   const block = document.createElement('x-block'), list = document.createElement('x-list')
   document.body.append(block, list)
@@ -44,18 +47,18 @@ PAGE = page('''
   }
 
   for (let i = 0; i < 24; i++) {
-    await time('mount', () => block.$data.on = true)
-    await time('update', () => block.$data.n++)
-    await time('unmount', () => block.$data.on = false)
+    await time('mount', () => set(block, 'on', true))
+    await time('update', () => set(block, 'n', i + 1))
+    await time('unmount', () => set(block, 'on', false))
 
     const start = performance.now()
-    list.$data.rows = Array.from({length: 600}, (_, i) => i + 1)
+    set(list, 'rows', Array.from({length: 600}, (_, i) => i + 1))
     await rows(600)
     ;(times.rows ??= []).push(performance.now() - start)
-    await time('clear', () => list.$data.rows = [])
+    await time('clear', () => set(list, 'rows', []))
   }
   if (AWAY) {
-    block.$data.on = true
+    set(block, 'on', true)
     await wait(50)
     for (let i = 0; i < 24; i++) {
       await time('away', () => block.remove())
@@ -92,7 +95,10 @@ def keeps_state(browser, build):
     return run_page(browser, build, {'/': page('''
 <template *com="x-state"><meta $n=0><b %n></b></template>
 <script>
-(async () => {
+// Older bundles have the variables in `$data`.
+const set = (el, name, value) => el.$data ? el.$data[name] = value : el['$' + name] = value
+
+;(async () => {
   await customElements.whenDefined('x-state')
   const el = document.createElement('x-state')
   document.body.append(el)
@@ -102,7 +108,7 @@ def keeps_state(browser, build):
   document.body.append(el)
   await wait(100)
   try {
-    el.$data.n = 1
+    set(el, 'n', 1)
   } catch {}
   await wait(100)
   report(shadow(el).querySelector('b')?.textContent === '1')

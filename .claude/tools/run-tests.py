@@ -29,7 +29,7 @@ DRIVER = '''<script>
     await wait(100)
   } while (root.querySelector('header button').textContent === 'Stop')
   await wait(100)
-  const {tests} = runner().$data
+  const tests = runner().$tests
   report({tests: tests.map(({title, checks}) => ({title, checks})), logs})
 })()
 </script>'''

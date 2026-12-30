@@ -1,10 +1,6 @@
-import type {
-  PropertyElement,
-} from '../reference.ts'
-import { trigger, untracked } from '../store.ts'
-import { isField, readField } from '../field.ts'
+import { trigger, untracked } from '../../store.ts'
 import { withProp } from '../props.ts'
-import { listen, markupName, logWarn } from '../../common.ts'
+import { isField, listen, logWarn, markupName, readField } from '../../common.ts'
 import { _attribute } from './_attribute.ts'
 import { INVALID } from '../../directive.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
@@ -42,7 +38,7 @@ export const _bind = {
         if (prop) {
           // The property can only be followed once the browser has made the element a component.
           customElements.whenDefined(markupName(el)).then(() => ctx.effect(() => {
-            const value = (el as PropertyElement)[prop[0]]
+            const value = (el as any)[prop[0]]
             untracked(() => set(value))
           }, full))
         } else {

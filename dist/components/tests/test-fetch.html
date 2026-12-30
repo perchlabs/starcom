@@ -3,7 +3,7 @@
   setting stops the first button, but the second one has its own.
 -->
 <template *com="test-fetch-settings">
-  <meta $token="'one'" $url $post $body="'first'" $signal>
+  <meta $token="'one'" $url $post-url $body="'first'" $signal>
   <meta +headers="{a: token, b: 'top'}" +cache="'no-store'">
   <meta +mode="'cors'">
 
@@ -25,9 +25,9 @@
   </section>
   <a class="after" @click="$get('/after')"></a>
 
-  <p class="own"><b *get="url" +headers="{own: 1}" *then="res" %="res.status"></b></p>
-  <p class="post"><b *post="post" +body="body" *then="res" %="res.status"></b></p>
-  <p class="await"><b *await="post && $put('/await')" +redirect="'manual'" *then="res" %="res.status"></b></p>
+  <p class="own"><b *get.response="url" +headers="{own: 1}" *then="res" %="res.status"></b></p>
+  <p class="post"><b *post.response="postUrl" +body="body" *then="res" %="res.status"></b></p>
+  <p class="await"><b *await.response="postUrl && $put('/await')" +redirect="'manual'" *then="res" %="res.status"></b></p>
   <p class="signal" +signal="signal"><a @click="$get('/signal')"></a></p>
   <test-fetch-child></test-fetch-child>
 </template>
@@ -82,12 +82,12 @@
 <div +signal="stopped ? AbortSignal.abort() : null">
   <p>
     <button @click="first = $get('/content.html')">Fetch</button>
-    <span *await="first" *then="res" %="`status ${res.status}`"></span>
+    <span *await.response="first" *then="res" %="`status ${res.status}`"></span>
     <span *catch="err" %="err.name"></span>
   </p>
   <p +signal="null">
     <button @click="second = $get('/content.html')">Fetch with its own setting</button>
-    <span *await="second" *then="res" %="`status ${res.status}`"></span>
+    <span *await.response="second" *then="res" %="`status ${res.status}`"></span>
     <span *catch="err" %="err.name"></span>
   </p>
 </div>
@@ -110,7 +110,6 @@
       const el = document.createElement('test-fetch-settings')
       this.$querySelector('.place').append(el)
       await wait()
-      const {$data} = el
       const none = !requests.length
       // Runs something and gives its only request.
       const take = async fn => {
@@ -172,7 +171,7 @@
 
       const remote = await add('test-fetch-remote')
       const press = name => take(() => remote.$querySelector(name).click())
-      const visit = url => take(() => remote.$data.url = url)
+      const visit = url => take(() => remote.$url = url)
       const other = await visit('https://example.com/x')
       check('Headers are only sent to another site with .remote',
         other.headers === 'b=open,c=open,own=1', other.cache === 'no-store')
@@ -189,19 +188,19 @@
         sites.join() === 'false,false,true,true,true')
       remote.remove()
 
-      const own = await take(() => $data.url = '/own')
+      const own = await take(() => el.$url = '/own')
       check('A setting on a fetch directive is for its own request too',
         own.url === '/own', own.headers === 'a=one,b=top,own=1', own.cache === 'no-store')
-      const again = await take(() => $data.token = 'two')
-      check('A fetch directive runs again when the data of a setting changes', again.headers === 'a=two,b=top,own=1')
-      $data.url = null
+      const again = await take(() => el.$token = 'two')
+      check('A fetch directive runs again when a variable in a setting changes', again.headers === 'a=two,b=top,own=1')
+      el.$url = null
       requests = []
-      $data.post = '/post'
+      el.$postUrl = '/post'
       await wait()
       const [post, put] = requests
       check('+body is sent by *post', requests.length === 2, post.method === 'POST', post.body === 'first')
       check('A setting next to *await is for a helper in it', put.method === 'PUT', put.redirect === 'manual')
-      $data.post = null
+      el.$postUrl = null
 
       const code = await take(() => el.$patch('/code', 'x', {cache: 'default'}))
       check('this.$patch has the settings of the component',
@@ -211,14 +210,14 @@
       check('Another component does not have them', child.headers === '', !child.cache, early.url === '/early')
 
       const controller = new AbortController
-      $data.signal = controller.signal
+      el.$signal = controller.signal
       const {signal} = await click('.signal > a')
       const running = !signal.aborted
       controller.abort()
       check('+signal can stop a request', running, signal.aborted)
-      const stopped = await take(() => $data.url = '/stopped')
+      const stopped = await take(() => el.$url = '/stopped')
       const before = !stopped.signal.aborted
-      $data.url = null
+      el.$url = null
       await wait()
       check('A fetch directive still stops its own request', before, stopped.signal.aborted)
       el.remove()

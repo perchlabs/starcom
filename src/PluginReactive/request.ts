@@ -1,13 +1,18 @@
-import type { DataRecord } from './reference.ts'
-import { MOD_REMOTE } from './reference.ts'
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
+import { DATA, helpers } from '../helpers.ts'
 import { INVALID } from '../directive.ts'
+import type { DataRecord, ModFlag } from '../reference.ts'
 import type { PassiveDirective } from './directive_handlers.ts'
 
 // Fetch settings, such as `+headers`, are passed down through the scopes.  The fetch directives and the helpers,
 // such as `$post`, use those of the scope they are in.
 
 type Settings = RequestInit | null | undefined
+
+type SettingMods = {
+  // Also send the headers to other sites, such as with `+headers.remote`.
+  remote?: ModFlag
+}
 
 // Where a scope has the function which gives its settings for a request, which is either to this site or to another.
 // Like a variable, it is inherited from the scope around it.
@@ -50,13 +55,13 @@ export const _setting = {
       return camel === 'options' ? value as Settings : {[camel]: value}
     }
     ObjectDefineProperty(data, SETTINGS, {
-      value: (isSameOrigin: boolean) => mergeSettings(getOuter(isSameOrigin), getInner(), isSameOrigin || MOD_REMOTE in mods),
+      value: (isSameOrigin: boolean) => mergeSettings(getOuter(isSameOrigin), getInner(), isSameOrigin || !!mods.remote),
       configurable: true,
     })
   },
-} satisfies PassiveDirective
+} satisfies PassiveDirective<SettingMods>
 
-// An expression calls a helper with its scope as `this`, and a script with the component, which has it as `$data`.
+// An expression calls a helper with its scope as `this`, and a script with the component, which has it as `DATA`.
 type Caller = DataRecord | undefined
 
 // Fetch with the settings of a scope, where `options` replaces the ones it has.  Also stops when `stop` does.
@@ -67,7 +72,7 @@ export const request = async (
   options?: Settings,
   stop?: AbortSignal,
 ) => {
-  const scope = caller?.$data ?? caller
+  const scope = caller?.[DATA] ?? caller
   const isSameOrigin = new URL(url, document.baseURI).origin === location.origin
   const settings = mergeSettings(scope?.[SETTINGS]?.(isSameOrigin), options)
   const response = await fetch(url, {
@@ -93,7 +98,7 @@ const makeBodyHelper = (method: string) =>
   }
 
 // By the name of the method, which is also the one of its directive, such as `*post`.
-const helpers = {
+const makers = {
   get: makeHelper,
   query: makeBodyHelper,
   post: makeBodyHelper,
@@ -102,8 +107,7 @@ const helpers = {
   delete: makeHelper,
 }
 
-export const fetchMethods = ObjectKeys(helpers)
+export const fetchMethods = ObjectKeys(makers)
 
 // `$get`, `$post` and so on, for expressions and components.
-export const fetchHelpers: DataRecord = {}
-ObjectEntriesEach(helpers, ([name, make]) => fetchHelpers[`$${name}`] = make(name.toUpperCase()))
+ObjectEntriesEach(makers, ([name, make]) => helpers[`$${name}`] = make(name.toUpperCase()))
