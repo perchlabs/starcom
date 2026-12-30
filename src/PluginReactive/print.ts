@@ -1,18 +1,9 @@
-import type { DirectiveDef, DirectiveMods } from '../reference.ts'
+import type { DirectiveMods } from '../reference.ts'
 import type { Context } from './reference.ts'
-import { DIR_EXP, DIR_FULL } from '../reference.ts'
 import { MOD_ONCE } from './reference.ts'
-import { logWarn } from '../common.ts'
 import { untracked } from './store.ts'
 
 export const toText = (value: unknown) => String(value ?? '')
-
-// For a directive whose name already says what it uses, such as `%name`.
-export const warnValueIgnored = (dir: DirectiveDef) => {
-  if (dir[DIR_EXP]) {
-    logWarn(`[${dir[DIR_FULL]}] value ignored`)
-  }
-}
 
 // Evaluate an expression and pass its value to `write`, again on every change unless `.once` is used.
 export const printEffect = (

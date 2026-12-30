@@ -16,9 +16,6 @@ import type {
   PropDefs,
 } from './reference.ts'
 import {
-  ATTRIBUTE_CHANGED,
-  CONNECTED,
-  DISCONNECTED,
   STATIC_OBSERVED_ATTRIBUTES,
 } from '../reference.ts'
 import {
@@ -64,7 +61,7 @@ const CONTEXT_KEY = Symbol()
 const CONNECTION_KEY = Symbol()
 
 export default {
-  async define({Com, Raw, params}: PluginDefineParams) {
+  async onDefine({Com, Raw, params}: PluginDefineParams) {
     const Upgrade = Com as UpgradeComponentConstructor
     const proto = Upgrade.prototype
     const rawProto = Raw.prototype
@@ -118,7 +115,7 @@ export default {
     })
   },
 
-  [ATTRIBUTE_CHANGED](
+  onAttributeChanged(
     {Com, el}: UpgradedPluginCallbackParams,
     kebab: string,
     _oldValue: string | null,
@@ -138,7 +135,7 @@ export default {
     }
   },
 
-  [CONNECTED]({Com, man, el, content}: UpgradedPluginCallbackParams) {
+  onConnected({Com, man, el, content}: UpgradedPluginCallbackParams) {
     let ctx = el[CONTEXT_KEY]
     if (ctx) {
       // It was removed and put back.  The data and the elements are still there.
@@ -160,7 +157,7 @@ export default {
     el[CONNECTION_KEY] = ctx.scope()
   },
 
-  [DISCONNECTED]({el}: UpgradedPluginCallbackParams) {
+  onDisconnected({el}: UpgradedPluginCallbackParams) {
     el[CONNECTION_KEY]?.teardown()
     el[CONTEXT_KEY]?.updateEffects()
   },
@@ -172,7 +169,7 @@ const takeProps = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
-    const [exp, camel, mods, op, kebab, full] = dir
+    const [exp, mods, full, camel, kebab, op] = dir
 
     if (op === '$' && kebab) {
       params.delete(dir)
@@ -201,7 +198,7 @@ const takeProps = (params: ComponentParams): PropDefs => {
       }
 
       propDefs[kebab] = [
-        camel!,
+        camel,
         convert,
         'reflect' in mods,
         isJson ? v => JSON.stringify(v) ?? null : toAttrText,

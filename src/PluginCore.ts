@@ -10,7 +10,7 @@ import {
 } from './common.ts'
 
 export default {
-  async define({
+  async onDefine({
     Raw: {prototype: rawProto},
     exports,
   }: PluginDefineParams): Promise<void> {
@@ -21,7 +21,7 @@ export default {
     }
   },
 
-  construct({el, root}: PluginConstructParams): void {
+  onConstruct({el, root}: PluginConstructParams): void {
     ObjectAssign(el, {
       $querySelector: (v: string) => root.querySelector(v),
       $querySelectorAll: (v: string) => queryAll(root, v),

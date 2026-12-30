@@ -1,5 +1,5 @@
 import type {
-  DirectiveHandler,
+  PassiveHandler,
 } from '../reference.ts'
 import {
   isMetaElement,
@@ -13,19 +13,22 @@ import {
   TEXT_MOD_PREPEND,
   TEXT_MOD_REPLACE,
 } from '../reference.ts'
-import { printEffect, toText, warnValueIgnored } from '../print.ts'
+import { warnValueIgnored } from '../../directive.ts'
+import { printEffect, toText } from '../print.ts'
+import type { PassiveDirective } from '../directive_handlers.ts'
 
 const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
 
 // Shared by `%` (text) and `%%` (html).  Whether content is HTML is fixed by the operator, never
 // by a modifier.
-const textHandler = (isHTML: boolean): DirectiveHandler => (
+const textHandler = (isHTML: boolean): PassiveHandler => (
   ctx,
   el,
   dir,
 ) => {
-  const [exp, camel, mods, , , full] = dir
+  const [exp, mods, full, camel] = dir
   const expOrName = camel ?? exp
+  // If a name was specified then ignore the expression value.
   if (camel) {
     warnValueIgnored(dir)
   }
@@ -39,7 +42,7 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
     }
     el.before(start, end)
   } else {
-    // With `.replace` the existing content has already been removed by `_clearContent`.
+    // With `.replace` the existing content has already been removed by `clearContent`.
     el[TEXT_MOD_PREPEND in mods ? 'prepend' : 'append'](start, end)
   }
 
@@ -54,13 +57,21 @@ const textHandler = (isHTML: boolean): DirectiveHandler => (
   })
 }
 
-export const _text = textHandler(false)
-export const _html = textHandler(true)
-
 // Remove the content of an element which prints with `.replace`.  This must run before the children
 // are walked.  Otherwise their directives would be left running without their elements.
-export const _clearContent: DirectiveHandler = (_ctx, el, [, , mods]) => {
+const clearContent: PassiveHandler = (_ctx, el, [, mods]) => {
   if (TEXT_MOD_REPLACE in mods) {
     el.replaceChildren()
   }
 }
+
+export const _text = {
+  ops: '%',
+  prepare: clearContent,
+  run: textHandler(false),
+} satisfies PassiveDirective
+export const _html = {
+  ops: '%%',
+  prepare: clearContent,
+  run: textHandler(true),
+} satisfies PassiveDirective

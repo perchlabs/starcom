@@ -16,7 +16,7 @@ AI agents working on this project are expected and permitted to use `esbuild` an
 
 - **`<param>`** is read by the core in `defineComponent` ([component_manager.ts](../src/component_manager.ts)), once per component definition.  Only the top-level `<param>` elements of the template count.  They are removed, and their attributes become a set of directive definitions.
 - **The core consumes its own part first.**  Component options such as `+mode` are taken out of that set before any plugin sees it.
-- **Plugins only receive the rest**, as `params` in their `define` step.  A plugin consumes the entries it handles by deleting them from the set, as `takeProps` in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) does for `$name` props.  No plugin sees the `<param>` elements themselves.  Only the earlier `parse` step runs on the raw template, where they are still present.
+- **Plugins only receive the rest**, as `params` in their `onDefine` step.  A plugin consumes the entries it handles by deleting them from the set, as `takeProps` in [PluginReactive.ts](../src/PluginReactive/PluginReactive.ts) does for `$name` props.  No plugin sees the `<param>` elements themselves.  Only the earlier `onParse` step runs on the raw template, where they are still present.
 - **`<meta>`** stays in the template.  The reactive plugin finds it while walking each instance ([walk.ts](../src/PluginReactive/walk.ts)), and runs its directives in that instance's context.  So a `<meta>` works anywhere in the template, and runs again for every instance.  It takes the same directives as any other element, including branch directives such as `*if` and `*get`, but it is removed afterwards.  So it prints in its own place, and `@` listens to its container (the component itself at the top level), or to the window with `.window`.
 
 ## Code style: avoid early-return guards
@@ -24,11 +24,11 @@ Prefer nesting code inside a positive condition over the "happy path" guard patt
 
 - Write `if (ok) { ... }` rather than `if (!ok) { return }` followed by the main code.
 - This applies after `await`s too, such as stale-result checks in async effects.
-- Guards are still allowed when nesting would make the code clearly harder to read, or when the guard produces a warning, such as a directive handler that warns about invalid input and stops.
+- Guards are still allowed when nesting would make the code clearly harder to read, or when the guard throws, such as a directive handler which throws `INVALID` for a missing name.
 - Do not rewrite existing guards unless asked.
 
 ## Code style: destructuring directive tuples
-A directive definition (`DirectiveDef` in `src/reference.ts`) is a tuple.  When destructuring one, the pattern may skip at most two positions in a row, such as `[exp, , , op]`.  Separate single holes are fine, such as `[exp, , mods, , kebab]`.
+A directive definition (`DirectiveDef` in `src/reference.ts`) is a tuple.  When destructuring one, the pattern may skip at most two positions in a row, such as `[exp, , , camel]`.  Separate single holes are fine, such as `[exp, , full, , kebab]`.
 
 - If a pattern would need three or more holes in a row, name the fields with the `DIR_*` index constants instead: either an object pattern, `{[DIR_EXP]: exp, [DIR_KEBAB]: attrName}`, or indexing, `dir[DIR_OP]`.
 - Use whichever of the two builds smaller at that site.

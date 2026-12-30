@@ -1,6 +1,5 @@
 import type {
   Context,
-  DirectiveHandler,
   PropDef,
   PropertyElement,
 } from '../reference.ts'
@@ -9,30 +8,34 @@ import { isField, writeField } from '../field.ts'
 import { withProp } from '../props.ts'
 import { writeAttr } from '../../common.ts'
 import { bindClass, bindStyle } from './_classStyle.ts'
+import { INVALID } from '../../directive.ts'
+import type { PassiveDirective } from '../directive_handlers.ts'
 
 // `?name` passes a value to its element: to a form field, to a prop of a component, or to an attribute.
-export const _attribute: DirectiveHandler = (
-  ctx,
-  el,
-  [exp, camel, , , name, full],
-) => {
-  if (name === 'class') {
-    bindClass(ctx, el, exp)
-  } else if (name === 'style') {
-    bindStyle(ctx, el as Element & ElementCSSInlineStyle, exp)
-  } else if (name) {
-    const read = () => ctx.eval(exp || camel!)
-
-    if (isField(el, name)) {
-      bindField(ctx, el, name, read)
-    } else {
-      withProp(el, name, prop => ctx.effect(
-        () => prop ? writeProp(el, prop, read()) : writeAttribute(el, name, read()),
-        full,
-      ))
+export const _attribute = {
+  ops: '?',
+  run: (ctx, el, [exp, , full, camel, name]) => {
+    if (!name) {
+      throw INVALID
     }
-  }
-}
+    if (name === 'class') {
+      bindClass(ctx, el, exp)
+    } else if (name === 'style') {
+      bindStyle(ctx, el as Element & ElementCSSInlineStyle, exp)
+    } else {
+      const read = () => ctx.eval(exp || camel)
+
+      if (isField(el, name)) {
+        bindField(ctx, el, name, read)
+      } else {
+        withProp(el, name, prop => ctx.effect(
+          () => prop ? writeProp(el, prop, read()) : writeAttribute(el, name, read()),
+          full,
+        ))
+      }
+    }
+  },
+} satisfies PassiveDirective
 
 const bindField = (ctx: Context, el: Element, name: string, read: () => unknown) => {
   let value: unknown

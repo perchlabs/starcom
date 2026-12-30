@@ -7,6 +7,7 @@ import {
   queryAll,
   ArrayFrom,
   attempt,
+  listen,
 } from './common.ts'
 import {
   COM_ATTR,
@@ -16,11 +17,11 @@ import {
 let sheets: CSSStyleSheet[] = []
 
 export default {
-  async start(_man: ComponentManager) {
+  async onStart(_man: ComponentManager) {
     sheets = await loadSheets()
   },
 
-  construct({root}: PluginConstructParams): void {
+  onConstruct({root}: PluginConstructParams): void {
     root.adoptedStyleSheets.push(...sheets)
   },
 } as Plugin
@@ -33,8 +34,8 @@ const loadSheets = async (): Promise<CSSStyleSheet[]> => {
   const loading = queryAll<HTMLStyleElement | HTMLLinkElement>(document.head, `:is(style,link)[${CSS.escape(COM_ATTR)}]`)
     .map(async el => el.sheet ??
       new Promise((resolve, reject) => {
-        el.addEventListener('load', () => resolve(el.sheet))
-        el.addEventListener('error', reject)
+        listen(el, 'load', () => resolve(el.sheet))
+        listen(el, 'error', reject)
       })
     )
 
