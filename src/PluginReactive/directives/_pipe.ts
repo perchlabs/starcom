@@ -15,7 +15,7 @@ import {
 } from '../../common.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
 import { INVALID, warnValueIgnored } from '../../directive.ts'
-import { printEffect, toText } from '../print.ts'
+import { printEffect, toText } from '../io.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.

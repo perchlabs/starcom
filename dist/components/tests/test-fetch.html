@@ -25,9 +25,9 @@
   </section>
   <a class="after" @click="$get('/after')"></a>
 
-  <p class="own"><b *get="url" +headers="{own: 1}" *then="res" %="res.status"></b></p>
-  <p class="post"><b *post="post" +body="body" *then="res" %="res.status"></b></p>
-  <p class="await"><b *await="post && $put('/await')" +redirect="'manual'" *then="res" %="res.status"></b></p>
+  <p class="own"><b *get.response="url" +headers="{own: 1}" *then="res" %="res.status"></b></p>
+  <p class="post"><b *post.response="post" +body="body" *then="res" %="res.status"></b></p>
+  <p class="await"><b *await.response="post && $put('/await')" +redirect="'manual'" *then="res" %="res.status"></b></p>
   <p class="signal" +signal="signal"><a @click="$get('/signal')"></a></p>
   <test-fetch-child></test-fetch-child>
 </template>
@@ -82,12 +82,12 @@
 <div +signal="stopped ? AbortSignal.abort() : null">
   <p>
     <button @click="first = $get('/content.html')">Fetch</button>
-    <span *await="first" *then="res" %="`status ${res.status}`"></span>
+    <span *await.response="first" *then="res" %="`status ${res.status}`"></span>
     <span *catch="err" %="err.name"></span>
   </p>
   <p +signal="null">
     <button @click="second = $get('/content.html')">Fetch with its own setting</button>
-    <span *await="second" *then="res" %="`status ${res.status}`"></span>
+    <span *await.response="second" *then="res" %="`status ${res.status}`"></span>
     <span *catch="err" %="err.name"></span>
   </p>
 </div>

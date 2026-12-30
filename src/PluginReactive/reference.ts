@@ -114,6 +114,9 @@ export const MOD_HOLD = 'hold'
 
 // Only for fetch settings.  Also send the headers to other sites, such as with `+headers.remote`.
 export const MOD_REMOTE = 'remote'
+// What a fetch directive or `*await` gives for a response, instead of its text: the data of its JSON, or the response.
+export const MOD_JSON = 'json'
+export const MOD_RESPONSE = 'response'
 
 // Only for pipes.  How long a message is valid for, such as `.expire(5s)`.
 export const MOD_EXPIRE = 'expire'

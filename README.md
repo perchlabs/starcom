@@ -4,7 +4,7 @@
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
 - `23.3k` minified
-- `11.3k` gzipped
+- `11.4k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -653,13 +653,25 @@ While the value is `null` or `undefined` nothing is shown.  So a button can star
 <div *then="res" %%res></div>
 ```
 
-`*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The return value will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
+`*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The text of the response will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
 
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->
 <!-- %% prints raw html from the default store value -->
 <div *get="/content.html" %%></div>
 ```
+
+Use `.json` to get the data of a JSON response instead of its text.
+
+```html
+<div *get.json="/users">Loading</div>
+<ul *then="users">
+  <li *each="user in users" %="user.name"></li>
+</ul>
+<div *catch="err">Failed</div>
+```
+
+Use `.response` to get the `Response` itself, such as for its `status` or `headers`.  Both also work on an `*await`, such as `*await.json="$get('/users')"`.
 
 A response with an error status (any status outside 200-299) goes to `*catch` with the `Response` as its value.  A network failure also goes to `*catch`, but its value is an `Error`, which has no `status`.  Without a `*catch` nothing is shown and the error is logged to the console.
 
@@ -668,6 +680,8 @@ A response with an error status (any status outside 200-299) goes to `*catch` wi
 <div *then="res" %%res></div>
 <div *catch="err">Failed: <meta %="err.status"> <meta %%err></div>
 ```
+
+A response can only be read once, so print `err` once, or read it yourself, such as the data of a JSON error with `%="err.json().then(data => data.message)"`.
 
 #### Fetch Helpers
 

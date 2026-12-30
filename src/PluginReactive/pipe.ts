@@ -2,6 +2,7 @@ import type { Context } from './reference.ts'
 import type { DirectiveDef } from '../reference.ts'
 import { MOD_EXPIRE, MOD_ONCE } from './reference.ts'
 import { attempt, logWarn, ObjectCreate, toMs } from '../common.ts'
+import { readContent } from './io.ts'
 import { untracked } from './store.ts'
 
 export interface Pipe {
@@ -44,10 +45,7 @@ const createPipe = (name: string): PipeAccessor => {
   const pipe: Pipe = {
     async send(value, expire) {
       const limit = toLimit(expire, name)
-      value = await value
-      if (value instanceof Response) {
-        value = await value.text()
-      }
+      value = await readContent(await value)
 
       const message: Message = [value, ++count, performance.now(), limit]
       kept.forEach(old => old[3] ?? kept.delete(old))
