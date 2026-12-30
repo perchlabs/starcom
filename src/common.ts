@@ -32,7 +32,9 @@ export const {
   getOwnPropertyDescriptors: ObjectDescriptors,
   // values: ObjectValues,
 } = Object
-export const {warn: logWarn, error: logError} = console
+// The console is looked up for each message, so that a test can replace its functions while it runs.
+export const logWarn = (...args: unknown[]) => console.warn(...args)
+export const logError = (...args: unknown[]) => console.error(...args)
 
 // Run `fn` and log its error, so that it cannot stop other effects or a teardown.  A returned promise is
 // ignored.  The store calls every computed value, effect and cleanup with this, and relies on it not

@@ -1,0 +1,160 @@
+<!--
+  A mistake in a directive logs a message, and does not stop the rest of its component.
+-->
+
+<!-- Each of these needs a name. -->
+<template *com="test-invalid-name">
+  <meta $x=7>
+  <b @="x">1</b>
+  <b @.once="x">2</b>
+  <b |@="x">3</b>
+  <b ?="x">4</b>
+  <b ?@="x">5</b>
+  <b --="x">6</b>
+  <b $--="x">7</b>
+  <b $|>8</b>
+  <b +="x">9</b>
+  <b $.sync="x">10</b>
+  <i class="after" %x></i>
+</template>
+
+<!-- Nothing uses these. -->
+<template *com="test-invalid-unknown">
+  <meta $x=7>
+  <b *iff="x">1</b>
+  <b *then="n">2</b>
+  <b *catch>3</b>
+  <b *else>4</b>
+  <b *else-if="x">5</b>
+  <b %%%="x">6</b>
+  <b ?some_name="x">7</b>
+  <i class="after" %x></i>
+</template>
+
+<!-- The value of each of these is ignored. -->
+<template *com="test-invalid-value">
+  <meta $x=7 $on=false>
+  <b *if="on">0</b><b *else="on">1</b>
+  <b %x="on"></b>
+  <b $|test-invalid="x">2</b>
+  <i class="after" %x></i>
+</template>
+
+<!-- These need a function, a declared pipe or something to bind to. -->
+<template *com="test-invalid-use">
+  <meta $x=7>
+  <b @click="x">1</b>
+  <b ()="x">2</b>
+  <b |test-invalid-none="x">3</b>
+  <b |@test-invalid-none="() => x">4</b>
+  <b |%test-invalid-none>5</b>
+  <b ?@title="x">6</b>
+  <i class="after" %x></i>
+</template>
+
+<!-- The element of a branch directive stays as it is after a mistake. -->
+<template *com="test-invalid-branch">
+  <meta $x=7>
+  <b *each="x">1</b>
+  <b *await>2</b>
+  <b *get>3</b>
+  <b *use="x">4</b>
+  <template *use></template>
+  <i class="after" %x></i>
+</template>
+
+<!-- A mistake does not stop the other directives of its element, or those in its content. -->
+<template *com="test-invalid-same">
+  <meta $x=7>
+  <b class="same" @="x" ?title="x" +="x"><i %x></i></b>
+  <b class="throws" ()="() => { throw 'oops' }" ?title="x">2</b>
+  <b class="throws" %="(() => { throw 'oops' })()" ?title="x"></b>
+  <i class="after" %x></i>
+</template>
+
+<div class="place" hidden></div>
+<p>This test has nothing to try by hand.</p>
+
+<script>
+  const wait = () => new Promise(resolve => setTimeout(resolve, 200))
+
+  // Give everything which is logged while `fn` runs, such as `warn [*else] value ignored`.
+  const logged = async fn => {
+    const logs = []
+    const {warn, error} = console
+    console.warn = (...args) => logs.push(`warn ${args.join(' ')}`)
+    console.error = (...args) => logs.push(`error ${args.join(' ')}`)
+    try {
+      await fn()
+    } finally {
+      Object.assign(console, {warn, error})
+    }
+    return logs
+  }
+
+  export async function run() {
+    const place = this.$querySelector('.place')
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+
+    // Check that a component logs these messages and no others, and that its content is still shown.
+    const component = async (name, title, text, messages) => {
+      const el = document.createElement(`test-invalid-${name}`)
+      const logs = await logged(async () => {
+        place.append(el)
+        await wait()
+      })
+      messages.forEach(message => check(`${title}: ${message}`, logs.includes(message)))
+      check(`${title}: nothing else is logged`, logs.length === messages.length)
+      check(`${title}: the content is still shown`,
+        [...el.$querySelectorAll('b')].map(b => b.textContent).join() === text,
+        el.$querySelector('.after').textContent === '7')
+      return el
+    }
+
+    await component('name', 'Without a name', '1,2,3,4,5,6,7,8,9,10', [
+      ...['@', '@.once', '|@', '?', '?@', '--', '$--', '$|', '+'].map(op => `error [${op}] Invalid directive`),
+      'error [$.sync] needs a name',
+    ])
+
+    await component('unknown', 'Not used by anything', '1,2,3,4,5,6,7',
+      ['*iff', '*then', '*catch', '*else', '*else-if', '%%%', '?some_name'].
+      map(full => `warn Invalid directive '${full}'`))
+
+    await component('value', 'A value which has no use', '1,7,2',
+      ['*else', '%x', '$|test-invalid'].map(full => `warn [${full}] value ignored`))
+
+    await component('use', 'A value which cannot be used', '1,2,3,4,5,6', [
+      'error [@click] not a function: x',
+      'error [()] not a function: x',
+      ...['|', '|@', '|%'].map(op => `error [${op}test-invalid-none] pipe not declared`),
+      'warn [?@title] not a form field or a prop',
+    ])
+
+    await component('branch', 'A branch directive', '1,2,3,4', [
+      'error [*each] expression: x',
+      'error [*await] empty expression',
+      'error [*get] empty expression',
+      'error [*use] not a template',
+      'error [*use] empty expression',
+    ])
+
+    const same = await component('same', 'Several directives', '7,2,', [
+      'error [@] Invalid directive',
+      'error [+] Invalid directive',
+      'error [()] oops',
+      "error [eval]  (() => { throw 'oops' })() oops",
+    ])
+    check('The other directives of the same element still work',
+      [...same.$querySelectorAll('b')].every(b => b.title === '7'))
+
+    place.replaceChildren()
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+</style>

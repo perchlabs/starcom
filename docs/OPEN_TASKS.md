@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 23,815 raw and 11,597 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 23,849 raw and 11,604 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -22,7 +22,7 @@ In suggested order within each group.
 | D7 | Second and later scripts run globally | |
 | D8 | Unknown event modifiers are ignored | |
 | **Other** | | |
-| I2–I11 | [Improvements](#improvements) | |
+| I2–I13 | [Improvements](#improvements) | |
 
 ## Bugs
 
@@ -77,6 +77,7 @@ Event names are always kebab-case since `973da59`, so `@my-event` handles `my-ev
 | **I8** | Let `Object.keys($data)` work in every scope | Inside a nested scope it gave nothing in testing.  See `ownKeys` in `createFallbackProxy`. |
 | **I10** | Give a slow theme to components which were made before it loaded | They never get it now.  Idea: adopt an empty stylesheet for each theme straight away, and fill it with `replaceSync` once the theme has loaded.  See [PluginStyle.ts](../src/PluginStyle.ts). |
 | **I11** | Add licences | `alien-signals` is copied in without its licence notice, and Starcom has no licence of its own. |
+| **I13** | Test component files which cannot be used | No test covers a missing file, a wrong `Content-Type` or a full page with a `<!DOCTYPE>`, or that a failed download is tried again.  See `fetchTemplate` in [component_manager.ts](../src/component_manager.ts). |
 
 **Tried and dropped:** skipping the lazy component search when nothing is lazy made no measurable difference to list speed.
 
@@ -88,12 +89,17 @@ Nothing is open.
 
 ## Testing
 
-There is no automated test suite.  Use the Test route in `dist/`, and small HTML pages in headless Firefox against the built `dist/starcom.js`.  Compare each fix with the previous build on the same page.
+The tests are the components in [dist/components/tests/](../dist/components/tests/).  Run them on the Test route, or all at once in headless Firefox and Chromium with [run-tests.py](../.claude/tools/run-tests.py), after `./build.sh`.
+
+- Add a check for each fix, and see that it fails on the previous build: `run-tests.py --build <revision>`.
+- `run-tests.py` does not fail when something unexpected is logged.  Use `--logs` to see the messages.
+- To check a message, replace `console.warn` and `console.error` while the test runs, as [test-invalid.html](../dist/components/tests/test-invalid.html) does.
+
+For anything else, use small HTML pages in a headless browser:
 
 - Use a new Firefox profile for each run, and delete it afterwards.  Profiles are large, and `/tmp` may be held in memory.
 - Many small pages can run at once as iframes of one page, which is much faster than starting Firefox for each.
-- Shadow roots are closed by default.  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads.
-- Wrap `console.warn` and `console.error` before Starcom loads too, because it keeps the versions which exist at that moment.
+- Shadow roots are closed by default.  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads, as [browser.py](../.claude/tools/browser.py) does.
 - `./build.sh --dev` serves the bundle from memory and does not write `dist/starcom.js`.  Run `./build.sh` before measuring, testing or committing the bundle.
 - `gzip` stores the file name, so compare gzip sizes of files with the same name.
 
