@@ -23,7 +23,6 @@ export const setBeforeConnect = (el: Element, camel: string, value: unknown) => 
   ObjectDefineProperty(el, camel, {
     value,
     configurable: true,
-    enumerable: true,
     writable: true,
   })
 }
