@@ -7,10 +7,17 @@ import {
 } from '../reference.ts'
 import {
   createTemplate,
+  isArray,
+  isFunction,
   isMetaElement,
+  logWarn,
   ObjectDefineProperty,
   removeBetween,
 } from '../../common.ts'
+import { toSimpleOrFunctionExp } from '../expression.ts'
+import { trigger } from '../store.ts'
+import type { TimingMods } from '../timing.ts'
+import { withTiming } from '../timing.ts'
 import type { PipeMods } from '../pipe.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
 import { INVALID, warnValueIgnored } from '../../directive.ts'
@@ -55,6 +62,32 @@ export const _pipe = {
     printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
   },
 } satisfies PassiveDirective<PipeSendMods>
+
+// `|@name` handles the messages of a pipe.
+export const _pipeEvent = {
+  ops: '|@',
+  run: (ctx, el, dir) => {
+    const [exp, mods, full, camel] = dir
+    if (!camel) {
+      throw INVALID
+    }
+    const evalExp = () => ctx.eval(toSimpleOrFunctionExp(exp, '$msg'))
+    const value = evalExp()
+
+    // Anything except a function is a path to an array, which each message is added to.  It is read again each time,
+    // because the variable can be replaced.
+    const handler = isFunction(value) ? value.bind(el) : (msg: unknown) => {
+      const list = evalExp()
+      if (isArray(list)) {
+        list.push(msg)
+        trigger(evalExp)
+      } else {
+        logWarn(`[${full}] not an array`)
+      }
+    }
+    pipeEffect(ctx, dir, withTiming(ctx, handler, mods, full))
+  },
+} satisfies PassiveDirective<PipeMods & TimingMods>
 
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.
