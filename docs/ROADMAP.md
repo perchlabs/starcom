@@ -5,7 +5,41 @@ This document tracks candidate work. Items are not commitments until prioritized
 ## Now
 
 ## Next
-- Allow for events and fetches or promises to be combined.
+- Load or send something with one attribute, as HTMX does.  These features work on their own and together, so any or all of them can be added:
+  - **Fetch from an event**, with the method as a modifier.  The value is the URL, and `|name` is the pipe which gets the result.  A form or a field sends its own data, and `.post` on a form implies `.prevent`.
+
+    ```html
+    <button @click.get="/part" |page>Load</button>
+    <input name="q" @input.debounce(300).get="/search" |results>
+    <form @submit.post="/users" |saved>…</form>
+    ```
+
+  - **Fetch from what the HTML already says**, with `.fetch`.  The URL and the method come from `href`, `action` and `method`, so it is still a normal link or form without the script.
+
+    ```html
+    <a href="/news" @click.fetch |main>News</a>
+    <form action="/users" method="post" @submit.fetch |saved>…</form>
+    ```
+
+  - **Start a fetch directive with an event**, with `+on`.  The element shows until the event, and `*then` and `*catch` work as they do now.
+
+    ```html
+    <button *get="/part" +on="click">Load</button>
+    <div *then="res" %%res></div>
+    <div *catch="err">Failed: <meta %="err.status"></div>
+    ```
+
+  - **Give an event to a fetch helper**, such as `$post`, which then sends the data of its form.
+
+    ```html
+    <form @submit.prevent="saved = $post('/users', $event)">…</form>
+    ```
+
+  Still to be designed:
+  - Where the result of an event goes without a `|name`.  HTMX puts it inside the element.
+  - How the error of an event is handled, such as with another event on the element.
+  - How to show that an event is loading, such as with `aria-busy` on the element.
+  - How the element of a `+on` can stay after the result is shown, such as with `.keep`.
 - Allow for multiple events to be assigned to single handler `@[click,hover]="handler"`
 
 ## Later
