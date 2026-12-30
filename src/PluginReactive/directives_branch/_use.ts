@@ -1,3 +1,4 @@
+import { man } from '../../component_manager.ts'
 import type {
   Context,
 } from '../reference.ts'
@@ -15,7 +16,7 @@ import type { BranchDirective } from '../directive_handlers.ts'
 
 // Load the component of a name or a URL, and give its name once the browser knows it.  Gives nothing for an empty
 // value, or for one which cannot be resolved, which is logged.
-const load = async ({man, host}: Context, ref: string): Promise<string | undefined> => {
+const load = async ({host}: Context, ref: string): Promise<string | undefined> => {
   const ident = ref && attempt(() => man.resolve(ref, host), '*use') as ComponentIdentity | undefined
   if (ident) {
     const {name} = ident

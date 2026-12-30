@@ -1,20 +1,22 @@
 import type {
   AnyMods,
   DirectiveDef,
+  DirectiveExp,
   ModValue,
 } from './reference.ts'
 import { DIR_EXP, DIR_FULL } from './reference.ts'
 import {
-  attributeEntries,
+  getAttr,
   kebabToCamel,
   logWarn,
   removeAttr,
 } from './common.ts'
 
+// Only reads the names at first, because most attributes are not directives and this runs for every element.
 export const getDirectives = (el: Element, reFilter?: RegExp) =>
-  attributeEntries(el).
-  filter(([k]) => reFilter?.test(k) ?? true).
-  map(item => parseDirective(...item)).
+  el.getAttributeNames().
+  filter(name => reFilter?.test(name) ?? true).
+  map(name => parseDirective(name, getAttr(el, name)!)).
   filter(dir => !!dir)
 
 // The first directive which matches is removed from its element.
@@ -52,6 +54,10 @@ export const warnValueIgnored = (dir: DirectiveDef) => {
     logWarn(`[${dir[DIR_FULL]}] value ignored`)
   }
 }
+
+// Whether the value of a directive is a URL without quotes, such as `/a`, `./a` or `https://a.b`, and not an expression.
+// Only for the value as it is written.  The result of an expression is already the URL.
+export const isDirectiveUrl = (exp: DirectiveExp) => /^(\.?|https?:\/)\//.test(exp)
 
 // The number of a modifier which limits how often something happens, such as 3 for `.once(3)`, or 1 without a value.
 // When it is not set it is `Infinity`, so that it never runs out.  A wrong number logs a warning and gives 1.

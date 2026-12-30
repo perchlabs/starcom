@@ -1,6 +1,5 @@
 import type {
-  ComponentManager,
-  PluginConstructParams,
+  PluginCallbackParams,
   Plugin,
 } from './reference.ts'
 import {
@@ -17,11 +16,11 @@ import {
 let sheets: CSSStyleSheet[] = []
 
 export default {
-  async onStart(_man: ComponentManager) {
+  async onStart() {
     sheets = await loadSheets()
   },
 
-  onConstruct({root}: PluginConstructParams): void {
+  onConstruct({root}: PluginCallbackParams): void {
     root.adoptedStyleSheets.push(...sheets)
   },
 } as Plugin

@@ -11,6 +11,9 @@ AI agents working on this project are expected and permitted to use `esbuild` an
 - After changing anything in `src/`, rebuild `dist/starcom.js` to see that the build succeeds.
 - Do not commit `dist/starcom.js` after every small change.  A human will do this manually, or an Agent can do it upon special request.
 
+## Merging branches
+Never do two merges from one prompt.  Do only the merge which was asked for, and if it seems to need another one first, stop and ask.
+
 ## `<param>` and `<meta>` are different
 `<param>` is the fixed, static way to set up a component, and it is part of the framework itself.  `<meta>` is an ordinary element of the template, which only a plugin gives a meaning.  Do not treat them as two forms of the same thing.
 

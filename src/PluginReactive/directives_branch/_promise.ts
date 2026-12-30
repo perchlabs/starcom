@@ -14,7 +14,6 @@ import { readContent } from '../io.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
-  isUrlPath,
   prefixRegExp,
   removeAttr,
   setAttr,
@@ -24,6 +23,7 @@ import {
 } from '../../common.ts'
 import {
   getDirectives,
+  isDirectiveUrl,
   pullDir,
 } from '../../directive.ts'
 
@@ -162,7 +162,7 @@ export const _promise = {
       const {signal} = controller = new AbortController
 
       try {
-        const source = method && isUrlPath(exp) ? exp : ctxOuter.eval(exp)
+        const source = method && isDirectiveUrl(exp) ? exp : ctxOuter.eval(exp)
         if (source == null) {
           // There is nothing to wait for yet, or not anymore.
           clear()

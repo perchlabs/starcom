@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.6k` minified
-- `11.4k` gzipped
+- `23.4k` minified
+- `11.2k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -685,6 +685,8 @@ While the value is `null` or `undefined` nothing is shown.  So a button can star
 ```
 
 `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The text of the response will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
+
+A URL which starts with `/`, `./`, `http://` or `https://` needs no quotes.  Any other value is an expression.
 
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->

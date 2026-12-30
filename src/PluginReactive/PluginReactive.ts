@@ -1,5 +1,4 @@
 import type {
-  ComponentManager,
   WebComponent,
   WebComponentConstructor,
   Plugin,
@@ -18,11 +17,9 @@ import type {
   PropDefs,
 } from './reference.ts'
 import {
-  CONSTRUCTOR,
   STATIC_OBSERVED_ATTRIBUTES,
 } from '../reference.ts'
 import {
-  isFunction,
   ObjectAssign,
   ObjectKeys,
   ObjectEntriesEach,
@@ -41,18 +38,14 @@ import {
 } from '../store.ts'
 import {
   ObjectDefineProperty,
-  ObjectDescriptors,
   ObjectCreate,
 } from '../common.ts'
 import { makeContext } from './context.ts'
 import { setBeforeConnect } from './utils.ts'
 import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
-import { componentOf, DATA, helpers, INTERNALS, ROOT } from '../helpers.ts'
+import { componentOf, DATA, helpers } from '../helpers.ts'
 import { walkChildren } from './walk.ts'
-
-// Proto and constructor constants.
-const FUNCTIONS_KEY = Symbol()
 
 //////////////////////////
 // Instance constants.
@@ -69,23 +62,12 @@ ObjectAssign(helpers, {
 })
 
 export default {
-  async onDefine({Com, Raw, params}: PluginDefineParams) {
+  async onDefine({Com, params}: PluginDefineParams) {
     const Upgrade = Com as UpgradeComponentConstructor
     const proto = Upgrade.prototype
-    const rawProto = Raw.prototype
-
-    // From user custom prototype.
-    const funcs: FunctionRecord = {}
-    // Descriptors are used because reading a getter here would run it without an element.
-    ObjectEntriesEach(ObjectDescriptors(rawProto), ([k, {value}]) => {
-      if (k !== CONSTRUCTOR && isFunction(value)) {
-        funcs[k] = value
-      }
-    })
 
     const propDefs = takeProps(params)
     registerProps(Com.def.name, propDefs)
-    Upgrade[FUNCTIONS_KEY] = funcs
 
     // A name may be in it twice, because the browser only checks if it contains the name.
     Com[STATIC_OBSERVED_ATTRIBUTES] = Com[STATIC_OBSERVED_ATTRIBUTES].concat(ObjectKeys(propDefs))
@@ -106,7 +88,7 @@ export default {
               data[camel] = next
             }
           } else {
-            // Not connected yet, so keep it for `makeContextData`.
+            // Not connected yet, so keep it for `onConnected`.
             // This allows programmatic creation of elements with assigned props
             // before they're connected, which would otherwise be ignored.
             setBeforeConnect(this, camel, value)
@@ -136,16 +118,24 @@ export default {
     }
   },
 
-  onConnected({Com, man, el, content}: UpgradedPluginCallbackParams) {
+  onConnected({Com, el, content, vars}: UpgradedPluginCallbackParams) {
     let ctx = el[CONTEXT_KEY]
     if (ctx) {
       // It was removed and put back.  The data and the elements are still there.
       ctx.updateEffects()
     } else {
-      ctx = makeContext(man, el, makeContextData(Com, el), el[DATA])
+      const props = propsByComponent[Com.def.name]
+      // A prop replaces a function of the same name.
+      ObjectEntriesEach(props, ([kebab, [camel, convert]]) => {
+        // A property which was set before now is on the element itself, where it hides the one of the class.  It
+        // wins over the attribute.
+        vars[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
+        delete (el as DataRecord)[camel]
+      })
+      ctx = makeContext(el, vars, el[DATA])
       el[CONTEXT_KEY] = ctx
       walkChildren(ctx, content)
-      ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
+      ObjectEntriesEach(props, ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
           ctx.effect(() => writeAttr(el, kebab, toText(ctx.data[camel])), kebab)
         }
@@ -216,32 +206,6 @@ const takeProps = (params: ComponentParams): PropDefs => {
   return propDefs
 }
 
-const makeContextData = (
-  {
-    [FUNCTIONS_KEY]: funcs,
-    def,
-  }: UpgradeComponentConstructor,
-  el: UpgradeComponent,
-) => {
-  const internals = el[INTERNALS]
-  // A function or a prop of the same name replaces the first two.
-  const data: DataRecord = {
-    root: el[ROOT],
-    // Only include internals if it's defined.
-    ...internals && {internals},
-    ...funcs,
-  }
-  ObjectEntriesEach(propsByComponent[def.name], ([kebab, [camel, convert]]) => {
-    // A property which was set before now is on the element itself, where it hides the one of the class.  It
-    // wins over the attribute.
-    data[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
-    delete (el as DataRecord)[camel]
-  })
-  return data
-}
-
-type FunctionRecord = Record<string, (...args: any[]) => any>
-
 interface UpgradeComponent extends WebComponent {
   [CONTEXT_KEY]: Context
   [CONNECTION_KEY]: Context
@@ -249,7 +213,6 @@ interface UpgradeComponent extends WebComponent {
 
 interface UpgradeComponentConstructor extends WebComponentConstructor {
   new (...args: any[]): UpgradeComponent
-  [FUNCTIONS_KEY]: FunctionRecord
 }
 
 type UpgradedPluginCallbackParams = {
@@ -257,5 +220,5 @@ type UpgradedPluginCallbackParams = {
   el: UpgradeComponent
   root: ShadowRoot
   content: DocumentFragment
-  man: ComponentManager
+  vars: DataRecord
 }

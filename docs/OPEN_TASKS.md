@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 24,142 raw and 11,634 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 23,973 raw and 11,514 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -70,7 +70,6 @@ Event names are always kebab-case since `973da59`, so `@my-event` handles `my-ev
 | --- | --- | --- |
 | **I2** | Move fewer rows in `*each` | Bringing the last of 1,000 rows to the front moves 999 rows instead of 1.  With 2,000 rows it took 44 ms. |
 | **I3** | Resolve `import('./x.js')` in components | Only static imports are rewritten, so this fails.  `import(new URL('./x.js', import.meta.url))` works. |
-| **I4** | Accept full URLs in `*get` and the other fetch directives | `*get="https://..."` is run as JavaScript.  `*get="'https://...'"` works. |
 | **I5** | Skip a null item in `*each="{n} in list"` | One null item stops the whole list from updating. |
 | **I6** | Support `Set`, `Map` and other iterables in `*each` | They show nothing, without a warning. |
 | **I7** | Keep `this` for `@click="obj.method"` | The method is called with the element as `this`. |
@@ -136,6 +135,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
 | **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | `da81f29` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
+| **I4** | Accept full URLs in `*get` and the other fetch directives | `a65520e` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
 | **I12** | Support components with `+extends` in `*use` and the empty `*com`.  `*use` now also keeps the old element until the new component is loaded. | `ef4ce6f` |
 | **S1** | Use `reComponentPath.test` instead of `isValidComponentPath` | `c836b2d` |

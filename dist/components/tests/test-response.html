@@ -9,6 +9,8 @@
   <p class="twice"><i *get="/text" *then="text"><b %text></b> <b %%text></b></i></p>
   <p class="html"><i *get="/text"></i></p>
 
+  <p class="url"><i *get="http://a.test/text"></i> <i *get="https://a.test/text?a=1&b=2"></i></p>
+
   <p class="json"><i *get.json="/data" *then="user"><b %="user.name"></b><b *each="n in user.list" %n></b></i></p>
   <p class="await"><i *await.json="$get('/data')" *then="user" %="user.name"></i></p>
   <p class="value"><i *await.json="Promise.resolve('[1]')" *then="value" %="`${typeof value} ${value}`"></i></p>
@@ -59,6 +61,8 @@
     const bodies = {}
     const responses = {
       '/text': () => new Response('<u>hi</u>'),
+      'http://a.test/text': () => new Response('one'),
+      'https://a.test/text?a=1&b=2': () => new Response('two'),
       '/data': () => new Response(DATA, {headers: {a: 'b'}}),
       '/failed': () => new Response(DATA, {status: 409}),
     }
@@ -75,6 +79,8 @@
       check('*then gets the text of a response', has('text', 'string <u>hi</u>'))
       check('It can be printed more than once', has('twice', '<u>hi</u> hi'))
       check('Without a *then it is printed as HTML', has('html', 'hi'))
+
+      check('A full URL needs no quotes', has('url', 'one two'))
 
       check('With .json it gets the data', has('json', 'Ann12'))
       check('*await.json too', has('await', 'Ann'))
