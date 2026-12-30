@@ -1,6 +1,7 @@
 import type {
   AnyMods,
   DirectiveDef,
+  DirectiveExp,
   ModValue,
 } from './reference.ts'
 import { DIR_EXP, DIR_FULL } from './reference.ts'
@@ -53,6 +54,10 @@ export const warnValueIgnored = (dir: DirectiveDef) => {
     logWarn(`[${dir[DIR_FULL]}] value ignored`)
   }
 }
+
+// Whether the value of a directive is a URL without quotes, such as `/a`, `./a` or `https://a.b`, and not an expression.
+// Only for the value as it is written.  The result of an expression is already the URL.
+export const isDirectiveUrl = (exp: DirectiveExp) => /^(\.?|https?:\/)\//.test(exp)
 
 // The number of a modifier which limits how often something happens, such as 3 for `.once(3)`, or 1 without a value.
 // When it is not set it is `Infinity`, so that it never runs out.  A wrong number logs a warning and gives 1.

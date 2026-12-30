@@ -686,6 +686,8 @@ While the value is `null` or `undefined` nothing is shown.  So a button can star
 
 `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The text of the response will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
 
+A URL which starts with `/`, `./`, `http://` or `https://` needs no quotes.  Any other value is an expression.
+
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->
 <!-- %% prints raw html from the default store value -->

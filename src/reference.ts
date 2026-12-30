@@ -106,9 +106,13 @@ export type AnyMods = {
   [name in string]?: ModFlag | ModValue | ModList
 }
 
+declare const EXP: unique symbol
+// The value of a directive as it is written.  Only `parseDirective` makes one, so the result of an expression is not one.
+export type DirectiveExp = string & {readonly [EXP]: true}
+
 // Ordered by which fields are read together, so that destructuring needs few holes.
 type DirectiveFields<Name, Mods extends AnyMods> = [
-  exp: string,
+  exp: DirectiveExp,
   mods: Mods,
   full: string,
   camel: Name,
