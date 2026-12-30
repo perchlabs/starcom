@@ -1,5 +1,5 @@
 import type {
-  PluginConstructParams,
+  PluginCallbackParams,
   Plugin,
 } from './reference.ts'
 import {
@@ -20,7 +20,7 @@ export default {
     sheets = await loadSheets()
   },
 
-  onConstruct({root}: PluginConstructParams): void {
+  onConstruct({root}: PluginCallbackParams): void {
     root.adoptedStyleSheets.push(...sheets)
   },
 } as Plugin

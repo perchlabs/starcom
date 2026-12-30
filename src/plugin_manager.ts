@@ -3,7 +3,6 @@ import type {
   Plugin,
   PluginParseParams,
   PluginDefineParams,
-  PluginConstructParams,
   PluginCallbackKey,
   PluginCallbackArgs,
   PluginCallbackParams,
@@ -27,10 +26,8 @@ export default (plugins: Plugin[]): PluginManager  => {
     async onDefine(params: PluginDefineParams) {
       for (const p of plugins) await p.onDefine?.(params)
     },
-    onConstruct(params: PluginConstructParams): void {
-      plugins.forEach(p => p.onConstruct?.(params))
-    },
 
+    onConstruct: run(p => p.onConstruct),
     onAttributeChanged: run(p => p.onAttributeChanged),
     onConnected: run(p => p.onConnected),
     onDisconnected: run(p => p.onDisconnected),

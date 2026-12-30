@@ -13,7 +13,6 @@ export type ComponentDef = {
 type PluginStart = () => Promise<void>
 type PluginParse = (params: PluginParseParams) => Promise<void>
 type PluginDefine = (params: PluginDefineParams) => Promise<void>
-type PluginConstruct = (params: PluginConstructParams) => void
 
 export type PluginCallbackParams = {
   Com: WebComponentConstructor,
@@ -34,8 +33,10 @@ export type FormDisabledCallback = (isDisabled: boolean) => CustomElementCallbac
 export type FormResetCallback = () => CustomElementCallbackReturn
 export type FormStateRestoreCallback = (state: string | File | FormData, reason: 'autocomplete' | 'restore') => CustomElementCallbackReturn
 
-// The steps of a plugin for the lifecycle callbacks of a component, with what each one receives from the browser.
+// The steps of a plugin for the constructor and the lifecycle callbacks of a component, with what each one receives from
+// the browser.
 export type PluginCallbackArgs = {
+  onConstruct: []
   onAttributeChanged: Parameters<AttributeChangedCallback>
   onConnected: Parameters<ConnectedCallback>
   onDisconnected: Parameters<DisconnectedCallback>
@@ -54,14 +55,12 @@ export interface Plugin extends Partial<PluginCallbacks> {
   onStart?: PluginStart
   onParse?: PluginParse
   onDefine?: PluginDefine
-  onConstruct?: PluginConstruct
 }
 
 export interface PluginManager extends PluginCallbacks {
   onStart: PluginStart
   onParse: PluginParse
   onDefine: PluginDefine
-  onConstruct: PluginConstruct
 }
 
 export interface ComponentManager {
@@ -88,11 +87,6 @@ export type PluginDefineParams = {
   Raw: RawComponentConstructor,
   frag: DocumentFragment,
   params: ComponentParams
-}
-export type PluginConstructParams = {
-  Com: WebComponentConstructor
-  el: WebComponent,
-  root: ShadowRoot,
 }
 
 export type ModuleExports = Record<string, any>

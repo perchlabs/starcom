@@ -1,7 +1,7 @@
 import type {
   Plugin,
   PluginParseParams,
-  PluginConstructParams,
+  PluginCallbackParams,
   QueryableRoot,
   ComponentBase,
   ComponentIdentity,
@@ -48,7 +48,7 @@ export default {
     await importElements(ArrayFrom(frag.children), def)
   },
 
-  onConstruct({root}: PluginConstructParams): void {
+  onConstruct({root}: PluginCallbackParams): void {
     observeMutations(root, loadLazyElements)
   },
 } as Plugin
