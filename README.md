@@ -467,6 +467,27 @@ Use the `.once` modifier to run an effect a single time and ignore later changes
 - An effect made with `this.$effect` ends when the component is removed.  Make it in `connectedCallback`, which runs again.
 - Hiding a component with `?hidden` also keeps its state, but its effects keep running.
 
+### Helper Functions
+
+A function which starts with `$` works in a template, and with `this.` in a script.
+
+```html
+<meta $list="[]">
+<button @click="list.push(1); $trigger(() => list)">Add <meta %="list.length"></button>
+
+<button @click="$querySelector('dialog').showModal()">Open</button>
+<dialog>Hello</dialog>
+```
+
+| Function | Description |
+| -------- | ----------- |
+| `$querySelector`, `$querySelectorAll` | find elements inside the component |
+| `$trigger` | update what uses a variable which was changed in place |
+| [`$effect`](#reactive-effect) | run a function again when its variables change (in a template use `()`) |
+| `$signal`, `$computed` | make a signal, or one which follows others |
+| [`$import`](#importing-from-a-script) | load components |
+| [`$get`, `$post`, ...](#fetch-helpers) | fetch |
+
 ### CSS Custom Properties
 
 It's possible to bridge the gap between JS and CSS using `--` and `$--` directives to pass variables to CSS using [CSS Custom Properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties).

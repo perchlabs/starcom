@@ -1,5 +1,5 @@
 import { isFunction } from '../../common.ts'
-import { untracked } from '../store.ts'
+import { untracked } from '../../store.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'

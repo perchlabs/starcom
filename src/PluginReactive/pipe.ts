@@ -3,7 +3,7 @@ import type { DirectiveDef, ModValue } from '../reference.ts'
 import { attempt, logWarn, ObjectCreate, toMs } from '../common.ts'
 import { toCount } from '../directive.ts'
 import { readContent } from './io.ts'
-import { untracked } from './store.ts'
+import { untracked } from '../store.ts'
 
 export type PipeMods = {
   // How many messages are accepted, such as `.once(3)`, which is one without a value.

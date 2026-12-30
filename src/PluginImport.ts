@@ -1,5 +1,4 @@
 import type {
-  WebComponent,
   Plugin,
   PluginParseParams,
   PluginConstructParams,
@@ -7,7 +6,6 @@ import type {
   ComponentBase,
   ComponentIdentity,
   ComponentManager,
-  ComponentDef,
 } from './reference.ts'
 import {
   isElement,
@@ -22,14 +20,13 @@ import {
   observeMutations,
   getAttr,
 } from './common.ts'
+import { componentOf, helpers } from './helpers.ts'
 
 export default {
-  async onParse({man, def, frag}: PluginParseParams) {
-    await importElements(man, ArrayFrom(frag.children), def)
-  },
-
-  onConstruct({man, el, root}: PluginConstructParams): void {
-    (el as UpgradeComponent).$import = async (ref: unknown) => {
+  async onStart(man: ComponentManager) {
+    // It is only added now, because it needs the component manager.
+    helpers.$import = async function (ref: unknown) {
+      const el = componentOf(this)
       if (isString(ref)) {
         return man.get(ref, el)
       }
@@ -45,11 +42,17 @@ export default {
           // What is given to the component from outside does not belong to its file.
           isSlot || el.contains(ref as Node) ? undefined : el,
         )
-        loadLazyElements(man, root)
+        loadLazyElements(man, el._root)
         return imported
       }
     }
+  },
 
+  async onParse({man, def, frag}: PluginParseParams) {
+    await importElements(man, ArrayFrom(frag.children), def)
+  },
+
+  onConstruct({man, root}: PluginConstructParams): void {
     observeMutations(root, el => loadLazyElements(man, el))
   },
 } as Plugin
@@ -105,8 +108,4 @@ const importElements = async (man: ComponentManager, elements: Element[], base?:
 type ImportComponentData = {
   attributes: Record<string, string | null>,
   ident: ComponentIdentity,
-}
-
-interface UpgradeComponent extends WebComponent {
-  $import(ref: unknown): Promise<ImportComponentData[] | ComponentDef | undefined | void>
 }

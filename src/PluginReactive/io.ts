@@ -1,6 +1,6 @@
 import type { ModFlag } from '../reference.ts'
 import type { Context } from './reference.ts'
-import { untracked } from './store.ts'
+import { untracked } from '../store.ts'
 
 // For every directive which uses `printEffect`.
 export type PrintMods = {

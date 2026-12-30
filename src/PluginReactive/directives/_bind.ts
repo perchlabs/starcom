@@ -1,4 +1,4 @@
-import { trigger, untracked } from '../store.ts'
+import { trigger, untracked } from '../../store.ts'
 import { withProp } from '../props.ts'
 import { isField, listen, logWarn, markupName, readField } from '../../common.ts'
 import { _attribute } from './_attribute.ts'

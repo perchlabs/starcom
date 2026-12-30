@@ -43,7 +43,9 @@ import {
   listen,
   logError,
   logWarn,
+  ObjectAssign,
 } from './common.ts'
+import { helpers } from './helpers.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
 
@@ -305,6 +307,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     }
   }
 
+  ObjectAssign(Com.prototype, helpers)
   await plugins.onDefine({man, Com, Raw, frag, exports, params})
   customElements.define(name, Com, {
     extends: options.extends,

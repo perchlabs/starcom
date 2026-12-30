@@ -24,6 +24,17 @@
   <b %="[far, same, typeof near].join()"></b>
 </template>
 
+<!-- Every `$` function can be called here as well as in a script. -->
+<template *com="test-scope-helper">
+  <meta $list="[1]" $out>
+  <b class="size" %="list.length"></b>
+  <button class="trigger" @click="list.push(2); $trigger(() => list)"></button>
+  <button class="query" @click="out = $querySelector('.size').textContent"></button>
+  <button class="effect" @click="$effect(() => out = `size ${list.length}`)"></button>
+  <button class="import" @click="$import('./import-by-name.html').then(({name}) => out = name)"></button>
+  <i *if="true"><button class="nested" @click="out = $querySelectorAll('button').length"></button></i>
+</template>
+
 <template *com="test-scope-empty"></template>
 
 <!-- An effect on the element of a *use.  Only the current element runs it. -->
@@ -42,6 +53,7 @@
   <test-scope-function></test-scope-function>
   <test-scope-nested></test-scope-nested>
   <test-scope-use></test-scope-use>
+  <test-scope-helper></test-scope-helper>
 </div>
 
 <p>There is nothing to try by hand.</p>
@@ -70,6 +82,21 @@
     functions.$querySelector('button').click()
     await wait()
     check('Replacing a function updates what uses it', shown() === '$2,new')
+
+    const helper = find('test-scope-helper')
+    const press = async name => {
+      helper.$querySelector(`.${name}`).click()
+      await wait()
+      return helper.$data.out
+    }
+    await press('trigger')
+    check('$trigger can be called in a template', helper.$querySelector('.size').textContent === '2')
+    check('$querySelector and $querySelectorAll too, and they find the elements of their component',
+      await press('query') === '2', await press('nested') === 5)
+    const effect = await press('effect') === 'size 2'
+    await press('trigger')
+    check('$effect too, and it follows its variables', effect, helper.$data.out === 'size 3')
+    check('$import too, with a path from the file of its component', await press('import') === 'import-by-name')
 
     const use = find('test-scope-use')
     for (const name of ['test-scope-function', 'test-scope-empty', 'test-scope-function']) {

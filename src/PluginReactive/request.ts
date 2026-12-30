@@ -1,5 +1,6 @@
 import type { DataRecord } from './reference.ts'
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
+import { helpers } from '../helpers.ts'
 import { INVALID } from '../directive.ts'
 import type { ModFlag } from '../reference.ts'
 import type { PassiveDirective } from './directive_handlers.ts'
@@ -98,7 +99,7 @@ const makeBodyHelper = (method: string) =>
   }
 
 // By the name of the method, which is also the one of its directive, such as `*post`.
-const helpers = {
+const makers = {
   get: makeHelper,
   query: makeBodyHelper,
   post: makeBodyHelper,
@@ -107,8 +108,7 @@ const helpers = {
   delete: makeHelper,
 }
 
-export const fetchMethods = ObjectKeys(helpers)
+export const fetchMethods = ObjectKeys(makers)
 
 // `$get`, `$post` and so on, for expressions and components.
-export const fetchHelpers: DataRecord = {}
-ObjectEntriesEach(helpers, ([name, make]) => fetchHelpers[`$${name}`] = make(name.toUpperCase()))
+ObjectEntriesEach(makers, ([name, make]) => helpers[`$${name}`] = make(name.toUpperCase()))

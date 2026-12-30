@@ -9,7 +9,7 @@ import type { ModFlag, ModValue } from '../reference.ts'
 import { COM_ATTR } from '../reference.ts'
 import { pipeAccessor } from './pipe.ts'
 import type { Context } from './reference.ts'
-import { createComputed, createEffect, createSignal } from './store.ts'
+import { createComputed, createEffect, createSignal } from '../store.ts'
 
 // How a variable is kept.  It has at most one of these, and without any it is a plain variable.
 export type VarMods = {

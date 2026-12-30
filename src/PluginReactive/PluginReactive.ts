@@ -38,7 +38,7 @@ import {
   createSignal as $signal,
   trigger as $trigger,
   untracked,
-} from './store.ts'
+} from '../store.ts'
 import {
   ObjectDefineProperty,
   ObjectDescriptors,
@@ -48,7 +48,7 @@ import { makeContext } from './context.ts'
 import { setBeforeConnect } from './utils.ts'
 import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
-import { fetchHelpers } from './request.ts'
+import { componentOf, helpers, HOST } from '../helpers.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
@@ -61,6 +61,13 @@ const DATA_KEY = '$data'
 const CONTEXT_KEY = Symbol()
 // Of one connection, for `$effect`, because `connectedCallback` runs again when the element is put back.
 const CONNECTION_KEY = Symbol()
+
+ObjectAssign(helpers, {
+  $computed: <T>(fn: (prev?: T) => T) => createComputed(fn, '$computed'),
+  $signal,
+  $trigger,
+  $effect(fn: EffectFunc) { componentOf(this)[CONNECTION_KEY].effect(fn, '$effect') },
+})
 
 export default {
   async onDefine({Com, Raw, params}: PluginDefineParams) {
@@ -108,13 +115,6 @@ export default {
         },
       })
     })
-
-    ObjectAssign(proto, {
-      $computed: <T>(fn: (prev?: T) => T) => createComputed(fn, '$computed'),
-      $signal,
-      $trigger,
-      ...fetchHelpers,
-    })
   },
 
   onAttributeChanged(
@@ -147,8 +147,8 @@ export default {
       ObjectAssign(el, {
         [CONTEXT_KEY]: ctx,
         [DATA_KEY]: ctx.data,
-        $effect(fn: EffectFunc) { el[CONNECTION_KEY].effect(fn, '$effect') }
       })
+      ObjectDefineProperty(ctx.data, HOST, {value: el})
       walkChildren(ctx, content)
       ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {

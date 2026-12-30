@@ -9,7 +9,7 @@ import type {
 import {
   createEffect,
   untracked,
-} from './store.ts'
+} from '../store.ts'
 import {
   isSymbol,
   isTemplateElement,
@@ -17,22 +17,12 @@ import {
   ObjectCreate,
   cloneTemplateContent,
   removeBetween,
-  logWarn,
   attempt,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
-import { fetchHelpers } from './request.ts'
+import { noData } from '../helpers.ts'
 import { addVar } from './variable.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
-
-// The end of every scope chain, which is only asked for names which no scope has.  Every expression can use the
-// fetch helpers from here.
-const noData: DataRecord = new Proxy(fetchHelpers, {
-  set(_target, camel) {
-    logWarn(`Variable '${String(camel)}' undefined`)
-    return false
-  },
-})
 
 // What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
 interface Lifecycle {

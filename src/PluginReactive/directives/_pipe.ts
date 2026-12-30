@@ -13,7 +13,7 @@ import {
   removeBetween,
 } from '../../common.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
-import { trigger } from '../store.ts'
+import { trigger } from '../../store.ts'
 import type { TimingMods } from '../timing.ts'
 import { withTiming } from '../timing.ts'
 import type { PipeMods } from '../pipe.ts'
