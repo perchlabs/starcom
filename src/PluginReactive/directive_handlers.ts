@@ -4,24 +4,26 @@ import type { BranchHandler, Context, PassiveHandler } from './reference.ts'
 import { attempt, prefixRegExp, removeAttr } from '../common.ts'
 import { getDirectives } from '../directive.ts'
 
-type DirectiveHandler = PassiveHandler | BranchHandler
 type Ops = string | string[]
 
-// A handler with the ops of its directives, such as `*if`.  `prepare` runs before the content of the element is walked.
-export type WithOps<T extends DirectiveHandler> = T & {ops: Ops, prepare?: PassiveHandler}
+// A directive with its ops, such as `%`.  `prepare` runs before the content of the element is walked, so that the
+// content can use what it sets up.  `run` comes after that.
+export interface PassiveDirective {
+  ops: Ops
+  prepare?: PassiveHandler
+  run?: PassiveHandler
+}
 
-export const withOps = <T extends DirectiveHandler>(
-  ops: Ops,
-  handler: T,
-  prepare?: PassiveHandler,
-): WithOps<T> => Object.assign(handler, {ops, prepare})
+// A directive which decides what its element shows, such as `*if`.  It walks the content itself, so it has no `prepare`.
+export interface BranchDirective {
+  ops: Ops
+  run: BranchHandler
+}
 
-export type HandlerMap<T extends DirectiveHandler> = Record<string, WithOps<T>>
-
-// The handlers by each of their ops.  A handler with several ops, such as `_promise`, has an entry for each.
+// The directives by each of their ops.  One with several ops, such as `_promise`, has an entry for each.
 // The order is kept, because it decides which branch directive of an element is used.
-export const byOp = <T extends DirectiveHandler = PassiveHandler>(handlers: WithOps<T>[]): HandlerMap<T> =>
-  Object.fromEntries(handlers.flatMap(handler => [handler.ops].flat().map(op => [op, handler])))
+export const byOp = <T extends PassiveDirective | BranchDirective>(directives: T[]): Record<string, T> =>
+  Object.fromEntries(directives.flatMap(directive => [directive.ops].flat().map(op => [op, directive])))
 
 // Run the handler which `pick` gives for the op of each directive, if any.
 export const runDirectives = (
@@ -41,8 +43,8 @@ export const runDirectives = (
 
 // For a branch directive which needs the directives of another handler first.  They are removed, so that they do not run
 // again when the element is mounted.
-export const consumeDirectives = (ctx: Context, el: Element, handler: WithOps<PassiveHandler>) => {
-  const dirs = getDirectives(el, prefixRegExp([handler.ops].flat()))
+export const consumeDirectives = (ctx: Context, el: Element, directive: PassiveDirective) => {
+  const dirs = getDirectives(el, prefixRegExp([directive.ops].flat()))
   dirs.forEach(dir => removeAttr(el, dir[DIR_FULL]))
-  runDirectives(ctx, el, dirs, () => handler)
+  runDirectives(ctx, el, dirs, () => directive.prepare)
 }

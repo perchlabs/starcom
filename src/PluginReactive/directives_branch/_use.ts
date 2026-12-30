@@ -1,5 +1,4 @@
 import type {
-  BranchHandler,
   Context,
 } from '../reference.ts'
 import type { ComponentIdentity } from '../../reference.ts'
@@ -12,7 +11,7 @@ import {
   setAttr,
 } from '../../common.ts'
 import { walk } from '../walk.ts'
-import { withOps } from '../directive_handlers.ts'
+import type { BranchDirective } from '../directive_handlers.ts'
 
 // Load the component of a name or a URL, and give its name once the browser knows it.  Gives nothing for an empty
 // value, or for one which cannot be resolved, which is logged.
@@ -30,42 +29,41 @@ const load = async ({man, host}: Context, ref: string): Promise<string | undefin
   }
 }
 
-export const _use = withOps<BranchHandler>('*use', (
-  ctx,
-  el,
-  [exp],
-) => {
-  if (!exp) {
-    throw 'empty expression'
-  }
-  if (!isTemplateElement(el)) {
-    throw 'not a template'
-  }
-
-  let current: Element | undefined
-  // The directives of the current element, which end when it is replaced.
-  let currentCtx: Context | undefined
-  let latestRun: object | undefined
-
-  ctx.effect(async () => {
-    const run = latestRun = {}
-    const name = await load(ctx, ctx.eval(exp) as string)
-
-    // While it was loading the value may have changed, or the block of the template may have been removed.
-    if (run === latestRun) {
-      currentCtx?.teardown()
-      current?.remove()
-      current = currentCtx = undefined
-
-      if (name) {
-        const next = current = createComponent(name)
-        attributeEntries(el).forEach(e => setAttr(next, ...e))
-        next.append(cloneTemplateContent(el))
-        currentCtx = ctx.scope()
-        walk(currentCtx, next)
-        el.before(next)
-      }
+export const _use = {
+  ops: '*use',
+  run: (ctx, el, [exp]) => {
+    if (!exp) {
+      throw 'empty expression'
     }
-  })
-  ctx.onTeardown(() => latestRun = undefined)
-})
+    if (!isTemplateElement(el)) {
+      throw 'not a template'
+    }
+
+    let current: Element | undefined
+    // The directives of the current element, which end when it is replaced.
+    let currentCtx: Context | undefined
+    let latestRun: object | undefined
+
+    ctx.effect(async () => {
+      const run = latestRun = {}
+      const name = await load(ctx, ctx.eval(exp) as string)
+
+      // While it was loading the value may have changed, or the block of the template may have been removed.
+      if (run === latestRun) {
+        currentCtx?.teardown()
+        current?.remove()
+        current = currentCtx = undefined
+
+        if (name) {
+          const next = current = createComponent(name)
+          attributeEntries(el).forEach(e => setAttr(next, ...e))
+          next.append(cloneTemplateContent(el))
+          currentCtx = ctx.scope()
+          walk(currentCtx, next)
+          el.before(next)
+        }
+      }
+    })
+    ctx.onTeardown(() => latestRun = undefined)
+  },
+} satisfies BranchDirective
