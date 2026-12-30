@@ -1,10 +1,8 @@
 import type {
   PluginManager,
   Plugin,
-  ComponentManager,
   PluginParseParams,
   PluginDefineParams,
-  PluginConstructParams,
   PluginCallbackKey,
   PluginCallbackArgs,
   PluginCallbackParams,
@@ -19,8 +17,8 @@ export default (plugins: Plugin[]): PluginManager  => {
       plugins.forEach(async p => pick(p)?.(params, ...args))
 
   return {
-    async onStart(man: ComponentManager) {
-      await Promise.all(plugins.map(v => v.onStart?.(man)))
+    async onStart() {
+      await Promise.all(plugins.map(v => v.onStart?.()))
     },
     async onParse(params: PluginParseParams) {
       for (const p of plugins) await p.onParse?.(params)
@@ -28,10 +26,8 @@ export default (plugins: Plugin[]): PluginManager  => {
     async onDefine(params: PluginDefineParams) {
       for (const p of plugins) await p.onDefine?.(params)
     },
-    onConstruct(params: PluginConstructParams): void {
-      plugins.forEach(p => p.onConstruct?.(params))
-    },
 
+    onConstruct: run(p => p.onConstruct),
     onAttributeChanged: run(p => p.onAttributeChanged),
     onConnected: run(p => p.onConnected),
     onDisconnected: run(p => p.onDisconnected),

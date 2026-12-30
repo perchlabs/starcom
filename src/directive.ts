@@ -5,16 +5,17 @@ import type {
 } from './reference.ts'
 import { DIR_EXP, DIR_FULL } from './reference.ts'
 import {
-  attributeEntries,
+  getAttr,
   kebabToCamel,
   logWarn,
   removeAttr,
 } from './common.ts'
 
+// Only reads the names at first, because most attributes are not directives and this runs for every element.
 export const getDirectives = (el: Element, reFilter?: RegExp) =>
-  attributeEntries(el).
-  filter(([k]) => reFilter?.test(k) ?? true).
-  map(item => parseDirective(...item)).
+  el.getAttributeNames().
+  filter(name => reFilter?.test(name) ?? true).
+  map(name => parseDirective(name, getAttr(el, name)!)).
   filter(dir => !!dir)
 
 // The first directive which matches is removed from its element.

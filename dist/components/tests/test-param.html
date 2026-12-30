@@ -125,6 +125,25 @@
     check('They work as normal afterwards', early.$count === 5, shown(early).startsWith('later,5,'))
     early.remove()
 
+    // On the first run the browser does not know this component yet, so it puts the property on the element itself.
+    const lateName = 'test-param-late'
+    const late = document.createElement(lateName)
+    late.setAttribute('size', '1')
+    late.size = '7'
+    find('place').append(late)
+    if (!customElements.get(lateName)) {
+      const template = document.createElement('template')
+      template.setAttribute('*com', lateName)
+      template.innerHTML = '<param $size.int>'
+      document.body.append(template)
+    }
+    await customElements.whenDefined(lateName)
+    await wait()
+    const lateSize = late.size === 7 && late.$size === 7
+    late.size = '8'
+    check('So are those set before the component is defined', lateSize, late.$size === 8)
+    late.remove()
+
     return checks
   }
 </script>

@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.6k` minified
-- `11.4k` gzipped
+- `23.4k` minified
+- `11.2k` gzipped
 
 **Notice** This technology is currently unversioned.
 

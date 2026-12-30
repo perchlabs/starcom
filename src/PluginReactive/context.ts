@@ -1,5 +1,4 @@
 import type {
-  ComponentManager,
   DataRecord,
   WebComponent,
 } from '../reference.ts'
@@ -31,7 +30,6 @@ interface Lifecycle {
 
 // Create a context.  The plugin makes the root context of a component, and `scope` makes the nested ones.
 export const makeContext = (
-  man: ComponentManager,
   host: WebComponent,
   dataRaw: DataRecord,
 
@@ -61,7 +59,6 @@ export const makeContext = (
   }
 
   const ctx: Context = {
-    man,
     host,
     data,
     // Insertion Markers
@@ -70,7 +67,6 @@ export const makeContext = (
 
     scope(dataNew: DataRecord = {}) {
       const child = makeContext(
-        man,
         host,
 
         dataNew,

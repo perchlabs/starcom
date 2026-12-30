@@ -1,4 +1,4 @@
-import type { DATA, INTERNALS, ROOT } from './helpers.ts'
+import type { DATA, ROOT } from './helpers.ts'
 
 export interface ComponentIdentity {
   readonly path: string,
@@ -10,10 +10,9 @@ export type ComponentDef = {
   readonly tpl: HTMLTemplateElement,
 }
 
-type PluginStart = (man: ComponentManager) => Promise<void>
+type PluginStart = () => Promise<void>
 type PluginParse = (params: PluginParseParams) => Promise<void>
 type PluginDefine = (params: PluginDefineParams) => Promise<void>
-type PluginConstruct = (params: PluginConstructParams) => void
 
 export type PluginCallbackParams = {
   Com: WebComponentConstructor,
@@ -21,7 +20,8 @@ export type PluginCallbackParams = {
   root: ShadowRoot,
   // A copy of the template content.  It becomes empty when it's added to root because its elements are transferred.
   content: DocumentFragment,
-  man: ComponentManager,
+  // What the component starts with: its functions, `root` and maybe `internals`.
+  vars: DataRecord,
 }
 
 type CustomElementCallbackReturn = void | Promise<void>
@@ -33,8 +33,10 @@ export type FormDisabledCallback = (isDisabled: boolean) => CustomElementCallbac
 export type FormResetCallback = () => CustomElementCallbackReturn
 export type FormStateRestoreCallback = (state: string | File | FormData, reason: 'autocomplete' | 'restore') => CustomElementCallbackReturn
 
-// The steps of a plugin for the lifecycle callbacks of a component, with what each one receives from the browser.
+// The steps of a plugin for the constructor and the lifecycle callbacks of a component, with what each one receives from
+// the browser.
 export type PluginCallbackArgs = {
+  onConstruct: []
   onAttributeChanged: Parameters<AttributeChangedCallback>
   onConnected: Parameters<ConnectedCallback>
   onDisconnected: Parameters<DisconnectedCallback>
@@ -53,14 +55,12 @@ export interface Plugin extends Partial<PluginCallbacks> {
   onStart?: PluginStart
   onParse?: PluginParse
   onDefine?: PluginDefine
-  onConstruct?: PluginConstruct
 }
 
 export interface PluginManager extends PluginCallbacks {
   onStart: PluginStart
   onParse: PluginParse
   onDefine: PluginDefine
-  onConstruct: PluginConstruct
 }
 
 export interface ComponentManager {
@@ -79,22 +79,14 @@ export type ComponentImporter = (ref: string, base?: ComponentBase) => Promise<C
 export type ComponentResolver = (ref: string, base?: ComponentBase) => ComponentIdentity
 
 export type PluginParseParams = {
-  man: ComponentManager,
   def: ComponentDef
   frag: DocumentFragment,
 }
 export type PluginDefineParams = {
-  man: ComponentManager,
   Com: WebComponentConstructor,
   Raw: RawComponentConstructor,
   frag: DocumentFragment,
   params: ComponentParams
-}
-export type PluginConstructParams = {
-  man: ComponentManager,
-  Com: WebComponentConstructor
-  el: WebComponent,
-  root: ShadowRoot,
 }
 
 export type ModuleExports = Record<string, any>
@@ -159,7 +151,6 @@ export interface WebComponent extends RawComponent {
   // The variables at the top of the component.
   readonly [DATA]: DataRecord
   readonly [ROOT]: ShadowRoot
-  readonly [INTERNALS]?: ElementInternals
   // The same for scripts, which a variable called `data` replaces.
   $data: DataRecord
   constructor: WebComponentConstructor

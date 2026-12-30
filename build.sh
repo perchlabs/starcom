@@ -22,7 +22,7 @@ MANGLE+="|touched|updateEffects|onTeardown|teardown|listen"
 MANGLE+="|mount|scope|host|end|label|effect|eval"
 MANGLE+="|man|defer|loadLazy|frag|el|Com|Raw|params|onStart|onParse|onDefine|onConstruct"
 MANGLE+="|onAttributeChanged|onConnected|onDisconnected"
-MANGLE+="|ops|prepare|run|notify|update|version|fn"
+MANGLE+="|vars|ops|prepare|run|notify|update|version|fn"
 
 case "$TOOL${DEV_MODE:+-dev}" in
 esbuild)
