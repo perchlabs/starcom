@@ -15,7 +15,7 @@ import {
   removeBetween,
 } from '../../common.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
-import { warnValueIgnored } from '../../directive.ts'
+import { warnInvalid, warnValueIgnored } from '../../directive.ts'
 import { printEffect, toText } from '../print.ts'
 import { withOps } from '../directive_handlers.ts'
 
@@ -31,6 +31,8 @@ export const _dataPipe = withOps<PassiveHandler>('$|', (ctx, _el, dir) => {
       set: accessor,
       enumerable: true,
     }), dir[DIR_FULL])
+  } else {
+    warnInvalid(dir[DIR_FULL])
   }
 })
 

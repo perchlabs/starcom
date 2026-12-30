@@ -9,6 +9,7 @@ import { isField, writeField } from '../field.ts'
 import { withProp } from '../props.ts'
 import { writeAttr } from '../../common.ts'
 import { bindClass, bindStyle } from './_classStyle.ts'
+import { warnInvalid } from '../../directive.ts'
 import { withOps } from '../directive_handlers.ts'
 
 // `?name` passes a value to its element: to a form field, to a prop of a component, or to an attribute.
@@ -32,6 +33,8 @@ export const _attribute = withOps<PassiveHandler>('?', (
         full,
       ))
     }
+  } else {
+    warnInvalid(full)
   }
 })
 

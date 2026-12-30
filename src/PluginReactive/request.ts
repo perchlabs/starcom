@@ -1,6 +1,7 @@
 import type { DataRecord, PassiveHandler } from './reference.ts'
 import { MOD_REMOTE } from './reference.ts'
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
+import { warnInvalid } from '../directive.ts'
 import { withOps } from './directive_handlers.ts'
 
 // Fetch settings, such as `+headers`, are passed down through the scopes.  The fetch directives and the helpers,
@@ -33,7 +34,7 @@ const mergeSettings = (outer: Settings, inner: Settings, canAdd = true): Request
 // `+cache="'no-store'"` is one setting, and `+options` has several.  They are evaluated for each request, so a fetch
 // directive runs again when their data changes.  Headers can have a secret, so they are only sent to other sites with
 // `.remote`.
-export const _setting = withOps<PassiveHandler>('+', (ctx, _el, [exp, mods, , camel]) => {
+export const _setting = withOps<PassiveHandler>('+', (ctx, _el, [exp, mods, full, camel]) => {
   if (camel) {
     const {data} = ctx
     // Another setting in this scope, or else those of the scopes around it.  They are looked up for each request,
@@ -48,6 +49,8 @@ export const _setting = withOps<PassiveHandler>('+', (ctx, _el, [exp, mods, , ca
       value: (isSameOrigin: boolean) => mergeSettings(getOuter(isSameOrigin), getInner(), isSameOrigin || MOD_REMOTE in mods),
       configurable: true,
     })
+  } else {
+    warnInvalid(full)
   }
 })
 
