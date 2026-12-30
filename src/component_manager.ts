@@ -147,22 +147,18 @@ export default async (pluginsRaw: Plugin[]) => {
 
 const fetchTemplate = async (path: string): Promise<HTMLTemplateElement> => {
   const res = await fetch(path)
-  if (!res.ok) {
-    throwFetchError(path, `Status ${res.status}`)
-  }
-  if (!res.headers.get('Content-Type')?.startsWith('text/html')) {
-    throwFetchError(path, 'Content-Type is not text/html')
-  }
-  const text = await res.text()
-  if (/^\s*<!doctype/i.test(text)) {
-    throwFetchError(path, 'Content started with <!DOCTYPE')
+  let text = ''
+  // Why the file cannot be used, if so.  The content is only read when the rest is right.
+  const reason =
+    !res.ok ? `Status ${res.status}` :
+    !res.headers.get('Content-Type')?.startsWith('text/html') ? 'Content-Type is not text/html' :
+    /^\s*<!doctype/i.test(text = await res.text()) ? 'Content started with <!DOCTYPE' :
+    ''
+  if (reason) {
+    throw Error(`Component '${path}', ${reason}`)
   }
 
   return createTemplate(text)
-}
-
-const throwFetchError = (path: string, reason: string): never => {
-  throw Error(`Component '${path}', ${reason}`)
 }
 
 const defineComponent = async (man: ComponentManager, plugins: PluginManager, def: ComponentDef) => {
