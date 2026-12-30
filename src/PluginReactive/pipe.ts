@@ -1,11 +1,13 @@
 import type { Context } from './reference.ts'
-import type { DirectiveDef, ModFlag, ModValue } from '../reference.ts'
+import type { DirectiveDef, ModValue } from '../reference.ts'
 import { attempt, logWarn, ObjectCreate, toMs } from '../common.ts'
+import { toCount } from '../directive.ts'
 import { readContent } from './io.ts'
 import { untracked } from './store.ts'
 
 export type PipeMods = {
-  once?: ModFlag
+  // How many messages are accepted, such as `.once(3)`, which is one without a value.
+  once?: ModValue
   // How long a message is valid for, such as `.expire(5s)`.
   expire?: ModValue
 }
@@ -98,10 +100,11 @@ export const pipeEffect = (ctx: Context, dir: DirectiveDef<PipeMods>, handler: (
   const [, mods, full] = dir
   const [pipe, limit] = findPipe(ctx, dir)
   let last = 0
+  let left = toCount(mods.once, full)
   const receive: Receive = ([value, id]) => {
     if (id > last) {
-      // With `.once` no later message is newer than this.
-      last = mods.once ? Infinity : id
+      // When `.once` is used up, no later message is newer than this.
+      last = --left > 0 ? id : Infinity
       attempt(() => handler(value), full)
     }
   }

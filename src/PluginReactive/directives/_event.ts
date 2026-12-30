@@ -1,5 +1,5 @@
 import { isArray, isFunction, isMetaElement, listen, logWarn, toMs } from '../../common.ts'
-import { INVALID } from '../../directive.ts'
+import { INVALID, toCount } from '../../directive.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import type { PipeMods } from '../pipe.ts'
 import { pipeEffect } from '../pipe.ts'
@@ -93,9 +93,9 @@ export const _event = {
       const isMeta = isMetaElement(el)
       // Read now, because the `<meta>` is removed before the effect runs.
       const parent = el.parentElement
-      // Set once `.once` is used up.  The listener is not removed then, because `.prevent` and `.stop` still apply to
-      // later events, and because it would be added again when the component is put back.
-      let isOnceUsed = false
+      // How many events are still handled.  With none left the listener is not removed, because `.prevent` and `.stop`
+      // still apply to later events, and because it would be added again when the component is put back.
+      let left = toCount(mods.once, full)
       const keys = mods.key ?? []
       const heldKeys = mods.hold ?? []
 
@@ -124,8 +124,8 @@ export const _event = {
           if (mods.stop) {
             event.stopPropagation()
           }
-          if (!isOnceUsed) {
-            isOnceUsed = !!mods.once
+          if (left > 0) {
+            left--
             listener(event)
           }
         }

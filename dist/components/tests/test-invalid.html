@@ -63,6 +63,14 @@
   <i class="after" %x></i>
 </template>
 
+<!-- A wrong number is the same as none. -->
+<template *com="test-invalid-count">
+  <meta $x=7 $sum=0 $|test-invalid-pipe>
+  <b class="click" @click.once(x)="sum++" @click.once(0)="sum++" %sum></b>
+  <b |@test-invalid-pipe.once(no)="() => x">1</b>
+  <i class="after" %x></i>
+</template>
+
 <!-- The element of a branch directive stays as it is after a mistake. -->
 <template *com="test-invalid-branch">
   <meta $x=7>
@@ -144,6 +152,14 @@
       ...['|', '|@', '|%'].map(op => `error [${op}test-invalid-none] pipe not declared`),
       'warn [?@title] not a form field or a prop',
     ])
+
+    const counts = await component('count', 'A wrong count', '0,1',
+      ['@click.once(x)', '@click.once(0)', '|@test-invalid-pipe.once(no)'].map(full => `warn [${full}] invalid count`))
+    const click = counts.$querySelector('.click')
+    click.click()
+    click.click()
+    await wait()
+    check('It counts as one', click.textContent === '2')
 
     await component('branch', 'A branch directive', '1,2,3,4', [
       'error [*each] expression: x',

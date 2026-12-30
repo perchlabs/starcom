@@ -8,6 +8,7 @@
   <button
     @click="log.push('text')"
     @click.once="log.push('once')"
+    @click.once(2)="log.push('twice')"
     @click.debounce(50ms)="log.push('debounce')"
     @click.throttle(300)="log.push('throttle')"
   ></button>
@@ -21,6 +22,7 @@
   <a class="prevent" @test-event.prevent="log.push('run')"></a>
   <a class="empty" @test-event.prevent></a>
   <a class="once" @test-event.prevent.once="log.push('run')"></a>
+  <a class="once-few" @test-event.prevent.once(3)="log.push('run')"></a>
   <a class="debounce" @test-event.prevent.debounce(20)="log.push('run')"></a>
   <a class="throttle" @test-event.prevent.throttle(1000)="log.push('run')"></a>
   <p><meta @test-event.prevent="log.push('run')"></p>
@@ -222,6 +224,7 @@
     const waiting = count('debounce') === 0
     await wait(400)
     check('Each event is handled, and .once only handles the first', direct, count('once') === 1)
+    check('.once with a number handles that many', count('twice') === 2)
     check('.debounce handles the last event after a pause', waiting, count('debounce') === 1)
     const ignored = throttled && count('throttle') === 1
     button.click()
@@ -246,6 +249,8 @@
     check('It prevents every event, also those which .once, .debounce and .throttle do not handle',
       await send('.once') === 'true,true,1', await send('.debounce') === 'true,true,1',
       await send('.throttle') === 'true,true,1')
+    check('With a number it does so too', await send('.once-few') === 'true,true,2', await send('.once-few') === 'true,true,1',
+      await send('.once-few') === 'true,true,0')
     prevent.$data.log.length = 0
     let submitted
     prevent.$querySelector('form').addEventListener('submit', event => {

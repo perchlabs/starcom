@@ -1,6 +1,7 @@
 import type {
   AnyMods,
   DirectiveDef,
+  ModValue,
 } from './reference.ts'
 import { DIR_EXP, DIR_FULL } from './reference.ts'
 import {
@@ -50,6 +51,17 @@ export const warnValueIgnored = (dir: DirectiveDef) => {
   if (dir[DIR_EXP]) {
     logWarn(`[${dir[DIR_FULL]}] value ignored`)
   }
+}
+
+// The number of a modifier which limits how often something happens, such as 3 for `.once(3)`, or 1 without a value.
+// When it is not set it is `Infinity`, so that it never runs out.  A wrong number logs a warning and gives 1.
+export const toCount = (mod: ModValue | undefined, label: string) => {
+  const count = mod ? +(mod[0] ?? 1) : Infinity
+  if (count >= 1) {
+    return count
+  }
+  logWarn(`[${label}] invalid count`)
+  return 1
 }
 
 export const parseDirective = (full: string, exp: string): DirectiveDef | undefined => {

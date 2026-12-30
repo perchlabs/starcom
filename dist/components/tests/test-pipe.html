@@ -42,6 +42,7 @@
   $away=true
   $handled="[]"
   $first="[]"
+  $first-two="[]"
   $debounced="[]"
   $list="[]"
   $list-size.calc="() => list.length"
@@ -70,6 +71,7 @@
   <b class="prepend" |%test-value.prepend>-</b>
   <b class="once" |%test-once></b>
   <b class="print-once" |%test-value.once></b>
+  <b class="print-twice" |%test-value.once(2).append></b>
   <b class="slow" |%test-slow></b>
   <b class="late" *if="late" |%test-value>none</b>
   <b class="in-meta"><u>1</u><meta |%test-value><u>2</u></b>
@@ -102,6 +104,7 @@
   <meta |@test-code="handled = [...handled, $msg]">
   <meta |@test-code="fail">
   <meta |@test-code.once="first = [...first, $msg]">
+  <meta |@test-code.once(2)="firstTwo = [...firstTwo, $msg]">
   <meta |@test-code.debounce(50)="debounced = [...debounced, $msg]">
 
   <!-- Each message is added to an array. -->
@@ -214,6 +217,8 @@
     const safe = code && $data.errors === 3
     const modifiers = $data.first.join() === 'same' && $data.debounced.length === 1 && $data.debounced[0].n === 1
 
+    const counted = $data.firstTwo.join() === 'same,same' && has('.print-twice', 'ab')
+
     // The first message is skipped by `listLate`, with a warning.  A message which is an array is not spread.
     $data.testList = 'x'
     $data.testList = ['y', 'z']
@@ -283,6 +288,7 @@
       ['Setting the variable and send() both send equal messages again', code],
       ['An error in a handler does not stop the others', safe],
       ['|@ supports .once and .debounce', modifiers],
+      ['.once with a number handles or prints that many messages', counted],
       ['|@ with the path of an array adds each message to it', listAdds],
       ['|@ adds to the current array of a variable which is replaced', listReplaced],
       ['A fetch result is still printed when its element only handles messages', fetchListens],
