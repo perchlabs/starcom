@@ -9,22 +9,22 @@ import type { PassiveDirective } from '../directive_handlers.ts'
 
 type EventMods = PipeMods & {
   // Both take the time to wait, such as `.debounce(300)` or `.debounce(1s)`.
-  debounce: ModValue
-  throttle: ModValue
+  debounce?: ModValue
+  throttle?: ModValue
   // Listen to the window instead of the element.
-  window: ModFlag
+  window?: ModFlag
   // Prevent what the browser does by default.
-  prevent: ModFlag
+  prevent?: ModFlag
   // Ignore the events which come from an element inside.
-  self: ModFlag
+  self?: ModFlag
   // Handle the events which come from anywhere on the page except the element.
-  outside: ModFlag
+  outside?: ModFlag
   // Keep the event from the elements around this one.
-  stop: ModFlag
+  stop?: ModFlag
   // Ignore the other keys, such as with `.key(enter)` or `.key(enter,space)`.
-  key: ModList
+  key?: ModList
   // Ignore the events without all of these keys held, such as with `.hold(shift)` or `.hold(ctrl,alt)`.
-  hold: ModList
+  hold?: ModList
 }
 
 type EventHandler = ($event: any) => any

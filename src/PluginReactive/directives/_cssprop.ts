@@ -6,8 +6,10 @@ import { INVALID } from '../../directive.ts'
 import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
-// `.escape` writes the value as a quoted text.
-export type CssPropMods = {escape: ModFlag}
+export type CssPropMods = {
+  // Write the value as a quoted text.
+  escape?: ModFlag
+}
 
 export const _cssprop = {
   ops: '--',

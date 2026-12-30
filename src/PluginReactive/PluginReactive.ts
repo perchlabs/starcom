@@ -165,8 +165,15 @@ export default {
   },
 } as Plugin
 
-// How the attribute of a prop is read, and with `.reflect` that the prop is also written to it.
-type ParamMods = Record<'flag' | 'int' | 'num' | 'json' | 'reflect', ModFlag>
+// How the attribute of a prop is read.
+type PropMods = {
+  flag?: ModFlag
+  int?: ModFlag
+  num?: ModFlag
+  json?: ModFlag
+  // Also write the prop to its attribute.
+  reflect?: ModFlag
+}
 
 // Take the props out of the params of a component, which are all the directives on its `<param>` elements.  What is
 // left is for other plugins.
@@ -174,7 +181,7 @@ const takeProps = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
-    const [exp, mods, full, camel, kebab, op]: DirectiveDef<ParamMods> = dir
+    const [exp, mods, full, camel, kebab, op]: DirectiveDef<PropMods> = dir
 
     if (op === '$' && kebab) {
       params.delete(dir)

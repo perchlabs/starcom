@@ -5,10 +5,12 @@ import type { CssPropMods } from './_cssprop.ts'
 import { _cssprop } from './_cssprop.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
+type DataCssPropMods = DataMods & CssPropMods
+
 export const _data_cssprop = {
   ops: '$--',
   prepare: (ctx, el, dir) => {
     _data.prepare(ctx, el, dir)
     _cssprop.run(ctx, el, dir.with(DIR_EXP, '') as typeof dir)
   },
-} satisfies PassiveDirective<DataMods & CssPropMods>
+} satisfies PassiveDirective<DataCssPropMods>

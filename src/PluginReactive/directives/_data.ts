@@ -11,11 +11,11 @@ import type { PassiveDirective } from '../directive_handlers.ts'
 
 // How the variable is kept.
 export type DataMods = {
-  calc: ModFlag
-  sync: ModFlag
+  calc?: ModFlag
+  sync?: ModFlag
   // Both can have a time after which the value is forgotten, such as `.save(30d)`.
-  save: ModValue
-  cache: ModValue
+  save?: ModValue
+  cache?: ModValue
 }
 
 // `$name` declares a variable.  Without a name it sets the default store value, which `%` prints.

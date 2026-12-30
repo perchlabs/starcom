@@ -4,7 +4,9 @@ import { toSimpleOrFunctionExp } from '../expression.ts'
 import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
-type EffectMods = {once: ModFlag}
+type EffectMods = {
+  once?: ModFlag
+}
 
 export const _effect = {
   ops: '()',

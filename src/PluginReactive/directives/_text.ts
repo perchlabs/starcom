@@ -11,16 +11,16 @@ import {
   DEFAULT_KEY,
 } from '../reference.ts'
 import { warnValueIgnored } from '../../directive.ts'
+import type { PrintMods } from '../io.ts'
 import { printEffect, toText } from '../io.ts'
 import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
 // Content is appended by default.
-type TextMods = {
-  once: ModFlag
-  replace: ModFlag
-  append: ModFlag
-  prepend: ModFlag
+type TextMods = PrintMods & {
+  replace?: ModFlag
+  append?: ModFlag
+  prepend?: ModFlag
 }
 
 const placements = ['replace', 'append', 'prepend'] as const

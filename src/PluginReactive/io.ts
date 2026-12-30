@@ -2,6 +2,11 @@ import type { ModFlag } from '../reference.ts'
 import type { Context } from './reference.ts'
 import { untracked } from './store.ts'
 
+// For every directive which uses `printEffect`.
+export type PrintMods = {
+  once?: ModFlag
+}
+
 // The content of a response, or any other value as it is.  What reads a response owns it, as it can only be read once.
 // TODO: Read a `clone()` of the response if it ever has to be read more than once.
 export const readContent = (value: unknown, isJson?: boolean): unknown =>
@@ -13,7 +18,7 @@ export const toText = (value: unknown) => String(value ?? '')
 export const printEffect = (
   ctx: Context,
   exp: string | symbol,
-  mods: {once?: ModFlag},
+  mods: PrintMods,
   write: (value: unknown) => void,
 ) => {
   // Each evaluation takes a ticket.  A result is only written if no newer evaluation has started

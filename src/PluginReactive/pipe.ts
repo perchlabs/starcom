@@ -4,8 +4,11 @@ import { attempt, logWarn, ObjectCreate, toMs } from '../common.ts'
 import { readContent } from './io.ts'
 import { untracked } from './store.ts'
 
-// `.expire(5s)` is how long a message is valid for.
-export type PipeMods = {once: ModFlag, expire: ModValue}
+export type PipeMods = {
+  once?: ModFlag
+  // How long a message is valid for, such as `.expire(5s)`.
+  expire?: ModValue
+}
 
 export interface Pipe {
   // `expire` is an amount of time, such as `5000` or `'5s'`.

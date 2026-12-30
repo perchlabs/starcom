@@ -9,8 +9,10 @@ import type { PassiveDirective } from './directive_handlers.ts'
 
 type Settings = RequestInit | null | undefined
 
-// `.remote` also sends the headers to other sites.
-type SettingMods = {remote: ModFlag}
+type SettingMods = {
+  // Also send the headers to other sites, such as with `+headers.remote`.
+  remote?: ModFlag
+}
 
 // Where a scope has the function which gives its settings for a request, which is either to this site or to another.
 // Like a variable, it is inherited from the scope around it.

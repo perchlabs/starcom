@@ -28,8 +28,13 @@ import {
   pullDir,
 } from '../../directive.ts'
 
-// What `*then` gets for a response, instead of its text: the data of its JSON, or the response itself.
-type PromiseMods = {json: ModFlag, response: ModFlag}
+// What `*then` gets for a response, instead of its text.
+type PromiseMods = {
+  // The data of its JSON.
+  json?: ModFlag
+  // The response itself.
+  response?: ModFlag
+}
 
 const OP_AWAIT = '*await'
 const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]

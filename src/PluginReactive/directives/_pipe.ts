@@ -14,12 +14,18 @@ import {
 import type { PipeMods } from '../pipe.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
 import { INVALID, warnValueIgnored } from '../../directive.ts'
+import type { PrintMods } from '../io.ts'
 import { printEffect, toText } from '../io.ts'
 import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
+type PipeSendMods = PipeMods & PrintMods
+
 // A message replaces the content by default.
-type PipePrintMods = PipeMods & {append: ModFlag, prepend: ModFlag}
+type PipePrintMods = PipeMods & {
+  append?: ModFlag
+  prepend?: ModFlag
+}
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
 export const _dataPipe = {
@@ -48,7 +54,7 @@ export const _pipe = {
     const [pipe, limit] = findPipe(ctx, dir)
     printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
   },
-} satisfies PassiveDirective<PipeMods>
+} satisfies PassiveDirective<PipeSendMods>
 
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.

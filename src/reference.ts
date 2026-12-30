@@ -100,8 +100,8 @@ export type PluginConstructParams = {
 export type ModuleExports = Record<string, any>
 export type ComponentParams = Set<DirectiveDef>
 
-// The kinds of modifiers.  Each one is a list of its values, which is empty without any.  One which is not set is
-// `undefined`, so use `!!` to pass it as a boolean.
+// The kinds of modifiers.  Each one is a list of its values, which is empty without any.  A directive lists the ones which
+// it can have, always with a `?`.  One which is not set is `undefined`, so use `!!` to pass it as a boolean.
 
 // Has no value, such as `.once`.
 export type ModFlag = []
@@ -109,13 +109,15 @@ export type ModFlag = []
 export type ModValue = [value?: string]
 // Can have several values, such as `.key(enter,space)`.
 export type ModList = string[]
-// Any modifiers, which is all that is known before a directive takes them.
-export type AnyMods = Record<string, ModFlag | ModValue | ModList>
+// Any modifiers, which is all that is known before a directive takes them.  None of them has to be set.
+export type AnyMods = {
+  [name in string]?: ModFlag | ModValue | ModList
+}
 
 // Ordered by which fields are read together, so that destructuring needs few holes.
 type DirectiveFields<Name, Mods extends AnyMods> = [
   exp: string,
-  mods: Partial<Mods>,
+  mods: Mods,
   full: string,
   camel: Name,
   kebab: Name,
