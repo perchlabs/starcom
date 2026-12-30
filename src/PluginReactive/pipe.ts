@@ -80,7 +80,7 @@ const createPipe = (name: string): PipeAccessor => {
 // declared in a scope around the directive.
 export const findPipe = (
   ctx: Context,
-  [, camel, mods, , , full]: DirectiveDef,
+  [, mods, full, camel]: DirectiveDef,
 ): [pipe?: Pipe, limit?: number] => {
   const pipe = ctx.data[camel!]
   if (pipe && pipe === pipes[camel!]?.()) {
@@ -93,7 +93,7 @@ export const findPipe = (
 // Call `handler` with each message of the pipe which a directive names, while the component is in the page.
 // When it is put back, it only gets the kept messages which it has not had yet.
 export const pipeEffect = (ctx: Context, dir: DirectiveDef, handler: (value: any) => void) => {
-  const [, , mods, , , full] = dir
+  const [, mods, full] = dir
   const [pipe, limit] = findPipe(ctx, dir)
   if (pipe) {
     let last = 0

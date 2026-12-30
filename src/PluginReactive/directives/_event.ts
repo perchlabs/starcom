@@ -36,7 +36,7 @@ export const _event = withOps<PassiveHandler>(['@', OP_EVENT_PIPE], (
   el,
   dir,
 ) => {
-  const [exp, , mods, op, kebab, full] = dir
+  const [exp, mods, full, , kebab, op] = dir
   const isPipe = op === OP_EVENT_PIPE
   if (!kebab) {
     return

@@ -36,7 +36,7 @@ export const _dataPipe = withOps<PassiveHandler>('$|', (ctx, _el, dir) => {
 
 // `|name` sends the value of its expression to a pipe, or the default store value without one.
 export const _pipe = withOps<PassiveHandler>('|', (ctx, _el, dir) => {
-  const [exp, , mods] = dir
+  const [exp, mods] = dir
   const [pipe, limit] = findPipe(ctx, dir)
   if (pipe) {
     printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
@@ -46,7 +46,7 @@ export const _pipe = withOps<PassiveHandler>('|', (ctx, _el, dir) => {
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.
 const pipePrintHandler = (isHTML: boolean): PassiveHandler => (ctx, el, dir) => {
-  const [, , mods] = dir
+  const [, mods] = dir
   const start = new Text
   const end = new Text
   const isMeta = isMetaElement(el)

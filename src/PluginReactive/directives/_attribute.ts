@@ -15,14 +15,14 @@ import { withOps } from '../directive_handlers.ts'
 export const _attribute = withOps<PassiveHandler>('?', (
   ctx,
   el,
-  [exp, camel, , , name, full],
+  [exp, , full, camel, name],
 ) => {
   if (name === 'class') {
     bindClass(ctx, el, exp)
   } else if (name === 'style') {
     bindStyle(ctx, el as Element & ElementCSSInlineStyle, exp)
   } else if (name) {
-    const read = () => ctx.eval(exp || camel!)
+    const read = () => ctx.eval(exp || camel)
 
     if (isField(el, name)) {
       bindField(ctx, el, name, read)

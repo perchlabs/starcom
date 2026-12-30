@@ -33,7 +33,7 @@ const mergeSettings = (outer: Settings, inner: Settings, canAdd = true): Request
 // `+cache="'no-store'"` is one setting, and `+options` has several.  They are evaluated for each request, so a fetch
 // directive runs again when their data changes.  Headers can have a secret, so they are only sent to other sites with
 // `.remote`.
-export const _setting = withOps<PassiveHandler>('+', (ctx, _el, [exp, camel, mods]) => {
+export const _setting = withOps<PassiveHandler>('+', (ctx, _el, [exp, mods, , camel]) => {
   if (camel) {
     const {data} = ctx
     // Another setting in this scope, or else those of the scopes around it.  They are looked up for each request,

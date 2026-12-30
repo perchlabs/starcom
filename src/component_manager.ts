@@ -201,7 +201,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
   const options: Record<string, string | undefined> = {}
   for (const dir of params) {
-    const [exp, camel, , op] = dir
+    const [exp, , , camel, , op] = dir
 
     if (op === '+' && camel) {
       params.delete(dir)

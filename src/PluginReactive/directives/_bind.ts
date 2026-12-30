@@ -14,7 +14,7 @@ import { withOps } from '../directive_handlers.ts'
 export const _bind = withOps<PassiveHandler>('?@', (ctx, el, dir) => {
   _attribute(ctx, el, dir)
 
-  const [exp, camel, , , name, full] = dir
+  const [exp, , full, camel, name] = dir
   const path = exp || camel!
   const assign = ctx.eval(`$value => { ${path} = $value }`) as undefined | ((value: unknown) => void)
 

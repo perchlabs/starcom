@@ -64,11 +64,11 @@ export const parseDirective = (full: string, exp: string): DirectiveDef | undefi
 
     return [
       exp.trim(),
-      kebab ? kebabToCamel(kebab) : undefined,
       mods,
-      opBranch ?? op,
-      kebab,
       full,
+      kebab ? kebabToCamel(kebab) : undefined,
+      kebab,
+      opBranch ?? op,
     ] as DirectiveDef
   }
   warnInvalid(full)

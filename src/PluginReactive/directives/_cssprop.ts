@@ -10,19 +10,13 @@ import { withOps } from '../directive_handlers.ts'
 export const _cssprop = withOps<PassiveHandler>('--', (
   ctx,
   el,
-  [
-    exp,
-    camel,
-    mods,
-    ,
-    kebab,
-  ],
+  [exp, mods, , camel, kebab],
 ) => {
   if (!kebab) {
     return
   }
 
-  const expOrName = exp || camel!
+  const expOrName = exp || camel
   const cssName = `--${kebab}`
 
   let style: HTMLStyleElement

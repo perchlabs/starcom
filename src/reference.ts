@@ -103,23 +103,25 @@ export type ComponentParams = Set<DirectiveDef>
 // The modifiers of a directive and their values.  A modifier without a value is `undefined`, so test for one with `in`.
 export type DirectiveMods = {[mod: string]: string | undefined}
 
-// Ordered by how often each field is read, so that destructuring needs few holes.
-export type DirectiveDef = [
+// Ordered by which fields are read together, so that destructuring needs few holes.
+type DirectiveFields<Name> = [
   exp: string,
-  camel: string | undefined,
   mods: DirectiveMods,
-  op: string,
-  kebab: string | undefined,
   full: string,
+  camel: Name,
+  kebab: Name,
+  op: string,
 ]
+// `camel` and `kebab` are the same name, so a directive has both or neither.  A check of one is enough for both.
+export type DirectiveDef = DirectiveFields<string> | DirectiveFields<undefined>
 
 // Indexes into a DirectiveDef tuple.  esbuild inlines these, so they cost nothing in the bundle.
 export const DIR_EXP = 0
-export const DIR_CAMEL = 1
-export const DIR_MODS = 2
-export const DIR_OP = 3
+export const DIR_MODS = 1
+export const DIR_FULL = 2
+export const DIR_CAMEL = 3
 export const DIR_KEBAB = 4
-export const DIR_FULL = 5
+export const DIR_OP = 5
 
 export interface RawComponent extends HTMLElement {
   attributeChangedCallback?(...args: Parameters<AttributeChangedCallback>): CustomElementCallbackReturn

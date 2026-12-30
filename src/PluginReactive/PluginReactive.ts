@@ -169,7 +169,7 @@ const takeProps = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
-    const [exp, camel, mods, op, kebab, full] = dir
+    const [exp, mods, full, camel, kebab, op] = dir
 
     if (op === '$' && kebab) {
       params.delete(dir)
@@ -198,7 +198,7 @@ const takeProps = (params: ComponentParams): PropDefs => {
       }
 
       propDefs[kebab] = [
-        camel!,
+        camel,
         convert,
         'reflect' in mods,
         isJson ? v => JSON.stringify(v) ?? null : toAttrText,

@@ -26,7 +26,7 @@ const textHandler = (isHTML: boolean): PassiveHandler => (
   el,
   dir,
 ) => {
-  const [exp, camel, mods, , , full] = dir
+  const [exp, mods, full, camel] = dir
   const expOrName = camel ?? exp
   // If a name was specified then ignore the expression value.
   if (camel) {
@@ -59,7 +59,7 @@ const textHandler = (isHTML: boolean): PassiveHandler => (
 
 // Remove the content of an element which prints with `.replace`.  This must run before the children
 // are walked.  Otherwise their directives would be left running without their elements.
-const clearContent: PassiveHandler = (_ctx, el, [, , mods]) => {
+const clearContent: PassiveHandler = (_ctx, el, [, mods]) => {
   if (TEXT_MOD_REPLACE in mods) {
     el.replaceChildren()
   }

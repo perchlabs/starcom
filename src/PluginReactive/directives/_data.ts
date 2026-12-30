@@ -18,14 +18,7 @@ import { withOps } from '../directive_handlers.ts'
 export const _data = withOps<PassiveHandler>('$', (
   ctx,
   _el,
-  [
-    exp,
-    camel,
-    mods,
-    ,
-    ,
-    full,
-  ],
+  [exp, mods, full, camel],
 ) => {
   const store = ctx[storeMods.find(mod => mod in mods) ?? STORE_MOD_VAR]
   const time = mods[STORE_MOD_SAVE] ?? mods[STORE_MOD_CACHE]
