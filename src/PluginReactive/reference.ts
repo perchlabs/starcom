@@ -8,9 +8,6 @@ import type {
 export type DataRecord = Record<string | symbol, any>
 export type ComputedFunction = () => any
 
-// An element whose properties are read and written by their name.
-export type PropertyElement = Element & Record<string, unknown>
-
 // The props of a component by the name of their attribute.  A prop is what a `$name` on a `<param>` becomes: a property
 // of the element, an attribute and a variable in one.
 export type PropDefs = Record<string, PropDef>
