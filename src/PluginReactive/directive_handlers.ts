@@ -1,7 +1,7 @@
 import type { DirectiveDef } from '../reference.ts'
 import { DIR_FULL, DIR_OP } from '../reference.ts'
 import type { BranchHandler, Context, PassiveHandler } from './reference.ts'
-import { prefixRegExp, removeAttr } from '../common.ts'
+import { attempt, prefixRegExp, removeAttr } from '../common.ts'
 import { getDirectives } from '../directive.ts'
 
 type DirectiveHandler = PassiveHandler | BranchHandler
@@ -34,7 +34,8 @@ export const runDirectives = (
   if (handler) {
     // Labels the current lifecycle for effect logging.
     ctx.label = dir[DIR_FULL]
-    handler(ctx, el, dir)
+    // An error in one directive is logged, and does not stop the others.
+    attempt(() => handler(ctx, el, dir), dir[DIR_FULL])
   }
 })
 

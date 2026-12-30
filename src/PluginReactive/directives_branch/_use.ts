@@ -9,7 +9,6 @@ import {
   cloneTemplateContent,
   createComponent,
   isTemplateElement,
-  logWarn,
   setAttr,
 } from '../../common.ts'
 import { walk } from '../walk.ts'
@@ -37,12 +36,10 @@ export const _use = withOps<BranchHandler>('*use', (
   [exp],
 ) => {
   if (!exp) {
-    logWarn(`[*use] empty expression`)
-    return
+    throw 'empty expression'
   }
   if (!isTemplateElement(el)) {
-    logWarn(`[*use] not a template`)
-    return
+    throw 'not a template'
   }
 
   let current: Element | undefined

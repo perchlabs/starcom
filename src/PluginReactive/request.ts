@@ -1,7 +1,7 @@
 import type { DataRecord, PassiveHandler } from './reference.ts'
 import { MOD_REMOTE } from './reference.ts'
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
-import { warnInvalid } from '../directive.ts'
+import { INVALID } from '../directive.ts'
 import { withOps } from './directive_handlers.ts'
 
 // Fetch settings, such as `+headers`, are passed down through the scopes.  The fetch directives and the helpers,
@@ -34,24 +34,23 @@ const mergeSettings = (outer: Settings, inner: Settings, canAdd = true): Request
 // `+cache="'no-store'"` is one setting, and `+options` has several.  They are evaluated for each request, so a fetch
 // directive runs again when their data changes.  Headers can have a secret, so they are only sent to other sites with
 // `.remote`.
-export const _setting = withOps<PassiveHandler>('+', (ctx, _el, [exp, mods, full, camel]) => {
-  if (camel) {
-    const {data} = ctx
-    // Another setting in this scope, or else those of the scopes around it.  They are looked up for each request,
-    // because they can come later in the template.
-    const previous = Object.hasOwn(data, SETTINGS) && data[SETTINGS]
-    const getOuter = (isSameOrigin: boolean) => (previous || Object.getPrototypeOf(data)[SETTINGS])?.(isSameOrigin)
-    const getInner = () => {
-      const value = ctx.eval(exp)
-      return camel === 'options' ? value as Settings : {[camel]: value}
-    }
-    ObjectDefineProperty(data, SETTINGS, {
-      value: (isSameOrigin: boolean) => mergeSettings(getOuter(isSameOrigin), getInner(), isSameOrigin || MOD_REMOTE in mods),
-      configurable: true,
-    })
-  } else {
-    warnInvalid(full)
+export const _setting = withOps<PassiveHandler>('+', (ctx, _el, [exp, mods, , camel]) => {
+  if (!camel) {
+    throw INVALID
   }
+  const {data} = ctx
+  // Another setting in this scope, or else those of the scopes around it.  They are looked up for each request,
+  // because they can come later in the template.
+  const previous = Object.hasOwn(data, SETTINGS) && data[SETTINGS]
+  const getOuter = (isSameOrigin: boolean) => (previous || Object.getPrototypeOf(data)[SETTINGS])?.(isSameOrigin)
+  const getInner = () => {
+    const value = ctx.eval(exp)
+    return camel === 'options' ? value as Settings : {[camel]: value}
+  }
+  ObjectDefineProperty(data, SETTINGS, {
+    value: (isSameOrigin: boolean) => mergeSettings(getOuter(isSameOrigin), getInner(), isSameOrigin || MOD_REMOTE in mods),
+    configurable: true,
+  })
 })
 
 // An expression calls a helper with its scope as `this`, and a script with the component, which has it as `$data`.

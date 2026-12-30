@@ -5,17 +5,16 @@ import {
   createElement,
   isMetaElement,
 } from '../../common.ts'
-import { warnInvalid } from '../../directive.ts'
+import { INVALID } from '../../directive.ts'
 import { withOps } from '../directive_handlers.ts'
 
 export const _cssprop = withOps<PassiveHandler>('--', (
   ctx,
   el,
-  [exp, mods, full, camel, kebab],
+  [exp, mods, , camel, kebab],
 ) => {
   if (!kebab) {
-    warnInvalid(full)
-    return
+    throw INVALID
   }
 
   const expOrName = exp || camel

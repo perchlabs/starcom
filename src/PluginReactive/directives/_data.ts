@@ -2,7 +2,6 @@ import type {
   PassiveHandler,
 } from '../reference.ts'
 import {
-  logWarn,
   toMs,
 } from '../../common.ts'
 import {
@@ -24,9 +23,5 @@ export const _data = withOps<PassiveHandler>('$', (
   const time = mods[STORE_MOD_SAVE] ?? mods[STORE_MOD_CACHE]
   const limit = time ? toMs(time, full) : undefined
 
-  try {
-    store([camel ?? DEFAULT_KEY, ctx.eval(exp)], limit)
-  } catch (e) {
-    logWarn(`[${full}]`, e)
-  }
+  store([camel ?? DEFAULT_KEY, ctx.eval(exp)], limit)
 })

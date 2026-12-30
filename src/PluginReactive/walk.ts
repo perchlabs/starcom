@@ -6,7 +6,7 @@ import type {
   BranchHandler,
   NextElement,
 } from './reference.ts'
-import { isMetaElement, ObjectKeys, removeAttr } from '../common.ts'
+import { attempt, isMetaElement, ObjectKeys, removeAttr } from '../common.ts'
 import { getDirectives, reDirective, warnInvalid } from '../directive.ts'
 import { byOp, runDirectives } from './directive_handlers.ts'
 import { nextWalkable } from './utils.ts'
@@ -45,7 +45,8 @@ export const walk = (ctx: Context, el: Element): NextElement => {
   if (branchDir) {
     removeAttr(el, branchDir[DIR_FULL])
     ctx.label = branchDir[DIR_FULL]
-    return branchHandlers[branchDir[DIR_OP]](ctx, el, branchDir)
+    // After an error the element stays as it is, and the walk goes on with the next one.
+    return attempt(() => branchHandlers[branchDir[DIR_OP]](ctx, el, branchDir), branchDir[DIR_FULL]) as NextElement
   }
 
   const isContainer = !isMetaElement(el)

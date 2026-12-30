@@ -41,6 +41,9 @@ const reMod = /\.([a-z]+)(?:\(([a-z0-9,]+)\))?/g
 // The values of a modifier, such as `.key(enter,space)`.  Empty when it is not set or has no value.
 export const getModValues = (mods: DirectiveMods, mod: string) => mods[mod]?.split(',') ?? []
 
+// What a handler throws for a directive which it cannot use.  What a handler throws is logged with its directive.
+export const INVALID = 'Invalid directive'
+
 // For an attribute which looks like a directive, but is not one.
 export const warnInvalid = (full: string) => logWarn(`Invalid directive '${full}'`)
 

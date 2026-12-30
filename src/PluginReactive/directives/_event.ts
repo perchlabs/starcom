@@ -14,7 +14,7 @@ import {
   MOD_HOLD,
 } from '../reference.ts'
 import { isArray, isFunction, isMetaElement, listen, logWarn, toMs } from '../../common.ts'
-import { getModValues, warnInvalid } from '../../directive.ts'
+import { getModValues, INVALID } from '../../directive.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import { pipeEffect } from '../pipe.ts'
 import { trigger } from '../store.ts'
@@ -39,8 +39,7 @@ export const _event = withOps<PassiveHandler>(['@', OP_EVENT_PIPE], (
   const [exp, mods, full, , kebab, op] = dir
   const isPipe = op === OP_EVENT_PIPE
   if (!kebab) {
-    warnInvalid(full)
-    return
+    throw INVALID
   }
 
   const evalExp = () => ctx.eval(toSimpleOrFunctionExp(exp, isPipe ? '$msg' : '$event'))
@@ -61,8 +60,7 @@ export const _event = withOps<PassiveHandler>(['@', OP_EVENT_PIPE], (
   }
 
   if (!isFunction(handler)) {
-    logWarn(`[${full}] not a function: ${exp}`)
-    return
+    throw `not a function: ${exp}`
   }
 
   const run = handler.bind(el)

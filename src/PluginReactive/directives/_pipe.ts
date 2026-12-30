@@ -1,21 +1,20 @@
 import type {
   PassiveHandler,
 } from '../reference.ts'
-import { DIR_CAMEL, DIR_FULL } from '../../reference.ts'
+import { DIR_CAMEL } from '../../reference.ts'
 import {
   DEFAULT_KEY,
   TEXT_MOD_APPEND,
   TEXT_MOD_PREPEND,
 } from '../reference.ts'
 import {
-  attempt,
   createTemplate,
   isMetaElement,
   ObjectDefineProperty,
   removeBetween,
 } from '../../common.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
-import { warnInvalid, warnValueIgnored } from '../../directive.ts'
+import { INVALID, warnValueIgnored } from '../../directive.ts'
 import { printEffect, toText } from '../print.ts'
 import { withOps } from '../directive_handlers.ts'
 
@@ -23,26 +22,23 @@ import { withOps } from '../directive_handlers.ts'
 export const _dataPipe = withOps<PassiveHandler>('$|', (ctx, _el, dir) => {
   const camel = dir[DIR_CAMEL]
   warnValueIgnored(dir)
-  if (camel) {
-    const accessor = pipeAccessor(camel)
-    // This fails when the scope already has a variable of the same name.
-    attempt(() => ObjectDefineProperty(ctx.data, camel, {
-      get: accessor,
-      set: accessor,
-      enumerable: true,
-    }), dir[DIR_FULL])
-  } else {
-    warnInvalid(dir[DIR_FULL])
+  if (!camel) {
+    throw INVALID
   }
+  const accessor = pipeAccessor(camel)
+  // This fails when the scope already has a variable of the same name.
+  ObjectDefineProperty(ctx.data, camel, {
+    get: accessor,
+    set: accessor,
+    enumerable: true,
+  })
 })
 
 // `|name` sends the value of its expression to a pipe, or the default store value without one.
 export const _pipe = withOps<PassiveHandler>('|', (ctx, _el, dir) => {
   const [exp, mods] = dir
   const [pipe, limit] = findPipe(ctx, dir)
-  if (pipe) {
-    printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
-  }
+  printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
 })
 
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless

@@ -24,7 +24,7 @@ Prefer nesting code inside a positive condition over the "happy path" guard patt
 
 - Write `if (ok) { ... }` rather than `if (!ok) { return }` followed by the main code.
 - This applies after `await`s too, such as stale-result checks in async effects.
-- Guards are still allowed when nesting would make the code clearly harder to read, or when the guard produces a warning, such as a directive handler that warns about invalid input and stops.
+- Guards are still allowed when nesting would make the code clearly harder to read, or when the guard throws, such as a directive handler which throws `INVALID` for a missing name.
 - Do not rewrite existing guards unless asked.
 
 ## Code style: destructuring directive tuples

@@ -7,7 +7,7 @@ import { isField, readField } from '../field.ts'
 import { withProp } from '../props.ts'
 import { listen, markupName, logWarn } from '../../common.ts'
 import { _attribute } from './_attribute.ts'
-import { warnInvalid } from '../../directive.ts'
+import { INVALID } from '../../directive.ts'
 import { withOps } from '../directive_handlers.ts'
 
 // `?@name` binds in both directions.  It passes a value as `?name` does, and sets the variable when the user
@@ -15,8 +15,7 @@ import { withOps } from '../directive_handlers.ts'
 export const _bind = withOps<PassiveHandler>('?@', (ctx, el, dir) => {
   const [exp, , full, camel, name] = dir
   if (!name) {
-    warnInvalid(full)
-    return
+    throw INVALID
   }
 
   _attribute(ctx, el, dir)

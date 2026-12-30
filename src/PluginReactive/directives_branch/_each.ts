@@ -3,7 +3,7 @@ import type {
   BranchHandler,
   DataRecord,
 } from '../reference.ts'
-import { isObject, isArray, pullAttr, logWarn } from '../../common.ts'
+import { isObject, isArray, pullAttr } from '../../common.ts'
 import { swapForAnchor, nextWalkable } from '../utils.ts'
 import { withOps } from '../directive_handlers.ts'
 
@@ -19,8 +19,7 @@ export const _each = withOps<BranchHandler>('*each', (
 ) => {
   const inMatch = exp.match(forAliasRE)
   if (!inMatch) {
-    logWarn(`[*each] expression: ${exp}`)
-    return
+    throw `expression: ${exp}`
   }
 
   const sourceExp = inMatch[2].trim()
