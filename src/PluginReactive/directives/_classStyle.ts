@@ -9,6 +9,7 @@ import {
   camelToKebab,
   splitWords,
   getAttr,
+  setAttr,
 } from '../../common.ts'
 
 export const bindClass = (ctx: Context, el: Element, exp: string) => {
@@ -33,7 +34,7 @@ export const bindClass = (ctx: Context, el: Element, exp: string) => {
     }
 
     // Apply the final class list
-    el.setAttribute('class', ArrayFrom(classes).join(' '))
+    setAttr(el, 'class', ArrayFrom(classes).join(' '))
   })
 }
 
@@ -45,7 +46,7 @@ export const bindStyle = (ctx: Context, el: Element & ElementCSSInlineStyle, exp
     const value = ctx.eval(exp)
 
     // Restore original styles first
-    el.setAttribute('style', originalStyle)
+    setAttr(el, 'style', originalStyle)
 
     if (isString(value)) {
       // String: "color: red; font-size: 14px"

@@ -15,6 +15,8 @@ import {
   isString,
   isUrlPath,
   prefixRegExp,
+  removeAttr,
+  setAttr,
   isPromisePending,
   attempt,
   logError,
@@ -73,7 +75,7 @@ export const _promise = withOps<BranchHandler>(promiseOps, (
   const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
   // Remove promise initiators.
-  getDirectives(el, rePromise).forEach(promiseDir => el.removeAttribute(promiseDir[DIR_FULL]))
+  getDirectives(el, rePromise).forEach(promiseDir => removeAttr(el, promiseDir[DIR_FULL]))
   const blocks: BlockSpecs = [[el, exp]]
 
   // The fetch settings on the element are for its own request, and for the content of every block.
@@ -117,7 +119,7 @@ export const _promise = withOps<BranchHandler>(promiseOps, (
     blocks[Block.Then] = [el, '']
     // A result which is sent to a pipe is printed by the listeners instead.  (The response body can only be read once.)
     if (!getDirectives(el, rePrint).length) {
-      el.setAttribute('%%', '')
+      setAttr(el, '%%', '')
     }
   }
   const hasSeparatePendingBlock = el !== blocks[Block.Then]?.[0] && el !== blocks[Block.Catch]?.[0]

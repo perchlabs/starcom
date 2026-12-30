@@ -7,6 +7,7 @@ import {
   attributeEntries,
   kebabToCamel,
   logWarn,
+  removeAttr,
 } from './common.ts'
 
 export const getDirectives = (el: Element, reFilter?: RegExp) =>
@@ -19,7 +20,7 @@ export const getDirectives = (el: Element, reFilter?: RegExp) =>
 export const pullDir = (el: Element, reFilter: RegExp) => {
   const [dir] = getDirectives(el, reFilter)
   if (dir) {
-    el.removeAttribute(dir[DIR_FULL])
+    removeAttr(el, dir[DIR_FULL])
   }
   return dir
 }

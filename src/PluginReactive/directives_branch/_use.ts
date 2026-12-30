@@ -10,6 +10,7 @@ import {
   createComponent,
   isTemplateElement,
   logWarn,
+  setAttr,
 } from '../../common.ts'
 import { walk } from '../walk.ts'
 import { withOps } from '../directive_handlers.ts'
@@ -61,7 +62,7 @@ export const _use = withOps<BranchHandler>('*use', (
 
       if (name) {
         const next = current = createComponent(name)
-        attributeEntries(el).forEach(e => next.setAttribute(...e))
+        attributeEntries(el).forEach(e => setAttr(next, ...e))
         next.append(cloneTemplateContent(el))
         currentCtx = ctx.scope()
         walk(currentCtx, next)

@@ -1,7 +1,7 @@
 import type { DirectiveDef } from '../reference.ts'
 import { DIR_FULL, DIR_OP } from '../reference.ts'
 import type { BranchHandler, Context, PassiveHandler } from './reference.ts'
-import { prefixRegExp } from '../common.ts'
+import { prefixRegExp, removeAttr } from '../common.ts'
 import { getDirectives } from '../directive.ts'
 
 type DirectiveHandler = PassiveHandler | BranchHandler
@@ -42,6 +42,6 @@ export const runDirectives = (
 // again when the element is mounted.
 export const consumeDirectives = (ctx: Context, el: Element, handler: WithOps<PassiveHandler>) => {
   const dirs = getDirectives(el, prefixRegExp([handler.ops].flat()))
-  dirs.forEach(dir => el.removeAttribute(dir[DIR_FULL]))
+  dirs.forEach(dir => removeAttr(el, dir[DIR_FULL]))
   runDirectives(ctx, el, dirs, () => handler)
 }

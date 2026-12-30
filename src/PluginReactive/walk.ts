@@ -6,7 +6,7 @@ import type {
   BranchHandler,
   NextElement,
 } from './reference.ts'
-import { isMetaElement, ObjectKeys } from '../common.ts'
+import { isMetaElement, ObjectKeys, removeAttr } from '../common.ts'
 import { getDirectives, reDirective, warnInvalid } from '../directive.ts'
 import { byOp, runDirectives } from './directive_handlers.ts'
 import { nextWalkable } from './utils.ts'
@@ -43,7 +43,7 @@ export const walk = (ctx: Context, el: Element): NextElement => {
   const dirs = getDirectives(el, reDirective)
   const branchDir = firstBranchDir(dirs)
   if (branchDir) {
-    el.removeAttribute(branchDir[DIR_FULL])
+    removeAttr(el, branchDir[DIR_FULL])
     ctx.label = branchDir[DIR_FULL]
     return branchHandlers[branchDir[DIR_OP]](ctx, el, branchDir)
   }
