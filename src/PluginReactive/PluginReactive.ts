@@ -18,6 +18,7 @@ import type {
   PropDefs,
 } from './reference.ts'
 import {
+  CONSTRUCTOR,
   STATIC_OBSERVED_ATTRIBUTES,
 } from '../reference.ts'
 import {
@@ -25,7 +26,6 @@ import {
   ObjectAssign,
   ObjectKeys,
   ObjectEntriesEach,
-  isUserKey,
   logWarn,
   attempt,
   isString,
@@ -48,7 +48,7 @@ import { makeContext } from './context.ts'
 import { setBeforeConnect } from './utils.ts'
 import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
-import { componentOf, helpers } from '../helpers.ts'
+import { componentOf, DATA, helpers, INTERNALS, ROOT } from '../helpers.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
@@ -78,7 +78,7 @@ export default {
     const funcs: FunctionRecord = {}
     // Descriptors are used because reading a getter here would run it without an element.
     ObjectEntriesEach(ObjectDescriptors(rawProto), ([k, {value}]) => {
-      if (isUserKey(k) && isFunction(value)) {
+      if (k !== CONSTRUCTOR && isFunction(value)) {
         funcs[k] = value
       }
     })
@@ -93,10 +93,10 @@ export default {
     ObjectEntriesEach(propDefs, ([_kebab, [camel, convert]]) => {
       ObjectDefineProperty(proto, camel, {
         get() {
-          return this.$data?.[camel]
+          return this[DATA]?.[camel]
         },
         set(value) {
-          const data = this.$data
+          const data = this[DATA]
           if (this[CONTEXT_KEY]) {
             const next = convert(value)
             // The same object again means that it was changed in place, which the signal does not notice.
@@ -122,7 +122,7 @@ export default {
     _oldValue: string | null,
     newValue: string | null,
   ) {
-    const data = el.$data
+    const data = el[DATA]
     // The component class may also observe attributes which do not belong to a prop.
     const def = propsByComponent[Com.def.name][kebab]
 
@@ -142,7 +142,7 @@ export default {
       // It was removed and put back.  The data and the elements are still there.
       ctx.updateEffects()
     } else {
-      ctx = makeContext(man, el, makeContextData(Com, el), el.$data)
+      ctx = makeContext(man, el, makeContextData(Com, el), el[DATA])
       el[CONTEXT_KEY] = ctx
       walkChildren(ctx, content)
       ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
@@ -223,7 +223,14 @@ const makeContextData = (
   }: UpgradeComponentConstructor,
   el: UpgradeComponent,
 ) => {
-  const data: DataRecord = {...funcs}
+  const internals = el[INTERNALS]
+  // A function or a prop of the same name replaces the first two.
+  const data: DataRecord = {
+    root: el[ROOT],
+    // Only include internals if it's defined.
+    ...internals && {internals},
+    ...funcs,
+  }
   ObjectEntriesEach(propsByComponent[def.name], ([kebab, [camel, convert]]) => {
     // A property which was set before now is on the element itself, where it hides the one of the class.  It
     // wins over the attribute.
@@ -238,10 +245,6 @@ type FunctionRecord = Record<string, (...args: any[]) => any>
 interface UpgradeComponent extends WebComponent {
   [CONTEXT_KEY]: Context
   [CONNECTION_KEY]: Context
-  $computed: () => any
-  $effect: (fn: EffectFunc) => any
-  $signal: () => any
-  $trigger: () => any
 }
 
 interface UpgradeComponentConstructor extends WebComponentConstructor {

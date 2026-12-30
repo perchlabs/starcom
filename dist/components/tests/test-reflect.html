@@ -32,7 +32,6 @@
   const wait = () => new Promise(resolve => setTimeout(resolve, 100))
 
   export async function run() {
-    const {$data} = this
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
     const find = name => this.$querySelector(`.${name}`)
@@ -57,8 +56,8 @@
 
     const isSelected = name => find(name).matches('[open]')
     const before = isSelected('yes') && !isSelected('no')
-    $data.yes = false
-    $data.no = true
+    this.$yes = false
+    this.$no = true
     await wait()
     check('The attribute follows a value which is passed with ?', before, !isSelected('yes'), isSelected('no'))
 
@@ -81,10 +80,10 @@
       preset.ratio === 0.5)
 
     const nameBefore = attr(passed, 'long-name') === 'a'
-    $data.name = null
+    this.$name = null
     await wait()
     check('Passing null writes the default', nameBefore, passed.longName === 'none', attr(passed, 'long-name') === 'none')
-    check('An object stays an object, although its attribute is text', passed.item === $data.object, passed.hasAttribute('item'))
+    check('An object stays an object, although its attribute is text', passed.item === this.$object, passed.hasAttribute('item'))
 
     const {shape} = text
     shape.a.push(3)

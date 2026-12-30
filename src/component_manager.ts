@@ -45,9 +45,10 @@ import {
   logError,
   logWarn,
   ObjectAssign,
+  ObjectEntriesEach,
   ObjectCreate,
 } from './common.ts'
-import { helpers, HOST, noData } from './helpers.ts'
+import { DATA, helpers, HOST, INTERNALS, noData, ROOT } from './helpers.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
 
@@ -240,10 +241,11 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
 
     #live = false
     #content = frag.cloneNode(true) as DocumentFragment
-    _root = this.attachShadow(shadowRootOpts)
+    readonly [ROOT] = this.attachShadow(shadowRootOpts)
+    readonly [INTERNALS] = 'internals' in options ? this.attachInternals() : undefined
     // The variables at the top of the component.  They are only added once it connects.
-    readonly $data: DataRecord = ObjectCreate(noData, {[HOST]: {value: this}})
-    _internals = 'internals' in options ? this.attachInternals() : undefined
+    readonly [DATA]: DataRecord = ObjectCreate(noData, {[HOST]: {value: this}})
+    $data = this[DATA]
 
     constructor() {
       super()
@@ -263,7 +265,7 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
         // Add the content after the plugins have set up its directives.  Adding it connects the child
         // components, which then already have the values passed to them with `?`.  When the element is put
         // back after a removal, the content is already in place and this adds nothing.
-        this._root.append(this.#content)
+        this[ROOT].append(this.#content)
         await super[CONNECTED]?.()
       } else {
         // A browser with `moveBefore` calls this itself when the component has one.
@@ -305,14 +307,17 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
         Com,
         man,
         el: this,
-        root: this._root,
+        root: this[ROOT],
         content: this.#content,
       }
     }
   }
 
-  ObjectAssign(Com.prototype, helpers)
-  await plugins.onDefine({man, Com, Raw, frag, exports, params})
+  // What the script exports belongs to the class, as its own methods do.
+  ObjectAssign(Raw.prototype, exports)
+  await plugins.onDefine({man, Com, Raw, frag, params})
+  // After the plugins have read the functions of the component, which can replace a helper.
+  ObjectEntriesEach(helpers, ([name, fn]) => (Raw.prototype as DataRecord)[name] ??= fn)
   customElements.define(name, Com, {
     extends: options.extends,
   })

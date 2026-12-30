@@ -93,10 +93,10 @@
         bodies[url].enqueue(new TextEncoder().encode(text))
         bodies[url].close()
       }
-      el.$data.slow = '/slow-one'
+      el.$slow = '/slow-one'
       await wait()
       const isPending = has('slow', 'pending')
-      el.$data.slow = '/slow-two'
+      el.$slow = '/slow-two'
       await wait()
       finish('/slow-two', 'two')
       await wait()

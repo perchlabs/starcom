@@ -20,7 +20,7 @@ import {
   observeMutations,
   getAttr,
 } from './common.ts'
-import { componentOf, helpers } from './helpers.ts'
+import { componentOf, helpers, ROOT } from './helpers.ts'
 
 export default {
   async onStart(man: ComponentManager) {
@@ -42,7 +42,7 @@ export default {
           // What is given to the component from outside does not belong to its file.
           isSlot || el.contains(ref as Node) ? undefined : el,
         )
-        loadLazyElements(man, el._root)
+        loadLazyElements(man, el[ROOT])
         return imported
       }
     }

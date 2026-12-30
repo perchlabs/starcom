@@ -95,26 +95,26 @@
 
     newGame() {
       this.#reset()
-      this.$data.score = 0
+      this.$score = 0
       this.resume()
     }
 
     resume() {
       this.$querySelector('main').focus({preventScroll: true})
-      this.$data.phase = 'playing'
+      this.$phase = 'playing'
       this.#wait()
     }
 
     // Also when the board loses the focus, because the keys do not get here then.
     pause() {
-      if (this.$data.phase === 'playing') {
+      if (this.$phase === 'playing') {
         clearTimeout(this.#timer)
-        this.$data.phase = 'paused'
+        this.$phase = 'paused'
       }
     }
 
     press(event) {
-      const {phase} = this.$data
+      const {$phase: phase} = this
       const direction = KEYS[event.code]
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return
@@ -138,7 +138,7 @@
 
     // Turns while the finger is still moving, and can turn again in the same swipe.
     swipeTo(event) {
-      if (this.#swipe && event.buttons && this.$data.phase === 'playing') {
+      if (this.#swipe && event.buttons && this.$phase === 'playing') {
         const x = event.clientX - this.#swipe[0]
         const y = event.clientY - this.#swipe[1]
         if (Math.max(Math.abs(x), Math.abs(y)) > SWIPE) {
@@ -154,16 +154,16 @@
       const row = ROWS / 2
       this.#eaten = 0
       this.#turns = []
-      Object.assign(this.$data, {
-        snake: [[5, row], [4, row], [3, row]],
-        direction: 1,
-        golden: null,
+      Object.assign(this, {
+        $snake: [[5, row], [4, row], [3, row]],
+        $direction: 1,
+        $golden: null,
       })
-      this.$data.apple = this.#freeCell()
+      this.$apple = this.#freeCell()
     }
 
     #turn(direction) {
-      const last = this.#turns.at(-1) ?? this.$data.direction
+      const last = this.#turns.at(-1) ?? this.$direction
       // Not the same way again, and not straight back.
       if ((direction - last) % 2 && this.#turns.length < 2) {
         this.#turns.push(direction)
@@ -176,37 +176,36 @@
     }
 
     #step() {
-      const {$data} = this
-      const {snake, apple, golden} = $data
-      const direction = this.#turns.shift() ?? $data.direction
+      const {$snake: snake, $apple: apple, $golden: golden} = this
+      const direction = this.#turns.shift() ?? this.$direction
       const x = snake[0][0] + STEPS[direction][0]
       const y = snake[0][1] + STEPS[direction][1]
       const isApple = !!apple && x === apple[0] && y === apple[1]
       // The tail moves out of the way, except when the snake grows.
       const rest = isApple ? snake : snake.slice(0, -1)
-      $data.direction = direction
+      this.$direction = direction
 
       if (x < 0 || x >= COLS || y < 0 || y >= ROWS || rest.some(cell => cell[0] === x && cell[1] === y)) {
         this.#finish('over')
       } else {
-        $data.snake = [[x, y], ...rest]
+        this.$snake = [[x, y], ...rest]
         if (golden) {
           if (x === golden.x && y === golden.y) {
-            $data.score += golden.left
-            $data.golden = null
+            this.$score += golden.left
+            this.$golden = null
           } else {
-            $data.golden = golden.left > 1 ? {...golden, left: golden.left - 1} : null
+            this.$golden = golden.left > 1 ? {...golden, left: golden.left - 1} : null
           }
         }
         if (isApple) {
-          $data.score += 10
-          $data.apple = this.#freeCell()
+          this.$score += 10
+          this.$apple = this.#freeCell()
           if (++this.#eaten % 5 === 0) {
             const cell = this.#freeCell()
-            $data.golden = cell && {x: cell[0], y: cell[1], left: 50, time: 50}
+            this.$golden = cell && {x: cell[0], y: cell[1], left: 50, time: 50}
           }
         }
-        if ($data.apple) {
+        if (this.$apple) {
           this.#wait()
         } else {
           this.#finish('won')
@@ -215,14 +214,13 @@
     }
 
     #finish(phase) {
-      const {$data} = this
-      $data.best = Math.max($data.best, $data.score)
-      $data.phase = phase
+      this.$best = Math.max(this.$best, this.$score)
+      this.$phase = phase
     }
 
     // A random cell without anything in it, or null when the board is full.
     #freeCell() {
-      const {snake, apple, golden} = this.$data
+      const {$snake: snake, $apple: apple, $golden: golden} = this
       const taken = new Set([...snake, apple ?? [], golden ? [golden.x, golden.y] : []].map(String))
       const free = []
       for (let x = 0; x < COLS; x++) {

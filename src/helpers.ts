@@ -1,9 +1,15 @@
 import { logWarn } from './common.ts'
 import type { DataRecord, WebComponent } from './reference.ts'
 
-// Every `$` function, such as `$get`.  They are on the prototype of each component, and every expression finds them at the
-// end of its scopes.  Plugins add theirs before the first component is defined.
+// Every `$` function, such as `$get`.  A component inherits them, and every expression finds them at the end of its
+// scopes.  Plugins add theirs before the first component is defined.
 export const helpers: DataRecord = {}
+
+// What a component also has as `$data`, and as the variables `root` and `internals`.  Starcom only uses these, because
+// another variable of the same name replaces the public one.
+export const DATA = Symbol()
+export const ROOT = Symbol()
+export const INTERNALS = Symbol()
 
 // Where the scopes of a component have its element.
 export const HOST = Symbol()

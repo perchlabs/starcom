@@ -29,7 +29,6 @@
   const wait = () => new Promise(resolve => setTimeout(resolve, 100))
 
   export async function run() {
-    const {$data} = this
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
     const find = selector => this.$querySelector(selector)
@@ -46,8 +45,8 @@
       attrs('test-attribute-plain', 'aria-label', 'data-id').join() === 'a,a')
 
     const ariaBefore = attrs('.aria', 'aria-expanded', 'aria-current').join() === 'false,one'
-    $data.no = true
-    $data.typed = null
+    this.$no = true
+    this.$typed = null
     await wait()
     check('An aria- attribute is written as true or false, and null removes it',
       ariaBefore, attrs('.aria', 'aria-expanded')[0] === 'true', attrs('.aria', 'aria-current')[0] === null)
@@ -66,9 +65,9 @@
     select.value = 'b'
     box.click()
     box.click()
-    $data.typed = 'two'
-    $data.pick = 'a'
-    $data.checked = true
+    this.$typed = 'two'
+    this.$pick = 'a'
+    this.$checked = true
     await wait()
     check('?value sets a text, a selection and a range', picked, emptied)
     check('?value and ?checked update a control which was edited',
@@ -76,10 +75,10 @@
 
     const each = find('.each')
     const eachBefore = each.value === 'a'
-    $data.pick = 'c'
+    this.$pick = 'c'
     await wait()
     const missing = each.value === ''
-    $data.options = ['a', 'b', 'c', 'd']
+    this.$options = ['a', 'b', 'c', 'd']
     await wait()
     check('?value selects an option of an *each, also when it is added later', eachFirst, eachBefore, missing, each.value === 'c')
 
@@ -87,10 +86,10 @@
 
     const classes = find('#classes')
     const objectClasses = classes.className === 'fixed on'
-    $data.classes = 'one two'
+    this.$classes = 'one two'
     await wait()
     const textClasses = classes.className === 'fixed one two'
-    $data.classes = {off: true}
+    this.$classes = {off: true}
     await wait()
     check('?class adds the names of an object or a text to its own classes',
       objectClasses, textClasses, classes.className === 'fixed off')
@@ -100,7 +99,7 @@
     check('?style keeps the capitals of a CSS variable and converts other names',
       style.getPropertyValue('--myVar') === '3', style.getPropertyValue('--my-var') === '', style.fontWeight === '400')
     const own = style.marginTop === '1px' && style.color === ''
-    $data.styles = 'color: red'
+    this.$styles = 'color: red'
     await wait()
     check('?style keeps the own styles, and replaces the ones it has set',
       own, style.marginTop === '1px', style.color === 'red', style.fontWeight === '')

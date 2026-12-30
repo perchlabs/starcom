@@ -54,7 +54,7 @@
         const route = this.getRoute(href)
         if (route !== this.#route) {
           this.#route = route
-          this.$data.name = route.name
+          this.$name = route.name
           this.dispatchEvent(new RouteEvent(structuredClone(route)))
         }
       }

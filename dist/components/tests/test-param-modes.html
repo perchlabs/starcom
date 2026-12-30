@@ -90,38 +90,38 @@
     const find = name => this.$querySelector(`.${name}`)
 
     const plain = find('default')
-    const root = plain._root
+    const root = plain.$root
     const closed = plain.shadowRoot === null && root.mode === 'closed'
-      && find('closed').shadowRoot === null && find('closed')._root.mode === 'closed'
-    const open = find('open').shadowRoot === find('open')._root && find('open')._root.mode === 'open'
+      && find('closed').shadowRoot === null && find('closed').$root.mode === 'closed'
+    const open = find('open').shadowRoot === find('open').$root && find('open').$root.mode === 'open'
 
     // Which element inside the component has the focus after focusing the component itself.
     const focusInside = el => {
       el.focus()
-      const active = el._root.activeElement
+      const active = el.$root.activeElement
       active?.blur()
       return active
     }
     const focusOff = !root.delegatesFocus && focusInside(plain) === null
     const focus = find('focus')
-    const focusOn = focus._root.delegatesFocus && focusInside(focus) === focus.$querySelector('input')
+    const focusOn = focus.$root.delegatesFocus && focusInside(focus) === focus.$querySelector('input')
 
     const assigned = el => el.$querySelector('slot').assignedElements()
     const named = root.slotAssignment === 'named' && assigned(plain)[0] === plain.firstElementChild
     const slot = find('slot')
-    const slotEmpty = slot._root.slotAssignment === 'manual' && assigned(slot).length === 0
+    const slotEmpty = slot.$root.slotAssignment === 'manual' && assigned(slot).length === 0
     slot.$querySelector('slot').assign(slot.children[1])
     const manual = slotEmpty && assigned(slot).length === 1 && assigned(slot)[0] === slot.children[1]
     slot.$querySelector('slot').assign()
 
-    const usesDefaults = el => el._root?.mode === 'closed' && el._root.slotAssignment === 'named'
+    const usesDefaults = el => el.$root?.mode === 'closed' && el.$root.slotAssignment === 'named'
       && assigned(el)[0] === el.firstElementChild
     const fallback = usesDefaults(find('wrong')) && usesDefaults(find('empty'))
 
-    const internals = find('internals')._internals instanceof ElementInternals && plain._internals === undefined
+    const internals = find('internals').$internals instanceof ElementInternals && plain.$internals === undefined
 
     const mixed = find('mixed')
-    const together = mixed.shadowRoot?.mode === 'open' && mixed._internals instanceof ElementInternals
+    const together = mixed.shadowRoot?.mode === 'open' && mixed.$internals instanceof ElementInternals
       && mixed.count === 2 && mixed.label === 'a' && mixed.$querySelector('b').textContent === 'a2'
     // An option is for the core only, so it is neither an attribute nor a property.
     const observed = mixed.constructor.observedAttributes
@@ -133,7 +133,7 @@
       find('place').append(p)
       await wait()
       extended = p instanceof HTMLParagraphElement && p.localName === 'p'
-        && p._root?.querySelector('b')?.textContent === 'Inside'
+        && p.$root?.querySelector('b')?.textContent === 'Inside'
       p.remove()
     }
 

@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.4k` minified
-- `11.3k` gzipped
+- `23.6k` minified
+- `11.4k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -231,7 +231,16 @@ Event names are always kebab-case, so `@my-event` handles an event named `my-eve
 
 <div @click="var1++">Increment var1</div>
 <div @click="() => var2++">Increment var2</div>
+
+<script>
+  export function reset() {
+    this.$var1 = 5
+    this.$var2 = 2
+  }
+</script>
 ```
+
+A script has the variables of its component as `this.$name`.  In a template `this` is the component too, so the same code works in both.
 
 A variable can have one of the modifiers `save`, `cache`, `sync`, `calc` or [`pipe`](#piping).
 
@@ -360,7 +369,7 @@ On a component, `?` sets a prop to the value itself, so it can be an array, an o
 <my-list ?items="list" ?save="store" ?open="true"></my-list>
 ```
 
-- An array or object is shared, not copied.  Replace it to update both components (`list = [...list, 'c']`), or call `this.$trigger(() => this.$data.list)` after changing it in place.
+- An array or object is shared, not copied.  Replace it to update both components (`list = [...list, 'c']`), or call `this.$trigger(() => this.$list)` after changing it in place.
 - `null` and `undefined` give the default.
 - Any other name sets an attribute, such as `?href` or `?aria-label`.  `false`, `null` and `undefined` remove it.
 - An `aria-` attribute is written as `"true"` or `"false"`, such as `?aria-expanded="open"`.  Only `null` and `undefined` remove it.
@@ -404,7 +413,7 @@ Set options of the component itself with `+` on a `<param>`.
 | `+mode="open"` | open the shadow root, which is closed by default |
 | `+slot-assignment="manual"` | fill slots from a script with `slot.assign()` |
 | `+delegates-focus` | focusing the component focuses its first input |
-| `+internals` | add [`this._internals`](https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals), such as for form fields |
+| `+internals` | add [`this.$internals`](https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals), such as for form fields |
 | `+extends="p"` | extend a built-in element, used as `<p is="my-note">` (not in Safari) |
 
 ```html
@@ -432,7 +441,7 @@ Set options of the component itself with `+` on a `<param>`.
 <my-child *if="cell" ?cell></my-child>
 <script>
   export function connectedCallback() {
-    this.$data.cell ??= this.$signal(0)
+    this.$cell ??= this.$signal(0)
   }
 </script>
 ```
@@ -449,7 +458,7 @@ Set options of the component itself with `+` on a `<param>`.
 <script>
   export function connectedCallback() {
     this.$effect(() => {
-      console.log(`count from script: ${this.$data.count}`)
+      console.log(`count from script: ${this.$count}`)
     })
   }
 </script>
@@ -736,7 +745,7 @@ A script can start a request when the component is added to the page, and the te
   <script>
     export function connectedCallback() {
       setTimeout(() => {
-        this.$data.users = this.$get('/users.html')
+        this.$users = this.$get('/users.html')
       }, 1000)
     }
   </script>

@@ -1,5 +1,5 @@
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
-import { helpers } from '../helpers.ts'
+import { DATA, helpers } from '../helpers.ts'
 import { INVALID } from '../directive.ts'
 import type { DataRecord, ModFlag } from '../reference.ts'
 import type { PassiveDirective } from './directive_handlers.ts'
@@ -61,7 +61,7 @@ export const _setting = {
   },
 } satisfies PassiveDirective<SettingMods>
 
-// An expression calls a helper with its scope as `this`, and a script with the component, which has it as `$data`.
+// An expression calls a helper with its scope as `this`, and a script with the component, which has it as `DATA`.
 type Caller = DataRecord | undefined
 
 // Fetch with the settings of a scope, where `options` replaces the ones it has.  Also stops when `stop` does.
@@ -72,7 +72,7 @@ export const request = async (
   options?: Settings,
   stop?: AbortSignal,
 ) => {
-  const scope = caller?.$data ?? caller
+  const scope = caller?.[DATA] ?? caller
   const isSameOrigin = new URL(url, document.baseURI).origin === location.origin
   const settings = mergeSettings(scope?.[SETTINGS]?.(isSameOrigin), options)
   const response = await fetch(url, {

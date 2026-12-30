@@ -169,7 +169,6 @@
   const read = (el, name = '--color') => getComputedStyle(el).getPropertyValue(name).trim()
 
   export async function run() {
-    const {$data} = this
     const find = selector => this.$querySelector(selector)
     const color = selector => read(find(selector))
     // Inside a component of this test.
@@ -209,7 +208,7 @@
     // Not read from a length, because the browser rounds those when the page is zoomed.
     check('A number can be used in a calculation', getComputedStyle(find('.several')).order === '6')
     check('Escaped text stays text',
-      getComputedStyle(find('.text > i'), '::before').content.replace(/\\/g, '') === JSON.stringify($data.text).replace(/\\/g, ''))
+      getComputedStyle(find('.text > i'), '::before').content.replace(/\\/g, '') === JSON.stringify(this.$text).replace(/\\/g, ''))
 
     const RED = 'rgb(255, 0, 0)'
     const style = (el, name) => getComputedStyle(el)[name]
@@ -217,7 +216,7 @@
       this.$querySelectorAll('.fallback').map(el => style(el, 'color')).join('|') === [RED, RED, RED, RED].join('|'))
     const clearedColors = []
     for (const value of ['blue', undefined, 'blue', '', 'blue']) {
-      $data.cleared = value
+      this.$cleared = value
       await wait()
       clearedColors.push(style(find('.cleared'), 'color'))
     }
@@ -301,7 +300,7 @@
 
     // Changes
 
-    ;[$data.color, $data.other] = ['blue', 'green']
+    ;[this.$color, this.$other] = ['blue', 'green']
     find('.a').color = 'red'
     await wait()
     check('A change updates the container and the component',
@@ -312,19 +311,19 @@
       color('.slotted') === 'red')
 
     const before = rowColors()
-    $data.rows = ['blue', 'purple', 'red']
+    this.$rows = ['blue', 'purple', 'red']
     await wait()
     check('Each row keeps its value when rows are moved, added and removed',
       before === 'red=red,green=green,blue=blue',
       rowColors() === 'blue=blue,purple=purple,red=red')
 
     const shown = color('.changing')
-    $data.show = false
+    this.$show = false
     find('.a').color = ''
     await wait()
     const hidden = color('.changing')
     const reset = color('.a') === 'gray' && read(find('.a'), '--after') === 'default'
-    $data.show = true
+    this.$show = true
     find('.a').color = 'blue'
     await wait()
     check('The default comes back when the variable is removed', shown === 'green', hidden === 'gray', reset)
@@ -352,7 +351,7 @@
     // As a theme of the page does, see `<style *com>`.
     const sheet = new CSSStyleSheet
     sheet.replaceSync(':host { --color: pink; --theme: yes }')
-    top._root.adoptedStyleSheets.push(sheet)
+    top.$root.adoptedStyleSheets.push(sheet)
     await wait()
     check('A component wins over a theme of the page',
       read(top, '--theme') === 'yes',

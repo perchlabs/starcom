@@ -21,7 +21,6 @@ Rows: <b %="items.length"></b>
   const range = (from, to) => Array.from({length: to - from}, (_, i) => from + i)
 
   export async function run() {
-    const {$data} = this
     const getRows = () => [...this.$querySelectorAll('.list > i')]
 
     // Wait until no rows are added or removed anymore.
@@ -39,14 +38,14 @@ Rows: <b %="items.length"></b>
     }
 
     const clear = async () => {
-      $data.items = []
+      this.$items = []
       await settle()
     }
 
-    $data.open = true
+    this.$open = true
     await clear()
 
-    $data.items = range(0, 19)
+    this.$items = range(0, 19)
     const short = getRows().length === 19
     await clear()
 
@@ -59,7 +58,7 @@ Rows: <b %="items.length"></b>
         onPart?.()
       })
       observer.observe(this.$querySelector('.list'), {childList: true})
-      $data.items = items
+      this.$items = items
       await settle()
       observer.disconnect()
       return parts
@@ -83,7 +82,7 @@ Rows: <b %="items.length"></b>
     const complete = shows(long)
     await clear()
 
-    $data.items = long
+    this.$items = long
     const first = getRows()
     await settle()
     const firstStay = getRows().slice(0, 20).every((row, i) => row === first[i])
@@ -91,28 +90,28 @@ Rows: <b %="items.length"></b>
     // New rows at the top are added in parts too, and the old ones stay.
     const last = getRows().at(-1)
     const longer = [...range(-TOTAL, 0), ...long]
-    $data.items = longer
+    this.$items = longer
     const firstOnTop = getRows().length
     await settle()
     const onTop = firstOnTop === TOTAL + 20 && shows(longer) && getRows().at(-1) === last
     await clear()
 
     // Change the list while most of its rows are still missing.
-    $data.items = long
+    this.$items = long
     const changed = [...range(TOTAL, TOTAL + 100), ...range(0, 200).reverse()]
-    $data.items = changed
+    this.$items = changed
     await settle()
     const replaced = shows(changed)
     await clear()
 
     // Remove the list while most of its rows are still missing.
     const list = this.$querySelector('.list')
-    $data.items = long
-    $data.open = false
+    this.$items = long
+    this.$open = false
     await settle()
     const removed = !getRows().length && !list.querySelector('i')
-    $data.items = []
-    $data.open = true
+    this.$items = []
+    this.$open = true
 
     return [
       ['A short list is added at once', short],
