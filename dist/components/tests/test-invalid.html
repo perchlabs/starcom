@@ -31,6 +31,17 @@
   <i class="after" %x></i>
 </template>
 
+<!-- The modifiers of these are not complete. -->
+<template *com="test-invalid-mod">
+  <meta $x=7>
+  <b @click.debounce(300="() => x">1</b>
+  <b @click.debounce)="() => x">2</b>
+  <b @click.debounce()="() => x">3</b>
+  <b @click.1once="() => x">4</b>
+  <b @click.="() => x">5</b>
+  <i class="after" %x></i>
+</template>
+
 <!-- The value of each of these is ignored. -->
 <template *com="test-invalid-value">
   <meta $x=7 $on=false>
@@ -120,6 +131,9 @@
     await component('unknown', 'Not used by anything', '1,2,3,4,5,6,7',
       ['*iff', '*then', '*catch', '*else', '*else-if', '%%%', '?some_name'].
       map(full => `warn Invalid directive '${full}'`))
+
+    await component('mod', 'With a wrong modifier', '1,2,3,4,5',
+      ['.debounce(300', '.debounce)', '.debounce()', '.1once', '.'].map(mod => `warn Invalid directive '@click${mod}'`))
 
     await component('value', 'A value which has no use', '1,7,2',
       ['*else', '%x', '$|test-invalid'].map(full => `warn [${full}] value ignored`))

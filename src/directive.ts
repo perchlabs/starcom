@@ -32,11 +32,12 @@ export const reDirective = new RegExp('^' + SYMBOL)
 // Regex source for a kebab-case name.
 const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
-// Only the shape of a directive.  Whether its op exists is up to what handles it.
-const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z-]+)|(${SYMBOL}+)(${KEBAB})?)((\.[a-z0-9,\(\)]+)*)$`)
+// Regex source for a modifier.  It can have a value, such as `.debounce(1.5s)`, or a list, such as `.key(enter,space)`.
+const MOD = String.raw`\.([a-z]+)(?:\(([a-z0-9.,]+)\))?`
+const reMod = new RegExp(MOD, 'g')
 
-// A modifier can have a value, such as `.debounce(300)`, or a list, such as `.key(enter,space)`.
-const reMod = /\.([a-z]+)(?:\(([a-z0-9,]+)\))?/g
+// Only the shape of a directive.  Whether its op exists is up to what handles it.
+const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z-]+)|(${SYMBOL}+)(${KEBAB})?)((?:${MOD})*)$`)
 
 // What a handler throws for a directive which it cannot use.  What a handler throws is logged with its directive.
 export const INVALID = 'Invalid directive'
