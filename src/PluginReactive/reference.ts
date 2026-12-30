@@ -51,17 +51,9 @@ export interface Context {
   updateEffects(): void
   eval: (exp: string | symbol, dataExtra?: DataRecord | null) => unknown
   readonly data: DataRecord
-  var: StoreAdder
-  calc: StoreAdder
-  sync: StoreAdder
-  save: StoreAdder
-  cache: StoreAdder
 }
 // ContextableNode should use Element so that SVGElement is considered.
 export type ContextableNode = DocumentFragment | Element
-// `limit` is only used by `save` and `cache`: for how many milliseconds a value is kept.
-export type StoreAdder = (entry: StoreAdderEntry, limit?: number) => void
-export type StoreAdderEntry = [key: string | symbol, val: any]
 
 export type NextElement = Element | undefined | void | null
 

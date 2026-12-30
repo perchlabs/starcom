@@ -2,7 +2,7 @@
   The promise directives read the content of a response, so `*then` gets its text, or its data with `.json`.
 -->
 <template *com="test-response-parts">
-  <meta $|test-response-data $|test-response-text>
+  <meta $test-response-data.pipe $test-response-text.pipe>
   <meta $slow $sent>
 
   <p class="text"><i *get="/text" *then="text" %="`${typeof text} ${text}`"></i></p>

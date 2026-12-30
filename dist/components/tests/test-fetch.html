@@ -193,7 +193,7 @@
       check('A setting on a fetch directive is for its own request too',
         own.url === '/own', own.headers === 'a=one,b=top,own=1', own.cache === 'no-store')
       const again = await take(() => $data.token = 'two')
-      check('A fetch directive runs again when the data of a setting changes', again.headers === 'a=two,b=top,own=1')
+      check('A fetch directive runs again when a variable in a setting changes', again.headers === 'a=two,b=top,own=1')
       $data.url = null
       requests = []
       $data.post = '/post'

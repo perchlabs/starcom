@@ -3,7 +3,7 @@
   are shared by the whole page, so the checks have pipes of their own.
 -->
 <template *com="test-pipe-target">
-  <meta $|try-pipe $|fetch-pipe>
+  <meta $try-pipe.pipe $fetch-pipe.pipe>
   <h5>Inside another component</h5>
   <div>Message: <span class="message" |%try-pipe></span></div>
   <div>Fetched: <span class="fetched" |%%fetch-pipe></span></div>
@@ -26,7 +26,7 @@
 
 <!-- The pipe cannot have the name of a variable, which logs an error. -->
 <template *com="test-pipe-clash">
-  <meta $test-clash=1 $|test-clash>
+  <meta $test-clash=1 $test-clash.pipe>
   <b %test-clash></b>
 </template>
 
@@ -56,11 +56,11 @@
   $fetches="[]"
   $failures="[]"
   $finished=0
-  $|test-expire
-  $|test-list
+  $test-expire.pipe
+  $test-list.pipe
 >
 <div *if="testing" hidden>
-  <meta $|test-value $|test-markup $|test-slow $|test-once $|test-replace>
+  <meta $test-value.pipe $test-markup.pipe $test-slow.pipe $test-once.pipe $test-replace.pipe>
   <meta |test-value="value" |test-markup="markup" |test-slow="slow" |test-once.once="value">
 
   <b class="text" |%test-value>old</b>
@@ -83,7 +83,7 @@
   <test-pipe-clash></test-pipe-clash>
 
   <!-- A fetch on a `<meta>`, which leaves no element. -->
-  <meta $|test-fetch $|test-error $|test-done>
+  <meta $test-fetch.pipe $test-error.pipe $test-done.pipe>
   <p class="fetch-meta"><meta *get="/content.html" |test-fetch></p>
   <p class="fetch-blocks">
     <meta *get="/does-not-exist">
@@ -98,7 +98,7 @@
   <b class="done" |%test-done></b>
 
   <!-- Sent from code. -->
-  <meta $|test-code>
+  <meta $test-code.pipe>
   <button class="set" @click="testCode = 'same'"></button>
   <button class="send" @click="testCode.send({n: 1})"></button>
   <meta |@test-code="handled = [...handled, $msg]">
@@ -124,7 +124,7 @@
 </div>
 
 <h4>Try it</h4>
-<meta $|try-pipe $|fetch-pipe>
+<meta $try-pipe.pipe $fetch-pipe.pipe>
 <meta $draft="'Hello <b>pipe</b>'" $show=true>
 <form @submit.prevent="tryPipe = draft">
   <input ?@value="draft" aria-label="Message">

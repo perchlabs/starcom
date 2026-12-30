@@ -1,10 +1,10 @@
 <!--
-  Each kind of component data: local, synchronized, persistent and calculated.  To try it by hand, use the two
+  Each kind of variable, except for pipes: local, synchronized, persistent and calculated.  To try it by hand, use the two
   counters: only the synchronized and the persistent number change in both, and the persistent one is still
   there after a reload.  The last two are too, but only for 10
   seconds: after the last load for the saved one, and after the last change for the cached one.
 -->
-<template *com="test-data-counter">
+<template *com="test-variable-counter">
   <param $name="'counter'">
   <param $count.int=0>
 
@@ -105,8 +105,8 @@
   </style>
 </template>
 
-<!-- The block which this is in must not follow the data which is read here. -->
-<template *com="test-data-reader">
+<!-- The block which this is in must not follow the variable which is read here. -->
+<template *com="test-variable-reader">
   <meta $value=0 $saved.save=0>
 
   <script>
@@ -116,20 +116,20 @@
   </script>
 </template>
 
-<!-- Both are a `<p>`, but they must not share their data. -->
-<template *com="test-data-first-p">
+<!-- Both are a `<p>`, but they must not share their variables. -->
+<template *com="test-variable-first-p">
   <param +extends="p">
   <meta $share.sync=1 $persist.save=1>
   <script>export default class extends HTMLParagraphElement {}</script>
 </template>
-<template *com="test-data-second-p">
+<template *com="test-variable-second-p">
   <param +extends="p">
   <meta $share.sync=2 $persist.save=2>
   <script>export default class extends HTMLParagraphElement {}</script>
 </template>
 
 <!-- `$` without a name sets the default store value, which `%` without a name prints. -->
-<template *com="test-data-default">
+<template *com="test-variable-default">
   <meta $count=1 $="'outer'">
   <b class="outer" %></b>
   <b class="raw" $="'<i>x</i>'" %%></b>
@@ -139,14 +139,14 @@
 </template>
 
 <!-- For the checks.  Removed when they are done. -->
-<meta $testing=true $reader="'test-data-reader'">
+<meta $testing=true $reader="'test-variable-reader'">
 <div *if="testing" hidden>
-  <test-data-counter class="one"></test-data-counter>
-  <test-data-counter class="two"></test-data-counter>
+  <test-variable-counter class="one"></test-variable-counter>
+  <test-variable-counter class="two"></test-variable-counter>
   <template *use="reader" class="reader"></template>
-  <p is="test-data-first-p"></p>
-  <p is="test-data-second-p"></p>
-  <test-data-default></test-data-default>
+  <p is="test-variable-first-p"></p>
+  <p is="test-variable-second-p"></p>
+  <test-variable-default></test-variable-default>
   <div class="place"></div>
 </div>
 
@@ -156,8 +156,8 @@
 Outside it is <b %outer></b>
 
 <div class="counters">
-  <test-data-counter name="First" ?count="outer" @count="outer = $event.count"></test-data-counter>
-  <test-data-counter name="Second"></test-data-counter>
+  <test-variable-counter name="First" ?count="outer" @count="outer = $event.count"></test-variable-counter>
+  <test-variable-counter name="Second"></test-variable-counter>
 </div>
 
 <script>
@@ -182,35 +182,35 @@ Outside it is <b %outer></b>
     await press(one, 'count', '+')
     const countUp = read(one, 'count') === 1 && one.count === 1
     await press(one, 'count', '-')
-    check('A prop can be changed like other data', countUp, read(one, 'count') === 0, one.count === 0)
+    check('A prop can be changed like other variables', countUp, read(one, 'count') === 0, one.count === 0)
 
     await press(one, 'local', '+')
     const localUp = read(one, 'local') === 1 && read(two, 'local') === 0
     await press(two, 'local', '-')
-    check('Local data belongs to one component', localUp, read(one, 'local') === 1, read(two, 'local') === -1)
+    check('A plain variable belongs to one component', localUp, read(one, 'local') === 1, read(two, 'local') === -1)
 
     // These are shared with the counters below, so they are put back.
     const share = read(one, 'share')
     await press(one, 'share', '+')
     const shareUp = read(one, 'share') === share + 1 && read(two, 'share') === share + 1
     const sum = ['count', 'local', 'share', 'persist'].reduce((sum, row) => sum + read(one, row), 0)
-    check('.calc data follows the data it uses', read(one, 'total') === sum)
+    check('A .calc variable follows the variables it uses', read(one, 'total') === sum)
     await press(two, 'share', '-')
-    check('.sync data is the same in every component with the same name',
+    check('A .sync variable is the same in every component with the same name',
       shareUp, read(one, 'share') === share, read(two, 'share') === share)
 
-    const key = 'test-data-counter-persist'
+    const key = 'test-variable-counter-persist'
     const persist = read(one, 'persist')
     await press(one, 'persist', '+')
     const persistUp = read(two, 'persist') === persist + 1 && saved(key) === persist + 1
     await press(two, 'persist', '-')
-    check('.save data is too, and is written to the local storage',
+    check('A .save variable is too, and is written to the local storage',
       persistUp, read(one, 'persist') === persist, saved(key) === persist)
 
-    // The data is only loaded once for each name, so every case has a new component.
+    // A stored value is only loaded once for each name, so every case has a new component.
     const keys = []
     const load = async (mod, age, value = 5) => {
-      const name = `test-data-expire-${++runs}`
+      const name = `test-variable-expire-${++runs}`
       const key = `*com-${name}-value`
       keys.push(key, `${key}.time`)
       if (age != null) {
@@ -246,7 +246,7 @@ Outside it is <b %outer></b>
       fresh.value === 1 && fresh.age() < SECOND, plain.value === 5, plainCache.value === 5, wrong.value === 5)
     keys.forEach(key => localStorage.removeItem(key))
 
-    const unnamed = this.$querySelector('test-data-default')
+    const unnamed = this.$querySelector('test-variable-default')
     const printed = name => unnamed.$querySelector(`.${name}`).textContent
     check('$ without a name sets the default value, which % and %% without a name print',
       printed('outer') === 'outer', printed('raw') === 'x')
@@ -255,25 +255,25 @@ Outside it is <b %outer></b>
     const before = printed('calc')
     unnamed.$data.count++
     await wait()
-    check('A default value with .calc follows other data', before === '2', printed('calc') === '4')
+    check('A default value with .calc follows other variables', before === '2', printed('calc') === '4')
 
     const reader = this.$querySelector('.reader')
     reader.$data.value++
     await wait()
-    check('A component which reads its data when it starts is not replaced when that changes', reader.isConnected)
+    check('A component which reads a variable when it starts is not replaced when that changes', reader.isConnected)
     const next = 1 - reader.$data.saved
     reader.$data.saved = next
     await wait()
-    check('Such a component inside an *if still saves its .save data', saved('test-data-reader-saved') === next)
+    check('Such a component inside an *if still saves its .save variable', saved('test-variable-reader-saved') === next)
 
     // Safari does not have `is`.  An element made by a script has no `is` attribute.
     const [first, second] = this.$querySelectorAll('p[is]')
     if (first.$data) {
-      const made = document.createElement('p', {is: 'test-data-second-p'})
+      const made = document.createElement('p', {is: 'test-variable-second-p'})
       second.after(made)
       await wait()
       const values = [first, second, made].map(({$data}) => `${$data.share}${$data.persist}`)
-      check('Components which extend the same element do not share their data', values.join() === '11,22,22')
+      check('Components which extend the same element do not share their variables', values.join() === '11,22,22')
     }
 
     this.$data.testing = false

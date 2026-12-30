@@ -29,7 +29,7 @@
   </script>
 </template>
 
-<!-- Changes the data of another component, which it is given as an object or as a signal. -->
+<!-- Changes the variables of another component, which it is given as an object or as a signal. -->
 <template *com="test-pass-share">
   <param $store $cell>
   <button class="store" @click="store.shared++" %="store.shared"></button>
@@ -175,7 +175,7 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
     const storeUp = $data.shared === 2 && text(share, '.store') === '2'
     $data.shared = 1
     await wait()
-    check('A component can change the data of another one through its $data', storeUp, text(share, '.store') === '1')
+    check('A component can change the variables of another one through its $data', storeUp, text(share, '.store') === '1')
 
     share.$querySelector('.cell').click()
     await wait()
