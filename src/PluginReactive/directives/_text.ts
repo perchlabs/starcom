@@ -15,7 +15,7 @@ import {
 } from '../reference.ts'
 import { warnValueIgnored } from '../../directive.ts'
 import { printEffect, toText } from '../print.ts'
-import { withOps } from '../directive_handlers.ts'
+import type { PassiveDirective } from '../directive_handlers.ts'
 
 const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]
 
@@ -65,5 +65,13 @@ const clearContent: PassiveHandler = (_ctx, el, [, mods]) => {
   }
 }
 
-export const _text = withOps('%', textHandler(false), clearContent)
-export const _html = withOps('%%', textHandler(true), clearContent)
+export const _text = {
+  ops: '%',
+  prepare: clearContent,
+  run: textHandler(false),
+} satisfies PassiveDirective
+export const _html = {
+  ops: '%%',
+  prepare: clearContent,
+  run: textHandler(true),
+} satisfies PassiveDirective

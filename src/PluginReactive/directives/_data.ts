@@ -1,6 +1,3 @@
-import type {
-  PassiveHandler,
-} from '../reference.ts'
 import {
   toMs,
 } from '../../common.ts'
@@ -11,17 +8,16 @@ import {
   STORE_MOD_VAR,
   storeMods,
 } from '../reference.ts'
-import { withOps } from '../directive_handlers.ts'
+import type { PassiveDirective } from '../directive_handlers.ts'
 
 // `$name` declares a variable.  Without a name it sets the default store value, which `%` prints.
-export const _data = withOps<PassiveHandler>('$', (
-  ctx,
-  _el,
-  [exp, mods, full, camel],
-) => {
-  const store = ctx[storeMods.find(mod => mod in mods) ?? STORE_MOD_VAR]
-  const time = mods[STORE_MOD_SAVE] ?? mods[STORE_MOD_CACHE]
-  const limit = time ? toMs(time, full) : undefined
+export const _data = {
+  ops: '$',
+  prepare: (ctx, _el, [exp, mods, full, camel]) => {
+    const store = ctx[storeMods.find(mod => mod in mods) ?? STORE_MOD_VAR]
+    const time = mods[STORE_MOD_SAVE] ?? mods[STORE_MOD_CACHE]
+    const limit = time ? toMs(time, full) : undefined
 
-  store([camel ?? DEFAULT_KEY, ctx.eval(exp)], limit)
-})
+    store([camel ?? DEFAULT_KEY, ctx.eval(exp)], limit)
+  },
+} satisfies PassiveDirective
