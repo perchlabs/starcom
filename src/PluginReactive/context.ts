@@ -11,13 +11,6 @@ import type {
   StoreAdderEntry,
 } from './reference.ts'
 import {
-  STORE_MOD_VAR,
-  STORE_MOD_CALC,
-  STORE_MOD_SYNC,
-  STORE_MOD_SAVE,
-  STORE_MOD_CACHE,
-} from './reference.ts'
-import {
   createComputed,
   createEffect,
   createSignal,
@@ -252,15 +245,15 @@ export const makeContext = (
         : evaluate(exp, dataExtra ? ObjectCreate(data, ObjectDescriptors(dataExtra)) : data)
     },
 
-    [STORE_MOD_VAR]: addVar,
+    var: addVar,
 
-    [STORE_MOD_CALC]: ([camel, getter]) => defineVar(camel, createComputed(getter, ctx.label)),
+    calc: ([camel, getter]) => defineVar(camel, createComputed(getter, ctx.label)),
 
-    [STORE_MOD_SYNC]: ([camel, value]) => addShared(camel, () => createValue(value)),
+    sync: ([camel, value]) => addShared(camel, () => createValue(value)),
 
-    [STORE_MOD_SAVE]: addStored,
+    save: addStored,
 
-    [STORE_MOD_CACHE]: (entry, limit) => addStored(entry, limit, true),
+    cache: (entry, limit) => addStored(entry, limit, true),
   }
 
   Reflect.ownKeys(dataRaw).forEach(camel => addVar([camel, dataRaw[camel]]))

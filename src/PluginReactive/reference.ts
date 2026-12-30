@@ -75,18 +75,6 @@ export type PassiveHandler<Mods extends AnyMods = AnyMods> = (ctx: Context, el: 
   => undefined | void | null
 
 
-export const STORE_MOD_VAR = 'var'
-export const STORE_MOD_CALC = 'calc'
-export const STORE_MOD_SYNC = 'sync'
-// Both are kept in the local storage, and can have a time after which the value is forgotten, such as `.save(30d)`.
-// It counts from the last page load for `.save`, and from the last change for `.cache`.
-export const STORE_MOD_SAVE = 'save'
-export const STORE_MOD_CACHE = 'cache'
-export type STORE_TYPE = typeof STORE_MOD_VAR | typeof STORE_MOD_CALC | typeof STORE_MOD_SYNC | typeof STORE_MOD_SAVE |
-  typeof STORE_MOD_CACHE
-// The first one which a directive has is used, and `var` when it has none.
-export const storeMods = [STORE_MOD_CALC, STORE_MOD_SYNC, STORE_MOD_SAVE, STORE_MOD_CACHE] as const
-
 // Where a scope has the default store value, which has no name.  `$` without a name sets it, and so does a result such as
 // the one of `*get`, or of a `*then` without a value.  `%` and `|name` use it when they have no value either.
 export const DEFAULT_KEY = Symbol()
