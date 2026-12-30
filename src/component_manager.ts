@@ -10,6 +10,7 @@ import type {
   PluginManager,
   ComponentManager,
   ComponentDef,
+  DataRecord,
 
   PluginCallbackParams,
   AttributeChangedCallback,
@@ -44,8 +45,9 @@ import {
   logError,
   logWarn,
   ObjectAssign,
+  ObjectCreate,
 } from './common.ts'
-import { helpers } from './helpers.ts'
+import { helpers, HOST, noData } from './helpers.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
 
@@ -239,6 +241,8 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     #live = false
     #content = frag.cloneNode(true) as DocumentFragment
     _root = this.attachShadow(shadowRootOpts)
+    // The variables at the top of the component.  They are only added once it connects.
+    readonly $data: DataRecord = ObjectCreate(noData, {[HOST]: {value: this}})
     _internals = 'internals' in options ? this.attachInternals() : undefined
 
     constructor() {

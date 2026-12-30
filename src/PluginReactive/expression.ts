@@ -1,6 +1,4 @@
-import type {
-  DataRecord,
-} from './reference.ts'
+import type { DataRecord } from '../reference.ts'
 import { logError, ObjectCreate } from '../common.ts'
 
 // This can determine if an expression is a normal property accessor.

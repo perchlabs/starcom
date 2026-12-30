@@ -1,8 +1,7 @@
-import type { DataRecord } from './reference.ts'
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
 import { helpers } from '../helpers.ts'
 import { INVALID } from '../directive.ts'
-import type { ModFlag } from '../reference.ts'
+import type { DataRecord, ModFlag } from '../reference.ts'
 import type { PassiveDirective } from './directive_handlers.ts'
 
 // Fetch settings, such as `+headers`, are passed down through the scopes.  The fetch directives and the helpers,

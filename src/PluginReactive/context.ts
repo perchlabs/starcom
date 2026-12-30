@@ -1,10 +1,10 @@
 import type {
   ComponentManager,
+  DataRecord,
   WebComponent,
 } from '../reference.ts'
 import type {
   Context,
-  DataRecord,
 } from './reference.ts'
 import {
   createEffect,
@@ -20,7 +20,6 @@ import {
   attempt,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
-import { noData } from '../helpers.ts'
 import { addVar } from './variable.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
 
@@ -36,7 +35,9 @@ export const makeContext = (
   host: WebComponent,
   dataRaw: DataRecord,
 
-  dataParent: DataRecord = noData,
+  // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
+  // a getter and a setter, so setting an inherited variable changes the original.
+  data: DataRecord,
   // The parent's `lifecycles`, which this context is in until it is torn down.
   siblings?: Set<Lifecycle>,
 ): Context => {
@@ -48,10 +49,6 @@ export const makeContext = (
   let dead = false
   // In the order they were set up, so an `*if` comes before its content.
   const lifecycles = new Set<Lifecycle>()
-
-  // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
-  // a getter and a setter, so setting an inherited variable changes the original.
-  const data: DataRecord = ObjectCreate(dataParent)
 
   // What is added after the teardown, such as by an effect which tore down its own context, ends right
   // away.  Otherwise it would never end.
@@ -77,7 +74,7 @@ export const makeContext = (
         host,
 
         dataNew,
-        data,
+        ObjectCreate(data),
         lifecycles,
       )
       addLifecycle(child)

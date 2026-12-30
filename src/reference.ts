@@ -151,8 +151,13 @@ export interface RawComponentConstructor {
   observedAttributes?: string[]
 }
 
+// Variables by their name, or by a symbol for what has no name.
+export type DataRecord = Record<string | symbol, any>
+
 // Plugins which add to either WebComponent or its constructor should create an Upgrade interface for it.
 export interface WebComponent extends RawComponent {
+  // The variables at the top of the component.
+  readonly $data: DataRecord
   constructor: WebComponentConstructor
 }
 export interface WebComponentConstructor extends RawComponentConstructor {

@@ -5,6 +5,7 @@ import type {
   Plugin,
   PluginDefineParams,
   ComponentParams,
+  DataRecord,
   DirectiveDef,
   ModFlag,
   // AttributeChangedCallback,
@@ -13,7 +14,6 @@ import type {
 } from '../reference.ts'
 import type {
   Context,
-  DataRecord,
   EffectFunc,
   PropDefs,
 } from './reference.ts'
@@ -48,7 +48,7 @@ import { makeContext } from './context.ts'
 import { setBeforeConnect } from './utils.ts'
 import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
-import { componentOf, helpers, HOST } from '../helpers.ts'
+import { componentOf, helpers } from '../helpers.ts'
 import { walkChildren } from './walk.ts'
 
 // Proto and constructor constants.
@@ -57,7 +57,6 @@ const FUNCTIONS_KEY = Symbol()
 //////////////////////////
 // Instance constants.
 //////////////////////////
-const DATA_KEY = '$data'
 const CONTEXT_KEY = Symbol()
 // Of one connection, for `$effect`, because `connectedCallback` runs again when the element is put back.
 const CONNECTION_KEY = Symbol()
@@ -94,11 +93,11 @@ export default {
     ObjectEntriesEach(propDefs, ([_kebab, [camel, convert]]) => {
       ObjectDefineProperty(proto, camel, {
         get() {
-          return this[DATA_KEY]?.[camel]
+          return this.$data?.[camel]
         },
         set(value) {
-          const data = this[DATA_KEY]
-          if (data) {
+          const data = this.$data
+          if (this[CONTEXT_KEY]) {
             const next = convert(value)
             // The same object again means that it was changed in place, which the signal does not notice.
             if (Object(next) === next && next === untracked(() => data[camel])) {
@@ -123,11 +122,11 @@ export default {
     _oldValue: string | null,
     newValue: string | null,
   ) {
-    const data = el[DATA_KEY]
+    const data = el.$data
     // The component class may also observe attributes which do not belong to a prop.
     const def = propsByComponent[Com.def.name][kebab]
 
-    if (data && def) {
+    if (el[CONTEXT_KEY] && def) {
       const [camel, convert, , toText] = def
       // Nothing changes when the attribute already matches, as when `.reflect` has just written it.  Its text
       // must not replace the real value.
@@ -143,12 +142,8 @@ export default {
       // It was removed and put back.  The data and the elements are still there.
       ctx.updateEffects()
     } else {
-      ctx = makeContext(man, el, makeContextData(Com, el))
-      ObjectAssign(el, {
-        [CONTEXT_KEY]: ctx,
-        [DATA_KEY]: ctx.data,
-      })
-      ObjectDefineProperty(ctx.data, HOST, {value: el})
+      ctx = makeContext(man, el, makeContextData(Com, el), el.$data)
+      el[CONTEXT_KEY] = ctx
       walkChildren(ctx, content)
       ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
@@ -243,7 +238,6 @@ type FunctionRecord = Record<string, (...args: any[]) => any>
 interface UpgradeComponent extends WebComponent {
   [CONTEXT_KEY]: Context
   [CONNECTION_KEY]: Context
-  [DATA_KEY]: DataRecord
   $computed: () => any
   $effect: (fn: EffectFunc) => any
   $signal: () => any
