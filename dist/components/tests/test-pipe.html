@@ -24,7 +24,7 @@
   </style>
 </template>
 
-<!-- The pipe cannot have the name of a variable, which logs an error. -->
+<!-- The pipe replaces the variable, because it is declared last. -->
 <template *com="test-pipe-clash">
   <meta $test-clash=1 $test-clash.pipe>
   <b %test-clash></b>
@@ -161,17 +161,16 @@
 
   // Its cleanup runs when the content it is in gets replaced.
   export function track() {
-    return () => setTimeout(() => this.$data.stopped++)
+    return () => setTimeout(() => this.$stopped++)
   }
 
   // An error in one handler must not stop the other ones.
   export function fail() {
-    this.$data.errors++
+    this.$errors++
     throw 'expected by the test'
   }
 
   export async function run() {
-    const {$data} = this
     const get = selector => this.$querySelector(selector)
     const has = (selector, text) => get(selector)?.textContent === text
     await wait()
@@ -179,16 +178,16 @@
     const replacesText = has('.text', 'a') && has('.second', 'a')
     const plain = has('.plain', '<i>x</i>') && !get('.plain').children.length
     const html = has('.html > i', 'x')
-    const placeholder = has('.replaced', 'before') && $data.stopped === 0
+    const placeholder = has('.replaced', 'before') && this.$stopped === 0
 
-    $data.slow = wait(DELAY * 1.5).then(() => 'old')
-    $data.late = $data.sending = true
+    this.$slow = wait(DELAY * 1.5).then(() => 'old')
+    this.$late = this.$sending = true
     await wait()
     const lateFirst = has('.late', 'a')
-    const stopped = placeholder && has('.replaced', 'a') && $data.stopped === 1
+    const stopped = placeholder && has('.replaced', 'a') && this.$stopped === 1
 
-    $data.slow = 'new'
-    $data.value = 'b'
+    this.$slow = 'new'
+    this.$value = 'b'
     await wait()
     const text = replacesText && has('.text', 'b') && has('.second', 'b')
     const added = has('.append', '-ab') && has('.prepend', 'ba-')
@@ -196,45 +195,45 @@
     const ignoresOld = has('.slow', 'new')
     const inMeta = has('.in-meta', '1b2') && has('.in-meta-append', '1ab2')
 
-    $data.late = $data.sending = false
+    this.$late = this.$sending = false
     await wait()
-    $data.value = 'c'
+    this.$value = 'c'
     await wait()
     const senderGone = has('.replaced', 'b') && has('.text', 'c')
-    $data.late = true
+    this.$late = true
     await wait()
     const late = lateFirst && has('.late', 'c')
 
-    const clash = get('test-pipe-clash').$querySelector('b')?.textContent === '1'
+    const clash = typeof get('test-pipe-clash').$testClash.send === 'function'
 
     // Equal messages, sent both ways.
     get('.set').click()
     get('.set').click()
     get('.send').click()
     await wait()
-    const code = $data.handled.length === 3 && $data.handled.slice(0, 2).join() === 'same,same' &&
-      $data.handled[2].n === 1
-    const safe = code && $data.errors === 3
-    const modifiers = $data.first.join() === 'same' && $data.debounced.length === 1 && $data.debounced[0].n === 1
+    const code = this.$handled.length === 3 && this.$handled.slice(0, 2).join() === 'same,same' &&
+      this.$handled[2].n === 1
+    const safe = code && this.$errors === 3
+    const modifiers = this.$first.join() === 'same' && this.$debounced.length === 1 && this.$debounced[0].n === 1
 
-    const counted = $data.firstTwo.join() === 'same,same' && has('.print-twice', 'ab')
+    const counted = this.$firstTwo.join() === 'same,same' && has('.print-twice', 'ab')
 
     // The first message is skipped by `listLate`, with a warning.  A message which is an array is not spread.
-    $data.testList = 'x'
-    $data.testList = ['y', 'z']
+    this.$testList = 'x'
+    this.$testList = ['y', 'z']
     await wait()
     const listAdds = has('.list', 'xy,z') && has('.list-size', '2') && has('.list-nested', '2') &&
-      $data.listOnce.join() === 'x'
-    const listOld = $data.list
-    $data.list = ['new']
-    $data.listLate = []
+      this.$listOnce.join() === 'x'
+    const listOld = this.$list
+    this.$list = ['new']
+    this.$listLate = []
     await wait()
-    $data.testList = 'last'
+    this.$testList = 'last'
     await wait()
-    const listReplaced = has('.list', 'newlast') && listOld.length === 2 && $data.listLate.join() === 'last'
+    const listReplaced = has('.list', 'newlast') && listOld.length === 2 && this.$listLate.join() === 'last'
 
     // Sent while nothing listens.  The next message drops one without a limit, but not one with a limit.
-    const pipe = $data.testExpire
+    const pipe = this.$testExpire
     pipe.send('dropped')
     pipe.send('short', 100)
     pipe.send('long', 5000)
@@ -243,13 +242,13 @@
     await wait(300)
     pipe.send('fresh')
     await wait(20)
-    $data.away = false
+    this.$away = false
     await wait()
-    const kept = $data.all.join() === 'long,fresh'
-    const limited = $data.young.join() === 'fresh' && !$data.live.length
+    const kept = this.$all.join() === 'long,fresh'
+    const limited = this.$young.join() === 'fresh' && !this.$live.length
     pipe.send('now', 0)
     await wait()
-    const live = [$data.all, $data.young, $data.live].every(list => list.at(-1) === 'now') && $data.live.length === 1
+    const live = [this.$all, this.$young, this.$live].every(list => list.at(-1) === 'now') && this.$live.length === 1
 
     // The listeners of the other component.
     const target = get('test-pipe-target')
@@ -261,18 +260,18 @@
     for (let i = 0; i < 20 && !inTarget('.fetched'); i++) {
       await wait()
     }
-    for (let i = 0; i < 20 && !($data.fetches.length && $data.failures.length && $data.finished && has('.done', 'done')
+    for (let i = 0; i < 20 && !(this.$fetches.length && this.$failures.length && this.$finished && has('.done', 'done')
       && get('.fetch-listen')?.textContent); i++) {
       await wait()
     }
-    const metaFetch = $data.fetches.length === 1 && $data.fetches[0].includes('abcdef') && !get('.fetch-meta').children.length
-    const metaBlocks = $data.failures.join() === '404' && !get('.fetch-blocks').children.length
-    const metaQuiet = has('.done', 'done') && $data.finished === 1 &&
+    const metaFetch = this.$fetches.length === 1 && this.$fetches[0].includes('abcdef') && !get('.fetch-meta').children.length
+    const metaBlocks = this.$failures.join() === '404' && !get('.fetch-blocks').children.length
+    const metaQuiet = has('.done', 'done') && this.$finished === 1 &&
       has('.fetch-quiet', '') && has('.fetch-effect', '')
     const fetchListens = get('.fetch-listen').textContent.trim() === 'abcdef'
     const fetched = inTarget('.fetched') === 'abcdef' && !get('.fetch')?.textContent.trim()
 
-    $data.testing = false
+    this.$testing = false
 
     return [
       ['A message replaces the content of every listener, again on each change', text],
@@ -292,7 +291,7 @@
       ['|@ with the path of an array adds each message to it', listAdds],
       ['|@ adds to the current array of a variable which is replaced', listReplaced],
       ['A fetch result is still printed when its element only handles messages', fetchListens],
-      ['A pipe with the name of a variable does not stop the component', clash],
+      ['A pipe can replace a variable of the same name', clash],
       ['Messages are kept according to their sender', kept],
       ['.expire of a listener ignores older messages', limited],
       ['A message with a limit of 0 reaches the current listeners', live],

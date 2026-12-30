@@ -134,7 +134,7 @@
     // Content
 
     const empty = await add('test-define-empty')
-    check('An empty template defines a component', isDefined(empty), empty._root?.childNodes.length === 0)
+    check('An empty template defines a component', isDefined(empty), empty.$root?.childNodes.length === 0)
     check('A template can have only HTML', text(await add('test-define-html'), 'b') === 'Only HTML')
 
     const styled = await add('test-define-style')

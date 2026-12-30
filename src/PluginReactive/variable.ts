@@ -7,9 +7,10 @@ import {
 } from '../common.ts'
 import type { ModFlag, ModValue } from '../reference.ts'
 import { COM_ATTR } from '../reference.ts'
+import { DATA } from '../helpers.ts'
 import { pipeAccessor } from './pipe.ts'
 import type { Context } from './reference.ts'
-import { createComputed, createEffect, createSignal } from './store.ts'
+import { createComputed, createEffect, createSignal } from '../store.ts'
 
 // How a variable is kept.  It has at most one of these, and without any it is a plain variable.
 export type VarMods = {
@@ -93,18 +94,28 @@ const kinds: Record<keyof VarMods, MakeAccessor> = {
 }
 const kindMods = ObjectKeys(kinds) as (keyof VarMods)[]
 
-// Add a variable to the scope of `ctx`.  This fails when the scope already has one of the same name.
+// Add a variable to the scope of `ctx`, both as `name` and as `$name`.  A script has the top-level ones as `this.$name`, so
+// its code also works in a template.  It replaces a variable of the same name in this scope.
 export const addVar = (ctx: Context, camel: string | symbol, value: any, mods: VarMods = {}) => {
   const [kind, other] = kindMods.filter(mod => mods[mod])
   if (other) {
     throw `.${kind} with .${other}`
   }
   const accessor = kind ? kinds[kind](ctx, camel, value, mods) : makePlain(ctx, value)
-  ObjectDefineProperty(ctx.data, camel, {
+  const property = {
     get: accessor,
     set: accessor,
     enumerable: true,
-    // A plain function, such as one of the component class, can be replaced by a variable of the same name.
-    configurable: !kind && isFunction(value),
-  })
+    // It can be declared again.
+    configurable: true,
+  }
+  ObjectDefineProperty(ctx.data, camel, property)
+  if (!isSymbol(camel)) {
+    // A function such as `$get` already has the `$`.
+    const prefixed = camel.startsWith('$') ? camel : `$${camel}`
+    ObjectDefineProperty(ctx.data, prefixed, property)
+    if (ctx.data === ctx.host[DATA]) {
+      ObjectDefineProperty(ctx.host, prefixed, property)
+    }
+  }
 }

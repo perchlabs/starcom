@@ -1,7 +1,7 @@
 import type {
   Context,
-  DataRecord,
 } from '../reference.ts'
+import type { DataRecord } from '../../reference.ts'
 import { isObject, isArray, pullAttr } from '../../common.ts'
 import { swapForAnchor, nextWalkable } from '../utils.ts'
 import type { BranchDirective } from '../directive_handlers.ts'

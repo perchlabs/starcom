@@ -36,28 +36,27 @@ It is <meta *if="on" %="'on'"><meta *else %="'off'">.
 
   // Pushes in place, so that the effect does not depend on the log.
   export function track() {
-    this.$data.log.push('start')
-    return () => this.$data.log.push('stop')
+    this.$log.push('start')
+    return () => this.$log.push('stop')
   }
 
   export async function run() {
-    const {$data} = this
     const get = selector => this.$querySelector(selector)
     const has = (selector, text) => get(selector).textContent.trim() === text
-    $data.on = false
+    this.$on = false
     await wait()
 
-    const off = has('.print', '') && !$data.sent.length && !$data.log.length && has('.fetch', '')
+    const off = has('.print', '') && !this.$sent.length && !this.$log.length && has('.fetch', '')
     const elseFirst = has('.else', 'other') && has('.mixed', 'no')
     const eachFirst = has('.each', '1;2;') && has('.key', '1;2;')
-    const rowsFirst = $data.rows.toSorted().join() === '1,2'
+    const rowsFirst = this.$rows.toSorted().join() === '1,2'
 
-    $data.on = true
-    $data.step = 1
+    this.$on = true
+    this.$step = 1
     await wait()
     const elseOne = has('.else', 'one') && has('.mixed', 'yes')
     const print = off && has('.print', 'yes')
-    const sent = $data.sent.join() === 'sent' && $data.log.join() === 'start'
+    const sent = this.$sent.join() === 'sent' && this.$log.join() === 'start'
     const scope = has('.scope', '5undefined')
     // A slow server gets a few seconds.
     const printed = () => get('.fetch-print').textContent.replace(/\s/g, '') === '1abcdef2'
@@ -67,18 +66,18 @@ It is <meta *if="on" %="'on'"><meta *else %="'off'">.
     const fetched = has('.fetch', 'abcdef')
     const fetchPrint = printed()
 
-    $data.on = false
-    $data.step = 2
-    $data.list = [2, 3, 1]
-    $data.rows = []
+    this.$on = false
+    this.$step = 2
+    this.$list = [2, 3, 1]
+    this.$rows = []
     await wait()
     const elseTwo = has('.else', 'two') && has('.mixed', 'no')
-    const stopped = has('.print', '') && has('.fetch', '') && $data.log.join() === 'start,stop'
+    const stopped = has('.print', '') && has('.fetch', '') && this.$log.join() === 'start,stop'
     const each = eachFirst && has('.each', '2;3;1;') && has('.key', '2;3;1;')
-    const rows = rowsFirst && $data.rows.toSorted().join() === '1,2,3'
+    const rows = rowsFirst && this.$rows.toSorted().join() === '1,2,3'
     const empty = !this.$querySelectorAll('meta').length
 
-    $data.testing = false
+    this.$testing = false
 
     return [
       ['*if prints only while it is true', print],

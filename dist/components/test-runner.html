@@ -63,12 +63,11 @@
     #loading
 
     async connectedCallback() {
-      const {$data} = this
       // Only once, also when the runner is put back, because `$import` removes the elements which it reads.
       await (this.#loading ??= this.#load())
 
-      if ($data.tests.some(({name}) => name === $data.selected)) {
-        this.choose($data.selected)
+      if (this.$tests.some(({name}) => name === this.$selected)) {
+        this.choose(this.$selected)
       }
     }
 
@@ -78,42 +77,39 @@
 
     async #load() {
       const sources = await this.$import(this.$querySelector('slot'))
-      this.$data.tests = sources.map(({ident, attributes}) =>
+      this.$tests = sources.map(({ident, attributes}) =>
         ({name: ident.name, title: attributes.title ?? ident.name, state: '', checks: []}))
     }
 
     choose(name) {
       this.stop()
-      this.$data.selected = name
+      this.$selected = name
       this.#runTests([name])
     }
 
     async runAll() {
-      const {$data} = this
       this.stop()
-      $data.tests.forEach(({name}) => this.#update(name, {state: '', checks: []}))
-      $data.runningAll = true
-      await this.#runTests($data.tests.map(({name}) => name))
+      this.$tests.forEach(({name}) => this.#update(name, {state: '', checks: []}))
+      this.$runningAll = true
+      await this.#runTests(this.$tests.map(({name}) => name))
     }
 
     stop() {
-      const {$data} = this
       this.#run++
-      $data.runningAll = false
-      $data.tests.forEach(({name, state}) => state === 'running' && this.#update(name, {state: ''}))
+      this.$runningAll = false
+      this.$tests.forEach(({name, state}) => state === 'running' && this.#update(name, {state: ''}))
     }
 
     async #runTests(names) {
-      const {$data} = this
       const run = this.#run
 
       for (const name of names) {
         this.#update(name, {state: 'running', checks: []})
         // Removes the element of the last run, also when it is the same test.
-        $data.current = ''
+        this.$current = ''
         await wait(20)
         if (run === this.#run) {
-          $data.current = name
+          this.$current = name
           const checks = await Promise.race([
             this.#runTest(name),
             wait(LIMIT).then(() => [['The test did not finish', false]]),
@@ -126,7 +122,7 @@
           return
         }
       }
-      $data.runningAll = false
+      this.$runningAll = false
     }
 
     async #runTest(name) {
@@ -141,8 +137,7 @@
     }
 
     #update(name, changes) {
-      const {$data} = this
-      $data.tests = $data.tests.map(test => test.name === name ? {...test, ...changes} : test)
+      this.$tests = this.$tests.map(test => test.name === name ? {...test, ...changes} : test)
     }
   }
 </script>

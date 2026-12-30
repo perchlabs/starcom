@@ -1,6 +1,5 @@
 import {
   FILE_POSTFIX,
-  CONSTRUCTOR,
 } from './reference.ts'
 import type {
   QueryableRoot,
@@ -84,8 +83,6 @@ export const isUrlPath = (v: string) => /^\.?\//.test(v)
 // Matches a text which starts with one of these prefixes.
 export const prefixRegExp = (prefixes: string[]) =>
   new RegExp(`^(${prefixes.map(RegExp.escape).join('|')})`)
-
-export const isUserKey = (k: string) => k !== CONSTRUCTOR && !k.startsWith('$')
 
 export const getAttr = (el: Element, name: string) => el.getAttribute(name)
 export const setAttr = (el: Element, name: string, value: string) => el.setAttribute(name, value)

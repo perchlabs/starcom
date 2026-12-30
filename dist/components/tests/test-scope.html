@@ -24,6 +24,72 @@
   <b %="[far, same, typeof near].join()"></b>
 </template>
 
+<!-- Every `$` function can be called here as well as in a script. -->
+<template *com="test-scope-helper">
+  <meta $list="[1]" $out>
+  <b class="size" %="list.length"></b>
+  <button class="trigger" @click="list.push(2); $trigger(() => list)"></button>
+  <button class="query" @click="out = $querySelector('.size').textContent"></button>
+  <button class="effect" @click="$effect(() => out = `size ${list.length}`)"></button>
+  <button class="import" @click="$import('./import-by-name.html').then(({name}) => out = name)"></button>
+  <i *if="true"><button class="nested" @click="out = $querySelectorAll('button').length"></button></i>
+</template>
+
+<!-- `this` is the component, so the code of a script also works in a template. -->
+<template *com="test-scope-this">
+  <meta $count=1 $rows="[3]" $signal="'mine'" $early="read()">
+  <b class="text" %="`${this.$count} ${this.localName}`"></b>
+  <button class="same" @click="this.$count++; this.$trigger(() => this.$count); this.add(2)"></button>
+  <button class="short" @click="$count = count + 1"></button>
+  <i *each="row in $rows"><b class="row" %="$row + row + this.$count"></b></i>
+
+  <script>
+    export default class extends HTMLElement {
+      add(value) { this.$count += value }
+      read() { return this.$count }
+      same() { this.$count++; this.$trigger(() => this.$count); this.add(2) }
+      $computed() { return 'own' }
+    }
+  </script>
+</template>
+
+<!-- A nested variable only replaces them in its own scope. -->
+<template *com="test-scope-root">
+  <param +internals>
+  <meta $rows="[7]">
+  <b %="$root === this.$root && $internals === this.$internals && $root.mode"></b>
+  <p *each="root in rows"><i %="$root"></i></p>
+  <u *if="true" %="$root.mode"></u>
+</template>
+
+<!-- The last of two variables with the same name is used, also when the first one is a prop. -->
+<template *com="test-scope-twice">
+  <param $size.int=1>
+  <meta $count=1>
+  <b %="count"></b>
+  <meta $count=2 $size=5>
+  <i %="`${count} ${size}`"></i>
+</template>
+
+<!-- Functions which replace a helper, and one which only has the `$` once. -->
+<template *com="test-scope-own-helper">
+  <meta $out>
+  <button @click="out = [$get(), $mine(), this.$get()].join()"></button>
+
+  <script>
+    export function $get() { return `own ${this.localName}` }
+    export function $mine() { return 'mine' }
+  </script>
+</template>
+
+<!-- These variables replace what a component has as `$data`, `$root` and `$internals`. -->
+<template *com="test-scope-replace">
+  <param +internals>
+  <meta $data=1 $root=2 $internals=3>
+  <b %="data + root + internals"></b>
+  <button @click="data++"></button>
+</template>
+
 <template *com="test-scope-empty"></template>
 
 <!-- An effect on the element of a *use.  Only the current element runs it. -->
@@ -42,6 +108,12 @@
   <test-scope-function></test-scope-function>
   <test-scope-nested></test-scope-nested>
   <test-scope-use></test-scope-use>
+  <test-scope-helper></test-scope-helper>
+  <test-scope-this></test-scope-this>
+  <test-scope-replace></test-scope-replace>
+  <test-scope-own-helper></test-scope-own-helper>
+  <test-scope-twice size="3"></test-scope-twice>
+  <test-scope-root></test-scope-root>
 </div>
 
 <p>There is nothing to try by hand.</p>
@@ -71,13 +143,73 @@
     await wait()
     check('Replacing a function updates what uses it', shown() === '$2,new')
 
+    const helper = find('test-scope-helper')
+    const press = async name => {
+      helper.$querySelector(`.${name}`).click()
+      await wait()
+      return helper.$out
+    }
+    await press('trigger')
+    check('$trigger can be called in a template', helper.$querySelector('.size').textContent === '2')
+    check('$querySelector and $querySelectorAll too, and they find the elements of their component',
+      await press('query') === '2', await press('nested') === 5)
+    const effect = await press('effect') === 'size 2'
+    await press('trigger')
+    check('$effect too, and it follows its variables', effect, helper.$out === 'size 3')
+    check('$import too, with a path from the file of its component', await press('import') === 'import-by-name')
+
+    const own = find('test-scope-this')
+    const row = () => own.$querySelector('.row').textContent
+    check('A script has the variables as `this.$name`, also while the template is set up', own.$count === 1, own.$early === 1)
+    check('Only those at the top of the component', own.$row === undefined, own.count === undefined)
+    check('In a template `this` is the component', own.$querySelector('.text').textContent === '1 test-scope-this')
+    own.$querySelector('.same').click()
+    const inTemplate = own.$count
+    own.$count = 1
+    own.same()
+    check('The same code works in a template and in a script', inTemplate === 4, own.$count === 4)
+    own.$querySelector('.short').click()
+    await wait()
+    check('A template can use a variable with and without its $', own.$count === 5, row() === '11')
+    check('A variable or a method of the class can replace a helper', own.$signal === 'mine', own.$computed() === 'own')
+
+    check('A script has the variables, the shadow root and the internals as `$data`, `$root` and `$internals`',
+      own.$data.count === own.$count, own.$root.contains(own.$querySelector('.row')), own.$internals === undefined)
+    const ownHelper = find('test-scope-own-helper')
+    ownHelper.$querySelector('button').click()
+    const ownText = 'own test-scope-own-helper'
+    check('A function with a $ replaces a helper in the template and in the script',
+      ownHelper.$out === `${ownText},mine,${ownText}`, ownHelper.$get() === ownText)
+    const names = Object.keys(ownHelper.$data)
+    check('Its name does not get another $, and helpers are not variables',
+      names.includes('$mine'), !names.some(name => name.startsWith('$$')), !names.includes('$post'))
+
+    const twice = find('test-scope-twice')
+    const twiceText = name => twice.$querySelector(name).textContent
+    const lastWins = twiceText('b') === '2' && twiceText('i') === '2 5'
+    twice.$count++
+    twice.size++
+    await wait()
+    check('The last variable of a name replaces the others', lastWins, twiceText('b') === '3', twiceText('i') === '3 6')
+
+    const rooted = find('test-scope-root')
+    const rootText = name => rooted.$querySelector(name).textContent
+    check('A template has $root and $internals too', rootText('b') === 'closed', rootText('u') === 'closed')
+    check('A nested variable only replaces them in its own scope', rootText('i') === '7', rooted.$root.mode === 'closed')
+    const replaced = find('test-scope-replace')
+    replaced.$querySelector('button').click()
+    await wait()
+    check('Variables can replace them, and the component still works',
+      replaced.$querySelector('b').textContent === '7',
+      `${replaced.$data},${replaced.$root},${replaced.$internals}` === '2,2,3')
+
     const use = find('test-scope-use')
     for (const name of ['test-scope-function', 'test-scope-empty', 'test-scope-function']) {
-      use.$data.which = name
+      use.$which = name
       await wait()
     }
     const {calls} = use
-    use.$data.value++
+    use.$value++
     await wait()
     check('An effect on the element of a *use only runs for the current element',
       use.calls === calls + 1,

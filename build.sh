@@ -20,7 +20,7 @@ MANGLE="deps|depsTail|subs|subsTail|nextDep|prevDep|nextSub|prevSub|dep|sub|link
 MANGLE+="|propagate|shallowPropagate|checkDirty|unlink|unwatched"
 MANGLE+="|touched|updateEffects|onTeardown|teardown|listen"
 MANGLE+="|mount|scope|host|end|label|effect|eval"
-MANGLE+="|man|defer|loadLazy|frag|root|el|Com|Raw|params|exports|onStart|onParse|onDefine|onConstruct"
+MANGLE+="|man|defer|loadLazy|frag|el|Com|Raw|params|onStart|onParse|onDefine|onConstruct"
 MANGLE+="|onAttributeChanged|onConnected|onDisconnected"
 MANGLE+="|ops|prepare|run|notify|update|version|fn"
 

@@ -30,7 +30,6 @@
   const path = './use-p'
 
   export async function run() {
-    const {$data} = this
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
     // The template itself has the class too.
@@ -38,13 +37,13 @@
     const shown = el => el?.$querySelector?.('b')?.textContent
     // Set the name, and wait until `ready` is true for the element.
     const use = async (name, ready) => {
-      $data.name = name
+      this.$name = name
       for (let i = 0; i < 60 && !(all().length === 1 && ready(all()[0])); i++) {
         await wait()
       }
       return all().length === 1 && ready(all()[0])
     }
-    const isPlain = el => el.localName === 'test-use-plain' && shown(el) === `${$data.value}`
+    const isPlain = el => el.localName === 'test-use-plain' && shown(el) === `${this.$value}`
     const isExtended = name => el => el.localName === 'p' && el.getAttribute('is') === name
 
     check('A name gives the element of the component, with its attributes and content',
@@ -53,15 +52,15 @@
     // Safari does not have `is`.
     if (document.createElement('p', {is: 'test-use-extends'}) instanceof customElements.get('test-use-extends')) {
       const byName = await use('test-use-extends', isExtended('test-use-extends'))
-      const passed = shown(all()[0]) === `${$data.value}`
-      $data.value++
+      const passed = shown(all()[0]) === `${this.$value}`
+      this.$value++
       await wait()
       check('A component which extends another element works too, and follows a passed value',
-        byName, passed, shown(all()[0]) === `${$data.value}`)
+        byName, passed, shown(all()[0]) === `${this.$value}`)
 
       await use('test-use-plain', isPlain)
       const [old] = all()
-      $data.name = path
+      this.$name = path
       const stays = old?.isConnected
       const byPath = await use(path, isExtended('use-p'))
       check('A path is relative to the file of the component', byPath)
@@ -72,9 +71,9 @@
     }
 
     await use('test-use-plain', isPlain)
-    $data.name = 'test-use-never-defined'
+    this.$name = 'test-use-never-defined'
     await wait()
-    $data.name = 'test-use-plain'
+    this.$name = 'test-use-plain'
     await wait()
     check('When the value changes while loading, only the last one is used', all().length === 1, all().every(isPlain))
 
@@ -82,7 +81,7 @@
     const removed = []
     for (const name of ['', null, undefined, 'invalid', '@unknown/test-use-plain']) {
       await use('test-use-plain', isPlain)
-      $data.name = name
+      this.$name = name
       await wait()
       removed.push(!all().length)
     }
@@ -90,10 +89,10 @@
 
     // Defined only after the block with the template is gone.
     const late = `test-use-late-${Date.now()}`
-    $data.name = late
+    this.$name = late
     await wait()
     const place = this.$querySelector('.place')
-    $data.open = false
+    this.$open = false
     await wait()
     let made = 0
     customElements.define(late, class extends HTMLElement {
@@ -105,8 +104,8 @@
     await wait()
     check('Nothing is made when the block was removed while loading', !place.isConnected, !made)
 
-    $data.open = true
-    $data.name = 'test-use-plain'
+    this.$open = true
+    this.$name = 'test-use-plain'
     await wait()
     return checks
   }

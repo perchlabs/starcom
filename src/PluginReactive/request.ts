@@ -1,7 +1,7 @@
-import type { DataRecord } from './reference.ts'
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
+import { DATA, helpers } from '../helpers.ts'
 import { INVALID } from '../directive.ts'
-import type { ModFlag } from '../reference.ts'
+import type { DataRecord, ModFlag } from '../reference.ts'
 import type { PassiveDirective } from './directive_handlers.ts'
 
 // Fetch settings, such as `+headers`, are passed down through the scopes.  The fetch directives and the helpers,
@@ -61,7 +61,7 @@ export const _setting = {
   },
 } satisfies PassiveDirective<SettingMods>
 
-// An expression calls a helper with its scope as `this`, and a script with the component, which has it as `$data`.
+// An expression calls a helper with its scope as `this`, and a script with the component, which has it as `DATA`.
 type Caller = DataRecord | undefined
 
 // Fetch with the settings of a scope, where `options` replaces the ones it has.  Also stops when `stop` does.
@@ -72,7 +72,7 @@ export const request = async (
   options?: Settings,
   stop?: AbortSignal,
 ) => {
-  const scope = caller?.$data ?? caller
+  const scope = caller?.[DATA] ?? caller
   const isSameOrigin = new URL(url, document.baseURI).origin === location.origin
   const settings = mergeSettings(scope?.[SETTINGS]?.(isSameOrigin), options)
   const response = await fetch(url, {
@@ -98,7 +98,7 @@ const makeBodyHelper = (method: string) =>
   }
 
 // By the name of the method, which is also the one of its directive, such as `*post`.
-const helpers = {
+const makers = {
   get: makeHelper,
   query: makeBodyHelper,
   post: makeBodyHelper,
@@ -107,8 +107,7 @@ const helpers = {
   delete: makeHelper,
 }
 
-export const fetchMethods = ObjectKeys(helpers)
+export const fetchMethods = ObjectKeys(makers)
 
 // `$get`, `$post` and so on, for expressions and components.
-export const fetchHelpers: DataRecord = {}
-ObjectEntriesEach(helpers, ([name, make]) => fetchHelpers[`$${name}`] = make(name.toUpperCase()))
+ObjectEntriesEach(makers, ([name, make]) => helpers[`$${name}`] = make(name.toUpperCase()))

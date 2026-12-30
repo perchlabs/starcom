@@ -1,6 +1,5 @@
 import type {
   Context,
-  DataRecord,
   NextElement,
 } from '../reference.ts'
 import {
@@ -8,7 +7,7 @@ import {
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
-import type { ModFlag } from '../../reference.ts'
+import type { DataRecord, ModFlag } from '../../reference.ts'
 import type { BranchDirective } from '../directive_handlers.ts'
 import { consumeDirectives } from '../directive_handlers.ts'
 import { readContent } from '../io.ts'

@@ -38,25 +38,24 @@ Contexts created: <b %created></b>, destroyed: <b %destroyed></b>
   const wait = () => new Promise(resolve => setTimeout(resolve, DELAY))
 
   export function reverse() {
-    this.$data.items = [...this.$data.items].reverse()
+    this.$items = [...this.$items].reverse()
   }
 
   // Swaps the row with the one above it.
   export function moveUp(i) {
-    const items = [...this.$data.items]
+    const items = [...this.$items]
     ;[items[i - 1], items[i]] = [items[i], items[i - 1]]
-    this.$data.items = items
+    this.$items = items
   }
 
   // Runs once for each row context.  The returned cleanup runs when that context is torn down.
   export function track() {
-    this.$data.created++
+    this.$created++
     // Deferred, so that the `*each` effect doing the teardown does not come to depend on the count.
-    return () => setTimeout(() => this.$data.destroyed++)
+    return () => setTimeout(() => this.$destroyed++)
   }
 
   export async function run() {
-    const {$data} = this
     const getRows = () => [...this.$querySelectorAll('.row')]
     await wait()
     const [a, b, c, d] = getRows()
@@ -86,23 +85,23 @@ Contexts created: <b %created></b>, destroyed: <b %destroyed></b>
     moveUp.call(this, 1)
     reverse.call(this)
     await wait()
-    const kept = $data.created === 4 && $data.destroyed === 0
+    const kept = this.$created === 4 && this.$destroyed === 0
 
-    $data.items = [...$data.items, 'Elderberry']
+    this.$items = [...this.$items, 'Elderberry']
     await wait()
-    const added = inOrder(a, b, c, d, getRows()[4]) && $data.created === 5 && $data.destroyed === 0
-    $data.items = $data.items.slice(0, 4)
+    const added = inOrder(a, b, c, d, getRows()[4]) && this.$created === 5 && this.$destroyed === 0
+    this.$items = this.$items.slice(0, 4)
 
     // Moves the first input, which has focus, behind the second one.
     const focusBefore = document.activeElement
     const input = this.$querySelector('.probes > input')
     input.focus({preventScroll: true})
-    $data.probes = [2, 1]
+    this.$probes = [2, 1]
     await wait()
     // `:focus` does not match while the window is inactive.
     const focused = !!input.previousElementSibling && input.getRootNode().activeElement === input
     focusBefore?.focus({preventScroll: true})
-    $data.probes = []
+    this.$probes = []
 
     const checks = [
       ['Reversing moves the same row elements', reversed],

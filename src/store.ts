@@ -3,7 +3,7 @@ import {
   ReactiveFlags,
   type ReactiveNode,
 } from './alien-signals/system.ts'
-import { isFunction, attempt } from '../common.ts'
+import { isFunction, attempt } from './common.ts'
 
 // Signals, computed values and effects, built on the core of alien-signals.  Its files are unchanged
 // copies, so that they can be updated.  Its `index.ts` is not used.

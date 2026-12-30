@@ -1,11 +1,11 @@
 import type {
   AnyMods,
   ComponentManager,
+  DataRecord,
   DirectiveDef,
   WebComponent,
 } from '../reference.ts'
 
-export type DataRecord = Record<string | symbol, any>
 export type ComputedFunction = () => any
 
 // The props of a component by the name of their attribute.  A prop is what a `$name` on a `<param>` becomes: a property

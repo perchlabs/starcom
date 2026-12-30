@@ -1,3 +1,4 @@
+import type { DATA, INTERNALS, ROOT } from './helpers.ts'
 
 export interface ComponentIdentity {
   readonly path: string,
@@ -87,7 +88,6 @@ export type PluginDefineParams = {
   Com: WebComponentConstructor,
   Raw: RawComponentConstructor,
   frag: DocumentFragment,
-  exports: ModuleExports,
   params: ComponentParams
 }
 export type PluginConstructParams = {
@@ -151,8 +151,17 @@ export interface RawComponentConstructor {
   observedAttributes?: string[]
 }
 
+// Variables by their name, or by a symbol for what has no name.
+export type DataRecord = Record<string | symbol, any>
+
 // Plugins which add to either WebComponent or its constructor should create an Upgrade interface for it.
 export interface WebComponent extends RawComponent {
+  // The variables at the top of the component.
+  readonly [DATA]: DataRecord
+  readonly [ROOT]: ShadowRoot
+  readonly [INTERNALS]?: ElementInternals
+  // The same for scripts, which a variable called `data` replaces.
+  $data: DataRecord
   constructor: WebComponentConstructor
 }
 export interface WebComponentConstructor extends RawComponentConstructor {

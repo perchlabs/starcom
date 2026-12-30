@@ -1,7 +1,6 @@
-import type {
-  DataRecord,
-} from './reference.ts'
+import type { DataRecord } from '../reference.ts'
 import { logError, ObjectCreate } from '../common.ts'
+import { HOST } from '../helpers.ts'
 
 // This can determine if an expression is a normal property accessor.
 export const simplePathRE =
@@ -23,7 +22,8 @@ const compiled: Record<string, Function> = ObjectCreate(null)
 export const evaluate = (exp: string, $data: DataRecord = {}): unknown => {
   try {
     const fn = compiled[exp] ??= new Function('$data', `with($data) { return ${exp}; }`)
-    return fn($data)
+    // `this` is the component, as in its script.
+    return fn.call($data[HOST], $data)
   } catch (err) {
     logError('[eval] ', exp, err)
   }

@@ -200,10 +200,10 @@
     }
     // Sends the event, which does not bubble, and gives what the component has logged for it.
     const fire = async (el, target) => {
-      el.$data.log.length = 0
+      el.$log.length = 0
       target.dispatchEvent(new Event('test-event'))
       await wait()
-      return el.$data.log.toSorted().join()
+      return el.$log.toSorted().join()
     }
 
     // Elements
@@ -212,7 +212,7 @@
     check('A handler can be an expression with $event or a function',
       await fire(element, element.$querySelector('i')) === 'test-event',
       await fire(element, element.$querySelector('u')) === 'test-event')
-    const {log} = element.$data
+    const {$log: log} = element
     const count = name => log.filter(v => v === name).length
     const button = element.$querySelector('button')
     log.length = 0
@@ -236,11 +236,11 @@
     const prevent = await add(document.createElement('test-event-prevent'))
     // Sends the event twice, and gives which ones were prevented and how often the handler ran.
     const send = async selector => {
-      prevent.$data.log.length = 0
+      prevent.$log.length = 0
       const events = [1, 2].map(() => new Event('test-event', {cancelable: true}))
       events.forEach(event => prevent.$querySelector(selector).dispatchEvent(event))
       await wait()
-      return [...events.map(event => event.defaultPrevented), prevent.$data.log.length].join()
+      return [...events.map(event => event.defaultPrevented), prevent.$log.length].join()
     }
     check('.prevent prevents the default, and still runs the handler',
       await send('.without') === 'false,false,2', await send('.prevent') === 'true,true,2')
@@ -251,7 +251,7 @@
       await send('.throttle') === 'true,true,1')
     check('With a number it does so too', await send('.once-few') === 'true,true,2', await send('.once-few') === 'true,true,1',
       await send('.once-few') === 'true,true,0')
-    prevent.$data.log.length = 0
+    prevent.$log.length = 0
     let submitted
     prevent.$querySelector('form').addEventListener('submit', event => {
       submitted = event.defaultPrevented
@@ -259,7 +259,7 @@
       event.preventDefault()
     })
     prevent.$querySelector('form button').click()
-    check('A form can be submitted without loading a page', submitted, prevent.$data.log.join() === 'submit')
+    check('A form can be submitted without loading a page', submitted, prevent.$log.join() === 'submit')
     prevent.remove()
 
     // Events from an element inside
@@ -267,11 +267,11 @@
     const self = await add(document.createElement('test-event-self'))
     // Sends an event which bubbles, and gives whether it was prevented and how often the handler ran.
     const bubble = async selector => {
-      self.$data.log.length = 0
+      self.$log.length = 0
       const event = new Event('test-event', {bubbles: true, cancelable: true})
       self.$querySelector(selector).dispatchEvent(event)
       await wait()
-      return [event.defaultPrevented, self.$data.log.length].join()
+      return [event.defaultPrevented, self.$log.length].join()
     }
     check('.self ignores events from an element inside',
       await bubble('.without b') === 'false,1', await bubble('.self b') === 'false,0',
@@ -288,12 +288,12 @@
     const stop = await add(document.createElement('test-event-stop'))
     // Sends an event which bubbles twice, and gives what ran.
     const twice = async selector => {
-      stop.$data.log.length = 0
+      stop.$log.length = 0
       const target = stop.$querySelector(selector)
       target.dispatchEvent(new Event('test-event', {bubbles: true}))
       target.dispatchEvent(new Event('test-event', {bubbles: true}))
       await wait()
-      return stop.$data.log.toSorted().join()
+      return stop.$log.toSorted().join()
     }
     check('.stop keeps an event from the elements around, but not from the same element',
       await twice('.without') === 'outer,outer,run,run', await twice('.stop') === 'run,run,same,same')
@@ -310,11 +310,11 @@
     const keys = await add(document.createElement('test-event-key'))
     // Sends an event for each key, and gives which keys were prevented and what ran.
     const press = async (target, ...names) => {
-      keys.$data.log.length = 0
+      keys.$log.length = 0
       const prevented = names.filter(key =>
         !target.dispatchEvent(new KeyboardEvent('keydown', {key, cancelable: true})))
       await wait()
-      return `${prevented}|${keys.$data.log}`
+      return `${prevented}|${keys.$log}`
     }
     const keyTarget = selector => keys.$querySelector(selector)
     check('.key only handles its key, whatever the case',
@@ -325,13 +325,13 @@
       await press(keyTarget('.once'), 'a', 'Enter', 'Enter') === '|run',
       await press(keyTarget('.debounce'), 'Enter', 'a') === '|Enter')
     check('.key works with .window', await press(window, 'a', 'Escape') === '|window')
-    keys.$data.log.length = 0
+    keys.$log.length = 0
     let keyError = false
     const onKeyError = () => keyError = true
     window.addEventListener('error', onKeyError)
     keyTarget('.names').dispatchEvent(new Event('keydown'))
     window.removeEventListener('error', onKeyError)
-    check('An event without a key is ignored', !keyError, keys.$data.log.length === 0)
+    check('An event without a key is ignored', !keyError, keys.$log.length === 0)
     keys.remove()
 
     // Keys which are held
@@ -339,10 +339,10 @@
     const hold = await add(document.createElement('test-event-hold'))
     // Sends an event with some keys held, and gives whether it was prevented and what ran.
     const held = async (selector, options, event = new MouseEvent('click', {cancelable: true, ...options})) => {
-      hold.$data.log.length = 0
+      hold.$log.length = 0
       hold.$querySelector(selector).dispatchEvent(event)
       await wait()
-      return `${event.defaultPrevented}|${hold.$data.log.toSorted()}`
+      return `${event.defaultPrevented}|${hold.$log.toSorted()}`
     }
     check('.hold only handles a click while its key is held',
       await held('.names', {}) === 'false|any',
@@ -366,11 +366,11 @@
     // Sends an event as a click does, which goes through every shadow root, and gives whether it was prevented and
     // what ran.
     const leave = async (target, cancelable = true) => {
-      outside.$data.log.length = 0
+      outside.$log.length = 0
       const event = new Event('test-event', {bubbles: true, composed: true, cancelable})
       target.dispatchEvent(event)
       await wait()
-      return `${event.defaultPrevented}|${outside.$data.log.toSorted()}`
+      return `${event.defaultPrevented}|${outside.$log.toSorted()}`
     }
     const part = name => outside.$querySelector(name)
     const first = await leave(document.body)
@@ -383,10 +383,10 @@
       await leave(part('p > b')) === 'true|box', await leave(outside) === 'true|box,meta')
     check('An event which is stopped on its way is not handled',
       await leave(part('.stop')) === 'false|', await leave(part('.box > i')) === 'false|')
-    outside.$data.on = true
+    outside.$on = true
     await wait()
     const withIf = await leave(document.body) === 'true|box,if,meta,top'
-    outside.$data.on = false
+    outside.$on = false
     await wait()
     check('.outside follows its *if', withIf, await leave(document.body) === 'true|box,meta,top')
     outside.remove()
@@ -404,7 +404,7 @@
       await fire(inWindow, window) === 'debounce,meta,once,window')
     const again = await fire(inWindow, window) === 'debounce,meta,window'
     check('Without .window it only handles its own', await fire(inWindow, inWindow.$querySelector('b')) === 'own')
-    inWindow.$data.on = true
+    inWindow.$on = true
     await wait()
     check('*if on the <meta> decides whether it listens', await fire(inWindow, window) === 'debounce,if,meta,window')
     inWindow.remove()
@@ -425,7 +425,7 @@
       await fire(container, container) === 'top,top-if', notWindow)
     check('A <meta> in an element handles events of that element',
       await fire(container, p) === 'inner,inner-if,nested,row0,row1', notWindow)
-    container.$data.on = false
+    container.$on = false
     await wait()
     check('It stops listening with its *if',
       await fire(container, container) === 'top', await fire(container, p) === 'inner,row0,row1')

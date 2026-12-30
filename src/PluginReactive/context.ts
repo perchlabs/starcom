@@ -1,15 +1,15 @@
 import type {
   ComponentManager,
+  DataRecord,
   WebComponent,
 } from '../reference.ts'
 import type {
   Context,
-  DataRecord,
 } from './reference.ts'
 import {
   createEffect,
   untracked,
-} from './store.ts'
+} from '../store.ts'
 import {
   isSymbol,
   isTemplateElement,
@@ -17,22 +17,11 @@ import {
   ObjectCreate,
   cloneTemplateContent,
   removeBetween,
-  logWarn,
   attempt,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
-import { fetchHelpers } from './request.ts'
 import { addVar } from './variable.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
-
-// The end of every scope chain, which is only asked for names which no scope has.  Every expression can use the
-// fetch helpers from here.
-const noData: DataRecord = new Proxy(fetchHelpers, {
-  set(_target, camel) {
-    logWarn(`Variable '${String(camel)}' undefined`)
-    return false
-  },
-})
 
 // What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
 interface Lifecycle {
@@ -46,7 +35,9 @@ export const makeContext = (
   host: WebComponent,
   dataRaw: DataRecord,
 
-  dataParent: DataRecord = noData,
+  // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
+  // a getter and a setter, so setting an inherited variable changes the original.
+  data: DataRecord,
   // The parent's `lifecycles`, which this context is in until it is torn down.
   siblings?: Set<Lifecycle>,
 ): Context => {
@@ -58,10 +49,6 @@ export const makeContext = (
   let dead = false
   // In the order they were set up, so an `*if` comes before its content.
   const lifecycles = new Set<Lifecycle>()
-
-  // A scope inherits from the one around it, so the browser finds the nearest variable of a name.  Each one has
-  // a getter and a setter, so setting an inherited variable changes the original.
-  const data: DataRecord = ObjectCreate(dataParent)
 
   // What is added after the teardown, such as by an effect which tore down its own context, ends right
   // away.  Otherwise it would never end.
@@ -87,7 +74,7 @@ export const makeContext = (
         host,
 
         dataNew,
-        data,
+        ObjectCreate(data),
         lifecycles,
       )
       addLifecycle(child)

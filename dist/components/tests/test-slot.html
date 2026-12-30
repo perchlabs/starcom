@@ -73,14 +73,12 @@
 
   // Moves the counter to the next cell.
   export function moveCounter() {
-    const {$data} = this
-    const [row, col] = $data.place.split(':').map(Number)
-    const next = (row * $data.cols + col + 1) % ($data.rows * $data.cols)
-    $data.place = `${Math.floor(next / $data.cols)}:${next % $data.cols}`
+    const [row, col] = this.$place.split(':').map(Number)
+    const next = (row * this.$cols + col + 1) % (this.$rows * this.$cols)
+    this.$place = `${Math.floor(next / this.$cols)}:${next % this.$cols}`
   }
 
   export async function run() {
-    const {$data} = this
     await wait()
     const grid = this.$querySelector('test-slot-grid')
     const counter = this.$querySelector('.counter')
@@ -103,7 +101,7 @@
 
     // The same element must be in the other slot, and still work.
     counter.click()
-    $data.place = '1:0'
+    this.$place = '1:0'
     await wait()
     const movedOnce = shows('1:0', counter) && showsFallback('0:0')
     counter.click()
@@ -112,33 +110,33 @@
 
     // The names of the two columns are swapped, so the counter changes columns without being touched.
     const slotBefore = getSlot('1:0')
-    $data.shift = 1
+    this.$shift = 1
     await wait()
     const renamed = slotBefore.name === '1:1' && shows('1:0', counter) && showsFallback('1:1')
-    $data.shift = 0
+    this.$shift = 0
 
     const unslotted = !getSlot('2:0')
-    $data.rows = 3
+    this.$rows = 3
     await wait()
     const added = unslotted && shows('2:0', waiting) && showsFallback('2:1')
-    $data.rows = 2
+    this.$rows = 2
     await wait()
     const removed = !getSlot('2:0') && shows('1:0', counter)
-    $data.rows = 3
+    this.$rows = 3
     await wait()
     const addedAgain = added && removed && shows('2:0', waiting)
-    $data.rows = 2
+    this.$rows = 2
 
-    $data.extra = true
+    this.$extra = true
     await wait()
     const extraShown = shows('1:1', this.$querySelector('.extra'))
-    $data.extra = false
+    this.$extra = false
     await wait()
     const conditional = extraShown && showsFallback('1:1')
 
     // Put everything back as it was.
-    $data.place = '0:0'
-    $data.clicks = 0
+    this.$place = '0:0'
+    this.$clicks = 0
 
     return [
       ['Content is shown in the slot with its name', named],
