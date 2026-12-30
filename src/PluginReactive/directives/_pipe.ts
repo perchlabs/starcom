@@ -4,8 +4,6 @@ import type {
 import { DIR_CAMEL } from '../../reference.ts'
 import {
   DEFAULT_KEY,
-  TEXT_MOD_APPEND,
-  TEXT_MOD_PREPEND,
 } from '../reference.ts'
 import {
   createTemplate,
@@ -13,10 +11,15 @@ import {
   ObjectDefineProperty,
   removeBetween,
 } from '../../common.ts'
+import type { PipeMods } from '../pipe.ts'
 import { findPipe, pipeAccessor, pipeEffect } from '../pipe.ts'
 import { INVALID, warnValueIgnored } from '../../directive.ts'
 import { printEffect, toText } from '../io.ts'
+import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
+
+// A message replaces the content by default.
+type PipePrintMods = PipeMods & {append: ModFlag, prepend: ModFlag}
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
 export const _dataPipe = {
@@ -45,11 +48,11 @@ export const _pipe = {
     const [pipe, limit] = findPipe(ctx, dir)
     printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
   },
-} satisfies PassiveDirective
+} satisfies PassiveDirective<PipeMods>
 
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.
-const pipePrintHandler = (isHTML: boolean): PassiveHandler => (ctx, el, dir) => {
+const pipePrintHandler = (isHTML: boolean): PassiveHandler<PipePrintMods> => (ctx, el, dir) => {
   const [, mods] = dir
   const start = new Text
   const end = new Text
@@ -71,10 +74,10 @@ const pipePrintHandler = (isHTML: boolean): PassiveHandler => (ctx, el, dir) => 
       el.prepend(start)
       el.append(end)
     }
-    if (TEXT_MOD_PREPEND in mods) {
+    if (mods.prepend) {
       start.after(content)
     } else {
-      if (!(TEXT_MOD_APPEND in mods)) {
+      if (!mods.append) {
         // Stop the directives of the content before it is removed.
         ctx.content?.teardown()
         removeBetween(start, end)
@@ -98,9 +101,9 @@ export const _pipeText = {
   ops: '|%',
   prepare: contentContext,
   run: pipePrintHandler(false),
-} satisfies PassiveDirective
+} satisfies PassiveDirective<PipePrintMods>
 export const _pipeHtml = {
   ops: '|%%',
   prepare: contentContext,
   run: pipePrintHandler(true),
-} satisfies PassiveDirective
+} satisfies PassiveDirective<PipePrintMods>

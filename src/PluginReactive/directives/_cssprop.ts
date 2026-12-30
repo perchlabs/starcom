@@ -3,7 +3,11 @@ import {
   isMetaElement,
 } from '../../common.ts'
 import { INVALID } from '../../directive.ts'
+import type { ModFlag } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
+
+// `.escape` writes the value as a quoted text.
+export type CssPropMods = {escape: ModFlag}
 
 export const _cssprop = {
   ops: '--',
@@ -25,7 +29,7 @@ export const _cssprop = {
       const raw = ctx.eval(expOrName)
       const hasValue = raw != null
       let value = hasValue ? `${raw}` : ''
-      if (hasValue && 'escape' in mods) {
+      if (hasValue && mods.escape) {
         // The quotes make this a value even when the text is empty.
         value = `"${CSS.escape(value)}"`
       }
@@ -55,4 +59,4 @@ export const _cssprop = {
       }
     })
   },
-} satisfies PassiveDirective
+} satisfies PassiveDirective<CssPropMods>

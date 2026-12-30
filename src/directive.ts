@@ -1,6 +1,6 @@
 import type {
+  AnyMods,
   DirectiveDef,
-  DirectiveMods,
 } from './reference.ts'
 import { DIR_EXP, DIR_FULL } from './reference.ts'
 import {
@@ -38,9 +38,6 @@ const reDirectiveExpand = new RegExp(String.raw`^(?:(\*[a-z-]+)|(${SYMBOL}+)(${K
 // A modifier can have a value, such as `.debounce(300)`, or a list, such as `.key(enter,space)`.
 const reMod = /\.([a-z]+)(?:\(([a-z0-9,]+)\))?/g
 
-// The values of a modifier, such as `.key(enter,space)`.  Empty when it is not set or has no value.
-export const getModValues = (mods: DirectiveMods, mod: string) => mods[mod]?.split(',') ?? []
-
 // What a handler throws for a directive which it cannot use.  What a handler throws is logged with its directive.
 export const INVALID = 'Invalid directive'
 
@@ -60,9 +57,9 @@ export const parseDirective = (full: string, exp: string): DirectiveDef | undefi
     // The fourth group is the last part of the name.
     const [, opBranch, op, kebab, , modsRaw = ''] = match
 
-    const mods: DirectiveMods = {}
+    const mods: AnyMods = {}
     for (const [, mod, arg] of modsRaw.matchAll(reMod)) {
-      mods[mod] = arg
+      mods[mod] = arg?.split(',') ?? []
     }
 
     return [

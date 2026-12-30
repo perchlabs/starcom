@@ -1,13 +1,16 @@
 import type { DataRecord } from './reference.ts'
-import { MOD_REMOTE } from './reference.ts'
 import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
 import { INVALID } from '../directive.ts'
+import type { ModFlag } from '../reference.ts'
 import type { PassiveDirective } from './directive_handlers.ts'
 
 // Fetch settings, such as `+headers`, are passed down through the scopes.  The fetch directives and the helpers,
 // such as `$post`, use those of the scope they are in.
 
 type Settings = RequestInit | null | undefined
+
+// `.remote` also sends the headers to other sites.
+type SettingMods = {remote: ModFlag}
 
 // Where a scope has the function which gives its settings for a request, which is either to this site or to another.
 // Like a variable, it is inherited from the scope around it.
@@ -50,11 +53,11 @@ export const _setting = {
       return camel === 'options' ? value as Settings : {[camel]: value}
     }
     ObjectDefineProperty(data, SETTINGS, {
-      value: (isSameOrigin: boolean) => mergeSettings(getOuter(isSameOrigin), getInner(), isSameOrigin || MOD_REMOTE in mods),
+      value: (isSameOrigin: boolean) => mergeSettings(getOuter(isSameOrigin), getInner(), isSameOrigin || !!mods.remote),
       configurable: true,
     })
   },
-} satisfies PassiveDirective
+} satisfies PassiveDirective<SettingMods>
 
 // An expression calls a helper with its scope as `this`, and a script with the component, which has it as `$data`.
 type Caller = DataRecord | undefined

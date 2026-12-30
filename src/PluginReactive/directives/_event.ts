@@ -1,21 +1,31 @@
-import {
-  MOD_ONCE,
-  MOD_DEBOUNCE,
-  MOD_THROTTLE,
-  MOD_WINDOW,
-  MOD_PREVENT,
-  MOD_SELF,
-  MOD_OUTSIDE,
-  MOD_STOP,
-  MOD_KEY,
-  MOD_HOLD,
-} from '../reference.ts'
 import { isArray, isFunction, isMetaElement, listen, logWarn, toMs } from '../../common.ts'
-import { getModValues, INVALID } from '../../directive.ts'
+import { INVALID } from '../../directive.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
+import type { PipeMods } from '../pipe.ts'
 import { pipeEffect } from '../pipe.ts'
 import { trigger } from '../store.ts'
+import type { ModFlag, ModList, ModValue } from '../../reference.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
+
+type EventMods = PipeMods & {
+  // Both take the time to wait, such as `.debounce(300)` or `.debounce(1s)`.
+  debounce: ModValue
+  throttle: ModValue
+  // Listen to the window instead of the element.
+  window: ModFlag
+  // Prevent what the browser does by default.
+  prevent: ModFlag
+  // Ignore the events which come from an element inside.
+  self: ModFlag
+  // Handle the events which come from anywhere on the page except the element.
+  outside: ModFlag
+  // Keep the event from the elements around this one.
+  stop: ModFlag
+  // Ignore the other keys, such as with `.key(enter)` or `.key(enter,space)`.
+  key: ModList
+  // Ignore the events without all of these keys held, such as with `.hold(shift)` or `.hold(ctrl,alt)`.
+  hold: ModList
+}
 
 type EventHandler = ($event: any) => any
 
@@ -59,17 +69,17 @@ export const _event = {
     }
 
     const run = handler.bind(el)
-    const wait = toMs(mods[MOD_DEBOUNCE] ?? mods[MOD_THROTTLE] ?? 250, full)
+    const wait = toMs(mods.debounce?.[0] ?? mods.throttle?.[0] ?? 250, full)
     let timer: number | undefined
 
     const listener: EventHandler =
       // Every event starts the wait again, and only the last one is handled.
-      MOD_DEBOUNCE in mods ? event => {
+      mods.debounce ? event => {
         clearTimeout(timer)
         timer = setTimeout(run, wait, event)
       } :
       // The first event is handled, and the ones during the wait are ignored.
-      MOD_THROTTLE in mods ? event => {
+      mods.throttle ? event => {
         if (!timer) {
           timer = setTimeout(() => timer = 0, wait)
           run(event)
@@ -86,17 +96,17 @@ export const _event = {
       // Set once `.once` is used up.  The listener is not removed then, because `.prevent` and `.stop` still apply to
       // later events, and because it would be added again when the component is put back.
       let isOnceUsed = false
-      const keys = getModValues(mods, MOD_KEY)
-      const heldKeys = getModValues(mods, MOD_HOLD)
+      const keys = mods.key ?? []
+      const heldKeys = mods.hold ?? []
 
-      const isOutside = MOD_OUTSIDE in mods
+      const isOutside = mods.outside
       // For `.outside`: the events which have not come through the element.  They are followed on their way down,
       // because the window cannot see into a closed shadow root.
       const outsideEvents = new WeakSet<Event>()
 
       // Whether the event passes `.self`, `.outside`, `.key` and `.hold`.  A modifier which is not set always passes.
       const isMatch = (event: any) => {
-        const isSelf = !(MOD_SELF in mods) || event.target === event.currentTarget
+        const isSelf = !mods.self || event.target === event.currentTarget
         const isKey = !keys.length || keys.includes(keyName(event))
         // These are properties of the event, such as `shiftKey`.
         const isHeld = heldKeys.every(name => event[`${name}Key`])
@@ -108,14 +118,14 @@ export const _event = {
         if (isMatch(event)) {
           // Also for an event which is not handled because of `.once`, `.debounce` or `.throttle`.  Otherwise the
           // second submit of a form would still load a page.
-          if (MOD_PREVENT in mods) {
+          if (mods.prevent) {
             event.preventDefault()
           }
-          if (MOD_STOP in mods) {
+          if (mods.stop) {
             event.stopPropagation()
           }
           if (!isOnceUsed) {
-            isOnceUsed = MOD_ONCE in mods
+            isOnceUsed = !!mods.once
             listener(event)
           }
         }
@@ -135,10 +145,10 @@ export const _event = {
           listen(window, kebab, event => outsideEvents.add(event), {signal, capture: true})
           listen(target, kebab, event => outsideEvents.delete(event), {signal, capture: true})
         }
-        listen(isOutside || MOD_WINDOW in mods ? window : target, kebab, onEvent, {signal})
+        listen(isOutside || mods.window ? window : target, kebab, onEvent, {signal})
         return () => controller.abort()
       })
     }
     ctx.onTeardown(() => clearTimeout(timer))
   },
-} satisfies PassiveDirective
+} satisfies PassiveDirective<EventMods>

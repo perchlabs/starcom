@@ -1,9 +1,11 @@
 import type { Context } from './reference.ts'
-import type { DirectiveDef } from '../reference.ts'
-import { MOD_EXPIRE, MOD_ONCE } from './reference.ts'
+import type { DirectiveDef, ModFlag, ModValue } from '../reference.ts'
 import { attempt, logWarn, ObjectCreate, toMs } from '../common.ts'
 import { readContent } from './io.ts'
 import { untracked } from './store.ts'
+
+// `.expire(5s)` is how long a message is valid for.
+export type PipeMods = {once: ModFlag, expire: ModValue}
 
 export interface Pipe {
   // `expire` is an amount of time, such as `5000` or `'5s'`.
@@ -78,25 +80,25 @@ const createPipe = (name: string): PipeAccessor => {
 // declared in a scope around the directive.  Throws when it has not been.
 export const findPipe = (
   ctx: Context,
-  [, mods, full, camel]: DirectiveDef,
+  [, mods, full, camel]: DirectiveDef<PipeMods>,
 ): [pipe: Pipe, limit?: number] => {
   const pipe = camel && ctx.data[camel]
   if (pipe && pipe === pipes[camel]?.()) {
-    return [pipe, toLimit(MOD_EXPIRE in mods ? mods[MOD_EXPIRE] ?? '' : null, full)]
+    return [pipe, toLimit(mods.expire && (mods.expire[0] ?? ''), full)]
   }
   throw 'pipe not declared'
 }
 
 // Call `handler` with each message of the pipe which a directive names, while the component is in the page.
 // When it is put back, it only gets the kept messages which it has not had yet.
-export const pipeEffect = (ctx: Context, dir: DirectiveDef, handler: (value: any) => void) => {
+export const pipeEffect = (ctx: Context, dir: DirectiveDef<PipeMods>, handler: (value: any) => void) => {
   const [, mods, full] = dir
   const [pipe, limit] = findPipe(ctx, dir)
   let last = 0
   const receive: Receive = ([value, id]) => {
     if (id > last) {
       // With `.once` no later message is newer than this.
-      last = MOD_ONCE in mods ? Infinity : id
+      last = mods.once ? Infinity : id
       attempt(() => handler(value), full)
     }
   }
