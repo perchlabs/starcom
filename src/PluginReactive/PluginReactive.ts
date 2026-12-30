@@ -5,6 +5,8 @@ import type {
   Plugin,
   PluginDefineParams,
   ComponentParams,
+  DirectiveDef,
+  ModFlag,
   // AttributeChangedCallback,
   // ConnectedCallback,
   // DisconnectedCallback,
@@ -163,13 +165,23 @@ export default {
   },
 } as Plugin
 
+// How the attribute of a prop is read.
+type PropMods = {
+  flag?: ModFlag
+  int?: ModFlag
+  num?: ModFlag
+  json?: ModFlag
+  // Also write the prop to its attribute.
+  reflect?: ModFlag
+}
+
 // Take the props out of the params of a component, which are all the directives on its `<param>` elements.  What is
 // left is for other plugins.
 const takeProps = (params: ComponentParams): PropDefs => {
   const propDefs: PropDefs = ObjectCreate(null)
 
   for (const dir of params) {
-    const [exp, mods, full, camel, kebab, op] = dir
+    const [exp, mods, full, camel, kebab, op]: DirectiveDef<PropMods> = dir
 
     if (op === '$' && kebab) {
       params.delete(dir)
@@ -177,10 +189,10 @@ const takeProps = (params: ComponentParams): PropDefs => {
       // A default cannot use the data or the functions of the component.  It is evaluated each time, so that
       // instances do not share one array or object.
       const getDefault = () => exp ? evaluate(exp) : ''
-      const isJson = 'json' in mods
+      const isJson = mods.json
       let convert: (v: any) => any
 
-      if ('flag' in mods) {
+      if (mods.flag) {
         if (exp) {
           logWarn(`<param> [${full}] flag default not allowed.`)
         }
@@ -192,15 +204,15 @@ const takeProps = (params: ComponentParams): PropDefs => {
         const parse = (v: any) => isJson && isString(v) ? attempt(() => JSON.parse(v), full) : v
         const toValue = (v: any) => parse(v) ?? getDefault()
         const toNumber = (v: any) => Number(toValue(v)) || 0
-        convert = 'int' in mods
+        convert = mods.int
           ? v => Math.round(toNumber(v))
-          : 'num' in mods ? toNumber : toValue
+          : mods.num ? toNumber : toValue
       }
 
       propDefs[kebab] = [
         camel,
         convert,
-        'reflect' in mods,
+        !!mods.reflect,
         isJson ? v => JSON.stringify(v) ?? null : toAttrText,
       ]
     }

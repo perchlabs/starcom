@@ -1,4 +1,4 @@
-import type { DirectiveDef } from '../reference.ts'
+import type { AnyMods, DirectiveDef } from '../reference.ts'
 import { DIR_FULL } from '../reference.ts'
 import type { BranchHandler, Context, NextElement, PassiveHandler } from './reference.ts'
 import { attempt, prefixRegExp, removeAttr } from '../common.ts'
@@ -8,16 +8,16 @@ type Ops = string | string[]
 
 // A directive with its ops, such as `%`.  `prepare` runs before the content of the element is walked, so that the
 // content can use what it sets up.  `run` comes after that.
-export interface PassiveDirective {
+export interface PassiveDirective<Mods extends AnyMods = AnyMods> {
   ops: Ops
-  prepare?: PassiveHandler
-  run?: PassiveHandler
+  prepare?: PassiveHandler<Mods>
+  run?: PassiveHandler<Mods>
 }
 
 // A directive which decides what its element shows, such as `*if`.  It walks the content itself, so it has no `prepare`.
-export interface BranchDirective {
+export interface BranchDirective<Mods extends AnyMods = AnyMods> {
   ops: Ops
-  run: BranchHandler
+  run: BranchHandler<Mods>
 }
 
 // The directives by each of their ops.  One with several ops, such as `_promise`, has an entry for each.

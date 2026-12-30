@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.3k` minified
-- `11.4k` gzipped
+- `23.4k` minified
+- `11.3k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -131,6 +131,8 @@ Use the `.once` modifier to only handle the first event.
 ```html
 <button @click.once="alert('only once')">Click me</button>
 ```
+
+Give it a number to handle more of them, such as `.once(3)` for the first three.
 
 Use `.debounce` to wait until the events stop, and then only handle the last one.  Use `.throttle` to handle the first event and ignore the ones which follow it for a while.  Both take the [time](#amounts-of-time) to wait, which is 250 milliseconds by default.
 
@@ -539,7 +541,7 @@ An unnamed value sends the default store value, so a fetch result can be placed 
 - A promise is sent once it has resolved, and a `Response` is sent as its text.
 - The variable holds the pipe and not its last message, so `%name` does not print the messages.
 - Any component can send to a pipe, so everything sent to a pipe which is printed with `|%%` must be trusted.
-- Use the `.once` modifier to only send, print or handle the first message.  `|@` also takes `.debounce` and `.throttle`.
+- Use the `.once` modifier to only send, print or handle the first message.  A listener also takes a number, such as `|@name.once(3)`.  `|@` also takes `.debounce` and `.throttle`.
 
 #### How long a message is valid for
 

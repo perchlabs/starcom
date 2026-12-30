@@ -1,12 +1,10 @@
 import type {
   Context,
   PropDef,
-  PropertyElement,
 } from '../reference.ts'
 import { setBeforeConnect } from '../utils.ts'
-import { isField, writeField } from '../field.ts'
 import { withProp } from '../props.ts'
-import { writeAttr } from '../../common.ts'
+import { isField, writeAttr, writeField } from '../../common.ts'
 import { bindClass, bindStyle } from './_classStyle.ts'
 import { INVALID } from '../../directive.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
@@ -55,7 +53,7 @@ const bindField = (ctx: Context, el: Element, name: string, read: () => unknown)
 // The value is passed as it is, so it can be an object or a function.
 const writeProp = (el: Element, [camel]: PropDef, value: unknown) => {
   if (el.matches(':defined')) {
-    (el as PropertyElement)[camel] = value
+    (el as any)[camel] = value
   } else {
     // The component takes it when it connects, before its own code runs.
     setBeforeConnect(el, camel, value)
