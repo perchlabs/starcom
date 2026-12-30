@@ -1,6 +1,5 @@
 import type {
   AnyMods,
-  ComponentManager,
   DataRecord,
   DirectiveDef,
   WebComponent,
@@ -26,7 +25,6 @@ export type EffectFunc =
   (() => Promise<void>)
 
 export interface Context {
-  man: ComponentManager
   // The element of the component.
   host: WebComponent
   // The directive being set up, as it was written.  Set before each handler is called.

@@ -1,5 +1,4 @@
 import type {
-  ComponentManager,
   PluginConstructParams,
   Plugin,
 } from './reference.ts'
@@ -17,7 +16,7 @@ import {
 let sheets: CSSStyleSheet[] = []
 
 export default {
-  async onStart(_man: ComponentManager) {
+  async onStart() {
     sheets = await loadSheets()
   },
 

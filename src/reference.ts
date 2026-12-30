@@ -10,7 +10,7 @@ export type ComponentDef = {
   readonly tpl: HTMLTemplateElement,
 }
 
-type PluginStart = (man: ComponentManager) => Promise<void>
+type PluginStart = () => Promise<void>
 type PluginParse = (params: PluginParseParams) => Promise<void>
 type PluginDefine = (params: PluginDefineParams) => Promise<void>
 type PluginConstruct = (params: PluginConstructParams) => void
@@ -21,7 +21,6 @@ export type PluginCallbackParams = {
   root: ShadowRoot,
   // A copy of the template content.  It becomes empty when it's added to root because its elements are transferred.
   content: DocumentFragment,
-  man: ComponentManager,
 }
 
 type CustomElementCallbackReturn = void | Promise<void>
@@ -79,19 +78,16 @@ export type ComponentImporter = (ref: string, base?: ComponentBase) => Promise<C
 export type ComponentResolver = (ref: string, base?: ComponentBase) => ComponentIdentity
 
 export type PluginParseParams = {
-  man: ComponentManager,
   def: ComponentDef
   frag: DocumentFragment,
 }
 export type PluginDefineParams = {
-  man: ComponentManager,
   Com: WebComponentConstructor,
   Raw: RawComponentConstructor,
   frag: DocumentFragment,
   params: ComponentParams
 }
 export type PluginConstructParams = {
-  man: ComponentManager,
   Com: WebComponentConstructor
   el: WebComponent,
   root: ShadowRoot,

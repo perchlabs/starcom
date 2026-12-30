@@ -1,5 +1,4 @@
 import type {
-  ComponentManager,
   WebComponent,
   WebComponentConstructor,
   Plugin,
@@ -136,13 +135,13 @@ export default {
     }
   },
 
-  onConnected({Com, man, el, content}: UpgradedPluginCallbackParams) {
+  onConnected({Com, el, content}: UpgradedPluginCallbackParams) {
     let ctx = el[CONTEXT_KEY]
     if (ctx) {
       // It was removed and put back.  The data and the elements are still there.
       ctx.updateEffects()
     } else {
-      ctx = makeContext(man, el, makeContextData(Com, el), el[DATA])
+      ctx = makeContext(el, makeContextData(Com, el), el[DATA])
       el[CONTEXT_KEY] = ctx
       walkChildren(ctx, content)
       ObjectEntriesEach(propsByComponent[Com.def.name], ([kebab, [camel, , isReflected, toText]]) => {
@@ -257,5 +256,4 @@ type UpgradedPluginCallbackParams = {
   el: UpgradeComponent
   root: ShadowRoot
   content: DocumentFragment
-  man: ComponentManager
 }

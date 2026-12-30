@@ -5,7 +5,6 @@ import type {
   QueryableRoot,
   ComponentBase,
   ComponentIdentity,
-  ComponentManager,
 } from './reference.ts'
 import {
   isElement,
@@ -20,45 +19,42 @@ import {
   observeMutations,
   getAttr,
 } from './common.ts'
+import { man } from './component_manager.ts'
 import { componentOf, helpers, ROOT } from './helpers.ts'
 
+helpers.$import = async function (ref: unknown) {
+  const el = componentOf(this)
+  if (isString(ref)) {
+    return man.get(ref, el)
+  }
+  const isSlot = ref instanceof HTMLSlotElement
+  const children = isSlot
+    ? ref.assignedElements()
+    : (ref instanceof HTMLTemplateElement ? ref.content : ref as ParentNode | undefined)?.children
+  if (children) {
+    const imported = importElements(
+      // A copy, because the elements are removed while they are read.
+      ArrayFrom(children),
+      // What is given to the component from outside does not belong to its file.
+      isSlot || el.contains(ref as Node) ? undefined : el,
+    )
+    loadLazyElements(el[ROOT])
+    return imported
+  }
+}
+
 export default {
-  async onStart(man: ComponentManager) {
-    // It is only added now, because it needs the component manager.
-    helpers.$import = async function (ref: unknown) {
-      const el = componentOf(this)
-      if (isString(ref)) {
-        return man.get(ref, el)
-      }
-      const isSlot = ref instanceof HTMLSlotElement
-      const children = isSlot
-        ? ref.assignedElements()
-        : (ref instanceof HTMLTemplateElement ? ref.content : ref as ParentNode | undefined)?.children
-      if (children) {
-        const imported = importElements(
-          man,
-          // A copy, because the elements are removed while they are read.
-          ArrayFrom(children),
-          // What is given to the component from outside does not belong to its file.
-          isSlot || el.contains(ref as Node) ? undefined : el,
-        )
-        loadLazyElements(man, el[ROOT])
-        return imported
-      }
-    }
+  async onParse({def, frag}: PluginParseParams) {
+    await importElements(ArrayFrom(frag.children), def)
   },
 
-  async onParse({man, def, frag}: PluginParseParams) {
-    await importElements(man, ArrayFrom(frag.children), def)
-  },
-
-  onConstruct({man, root}: PluginConstructParams): void {
-    observeMutations(root, el => loadLazyElements(man, el))
+  onConstruct({root}: PluginConstructParams): void {
+    observeMutations(root, loadLazyElements)
   },
 } as Plugin
 
 // Load the lazy components which are used by `root` or by the elements inside it.
-const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
+const loadLazyElements = (root: QueryableRoot) => {
   for (const el of [root as Element, ...queryAll(root, ':not(:defined)')]) {
     // The root can be a shadow root, which has no attributes.
     if (isElement(el)) {
@@ -67,7 +63,7 @@ const loadLazyElements = (man: ComponentManager, root: QueryableRoot) => {
   }
 }
 
-const importElements = async (man: ComponentManager, elements: Element[], base?: ComponentBase): Promise<ImportComponentData[]> => {
+const importElements = async (elements: Element[], base?: ComponentBase): Promise<ImportComponentData[]> => {
   let urlPrefix = ''
   let lazy = false
 

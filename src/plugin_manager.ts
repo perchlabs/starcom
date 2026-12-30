@@ -1,7 +1,6 @@
 import type {
   PluginManager,
   Plugin,
-  ComponentManager,
   PluginParseParams,
   PluginDefineParams,
   PluginConstructParams,
@@ -19,8 +18,8 @@ export default (plugins: Plugin[]): PluginManager  => {
       plugins.forEach(async p => pick(p)?.(params, ...args))
 
   return {
-    async onStart(man: ComponentManager) {
-      await Promise.all(plugins.map(v => v.onStart?.(man)))
+    async onStart() {
+      await Promise.all(plugins.map(v => v.onStart?.()))
     },
     async onParse(params: PluginParseParams) {
       for (const p of plugins) await p.onParse?.(params)
