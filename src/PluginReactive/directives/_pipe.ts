@@ -28,6 +28,8 @@ import type { PassiveDirective } from '../directive_handlers.ts'
 
 type PipeSendMods = PipeMods & PrintMods
 
+type PipeEventMods = PipeMods & TimingMods
+
 // A message replaces the content by default.
 type PipePrintMods = PipeMods & {
   append?: ModFlag
@@ -35,7 +37,7 @@ type PipePrintMods = PipeMods & {
 }
 
 // `$|name` declares a pipe as a variable.  The name is the same pipe in every component.
-export const _dataPipe = {
+export const _pipeData = {
   ops: '$|',
   prepare: (ctx, _el, dir) => {
     const camel = dir[DIR_CAMEL]
@@ -54,7 +56,7 @@ export const _dataPipe = {
 } satisfies PassiveDirective
 
 // `|name` sends the value of its expression to a pipe, or the default store value without one.
-export const _pipe = {
+export const _pipeSend = {
   ops: '|',
   run: (ctx, _el, dir) => {
     const [exp, mods] = dir
@@ -87,7 +89,7 @@ export const _pipeEvent = {
     }
     pipeEffect(ctx, dir, withTiming(ctx, handler, mods, full))
   },
-} satisfies PassiveDirective<PipeMods & TimingMods>
+} satisfies PassiveDirective<PipeEventMods>
 
 // `|%name` (text) and `|%%name` (html) print the messages of a pipe.  Each one replaces the content, unless
 // `.append` or `.prepend` is used.  Directives in the HTML are not processed.
