@@ -82,8 +82,8 @@ export const findPipe = (
   ctx: Context,
   [, mods, full, camel]: DirectiveDef,
 ): [pipe?: Pipe, limit?: number] => {
-  const pipe = ctx.data[camel!]
-  if (pipe && pipe === pipes[camel!]?.()) {
+  const pipe = camel && ctx.data[camel]
+  if (pipe && pipe === pipes[camel]?.()) {
     return [pipe, toLimit(MOD_EXPIRE in mods ? mods[MOD_EXPIRE] ?? '' : null, full)]
   }
   logWarn(`[${full}] pipe not declared`)
