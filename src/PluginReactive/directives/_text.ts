@@ -14,7 +14,7 @@ import {
   TEXT_MOD_REPLACE,
 } from '../reference.ts'
 import { warnValueIgnored } from '../../directive.ts'
-import { printEffect, toText } from '../print.ts'
+import { printEffect, toText } from '../io.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
 const placements = [TEXT_MOD_REPLACE, TEXT_MOD_APPEND, TEXT_MOD_PREPEND]

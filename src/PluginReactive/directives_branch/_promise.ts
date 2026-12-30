@@ -5,11 +5,14 @@ import type {
 } from '../reference.ts'
 import {
   DEFAULT_KEY,
+  MOD_JSON,
+  MOD_RESPONSE,
 } from '../reference.ts'
 import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
 import type { BranchDirective } from '../directive_handlers.ts'
 import { consumeDirectives } from '../directive_handlers.ts'
+import { readContent } from '../io.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isString,
@@ -58,7 +61,7 @@ const rePrint = /^(%|\|(?!@))/
 export const _promise = {
   ops: promiseOps,
   run: (ctxParent, el, dir) => {
-    const [exp] = dir
+    const [exp, mods] = dir
     const op = dir[DIR_OP]
 
     if (!exp) {
@@ -173,10 +176,13 @@ export const _promise = {
           }
 
           let key = Block.Then as Block
-          const value = await promise.catch(err => {
-            key = Block.Catch
-            return err
-          })
+          // The content is read here, so that an error in it goes to `*catch`.
+          const value = await promise.
+            then(result => MOD_RESPONSE in mods ? result : readContent(result, MOD_JSON in mods)).
+            catch(err => {
+              key = Block.Catch
+              return err
+            })
           if (!signal.aborted) {
             // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
             if (key === Block.Catch && !blocks[key]) {

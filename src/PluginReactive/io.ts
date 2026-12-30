@@ -3,6 +3,11 @@ import type { Context } from './reference.ts'
 import { MOD_ONCE } from './reference.ts'
 import { untracked } from './store.ts'
 
+// The content of a response, or any other value as it is.  What reads a response owns it, as it can only be read once.
+// TODO: Read a `clone()` of the response if it ever has to be read more than once.
+export const readContent = (value: unknown, isJson?: boolean): unknown =>
+  value instanceof Response ? value[isJson ? 'json' : 'text']() : value
+
 export const toText = (value: unknown) => String(value ?? '')
 
 // Evaluate an expression and pass its value to `write`, again on every change unless `.once` is used.
@@ -21,7 +26,7 @@ export const printEffect = (
     const run = ++latestRun
     const valResolved = await ctx.eval(exp)
     if (run === latestRun) {
-      const val = valResolved instanceof Response ? await valResolved.text() : valResolved
+      const val = await readContent(valResolved)
       if (run === latestRun) {
         write(val)
       }

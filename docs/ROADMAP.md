@@ -21,6 +21,7 @@ This document tracks candidate work. Items are not commitments until prioritized
 - Add reactive variable change piping directives to allow for OOB (out-of-band) HTML modifications (i.e. what HTMX does)
 - Replace the receivers with message pipes, which are described under "Piping" in the [README](../README.md#piping).
 - Fetch settings which are passed down, such as `+headers` and `+cache`, and helpers such as `$post`, which are described under "Fetch Settings" in the [README](../README.md#fetch-settings).
+- Give the data of a JSON response with `.json`, such as `*get.json="/users"`.
 - Allow every directive on a `<meta>`, and handle events of the window with `.window`.
 
 ## Candidate item template

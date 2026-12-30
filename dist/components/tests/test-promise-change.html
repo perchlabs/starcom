@@ -24,7 +24,7 @@
     <div *await="load(id)" *then="value" %value></div>
   </div>
   <div class="fetch">
-    <div *get="url">pending</div>
+    <div *get.response="url">pending</div>
     <div *then="res">then: <meta %="res.status"></div>
     <div *catch="err">catch: <meta %="err.status"></div>
   </div>
@@ -39,7 +39,7 @@
   </form>
   <p>
     <template *if="true"><i @click="sent = $get('/b')"></i></template>
-    <b *await="sent" *then="res" %="res.status"></b>
+    <b *await.response="sent" *then="res" %="res.status"></b>
     <b *catch="err" %="`failed ${err.status}`"></b>
   </p>
 </template>
