@@ -10,22 +10,13 @@ import type {
   PluginCallbackParams,
   PluginCallbacks,
 } from './reference.ts'
-import {
-  ATTRIBUTE_CHANGED,
-  CONNECTED,
-  DISCONNECTED,
-  // FORM_ASSOCIATED,
-  // FORM_DISABLED,
-  // FORM_RESET,
-  // FORM_STATE_RESTORE,
-} from './reference.ts'
 
 export default (plugins: Plugin[]): PluginManager  => {
-  // Make the function which runs a lifecycle callback of every plugin.  It is async for each plugin, so that
-  // an error in one does not stop the others.
-  const run = <K extends PluginCallbackKey>(key: K) =>
+  // Make the function which runs a lifecycle step of every plugin, which `pick` gives.  It is async for each plugin,
+  // so that an error in one does not stop the others.
+  const run = <K extends PluginCallbackKey>(pick: (p: Plugin) => PluginCallbacks[K] | undefined) =>
     (params: PluginCallbackParams, ...args: PluginCallbackArgs[K]) =>
-      plugins.forEach(async (p: Partial<PluginCallbacks>) => p[key]?.(params, ...args))
+      plugins.forEach(async p => pick(p)?.(params, ...args))
 
   return {
     async onStart(man: ComponentManager) {
@@ -41,12 +32,12 @@ export default (plugins: Plugin[]): PluginManager  => {
       plugins.forEach(p => p.onConstruct?.(params))
     },
 
-    [ATTRIBUTE_CHANGED]: run(ATTRIBUTE_CHANGED),
-    [CONNECTED]: run(CONNECTED),
-    [DISCONNECTED]: run(DISCONNECTED),
-    // [FORM_ASSOCIATED]: run(FORM_ASSOCIATED),
-    // [FORM_DISABLED]: run(FORM_DISABLED),
-    // [FORM_RESET]: run(FORM_RESET),
-    // [FORM_STATE_RESTORE]: run(FORM_STATE_RESTORE),
+    onAttributeChanged: run(p => p.onAttributeChanged),
+    onConnected: run(p => p.onConnected),
+    onDisconnected: run(p => p.onDisconnected),
+    // onFormAssociated: run(p => p.onFormAssociated),
+    // onFormDisabled: run(p => p.onFormDisabled),
+    // onFormReset: run(p => p.onFormReset),
+    // onFormStateRestore: run(p => p.onFormStateRestore),
   }
 }

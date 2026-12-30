@@ -16,9 +16,6 @@ import type {
   PropDefs,
 } from './reference.ts'
 import {
-  ATTRIBUTE_CHANGED,
-  CONNECTED,
-  DISCONNECTED,
   STATIC_OBSERVED_ATTRIBUTES,
 } from '../reference.ts'
 import {
@@ -118,7 +115,7 @@ export default {
     })
   },
 
-  [ATTRIBUTE_CHANGED](
+  onAttributeChanged(
     {Com, el}: UpgradedPluginCallbackParams,
     kebab: string,
     _oldValue: string | null,
@@ -138,7 +135,7 @@ export default {
     }
   },
 
-  [CONNECTED]({Com, man, el, content}: UpgradedPluginCallbackParams) {
+  onConnected({Com, man, el, content}: UpgradedPluginCallbackParams) {
     let ctx = el[CONTEXT_KEY]
     if (ctx) {
       // It was removed and put back.  The data and the elements are still there.
@@ -160,7 +157,7 @@ export default {
     el[CONNECTION_KEY] = ctx.scope()
   },
 
-  [DISCONNECTED]({el}: UpgradedPluginCallbackParams) {
+  onDisconnected({el}: UpgradedPluginCallbackParams) {
     el[CONNECTION_KEY]?.teardown()
     el[CONTEXT_KEY]?.updateEffects()
   },

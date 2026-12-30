@@ -250,14 +250,14 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     }
 
     async [ATTRIBUTE_CHANGED](...args: Parameters<AttributeChangedCallback>) {
-      plugins[ATTRIBUTE_CHANGED](this.#pluginParams, ...args)
+      plugins.onAttributeChanged(this.#pluginParams, ...args)
       await super[ATTRIBUTE_CHANGED]?.(...args)
     }
 
     async [CONNECTED]() {
       if (!this.#live) {
         this.#live = true
-        plugins[CONNECTED](this.#pluginParams)
+        plugins.onConnected(this.#pluginParams)
         // Add the content after the plugins have set up its directives.  Adding it connects the child
         // components, which then already have the values passed to them with `?`.  When the element is put
         // back after a removal, the content is already in place and this adds nothing.
@@ -273,28 +273,28 @@ const defineComponent = async (man: ComponentManager, plugins: PluginManager, de
     async [DISCONNECTED]() {
       if (!this.isConnected) {
         this.#live = false
-        plugins[DISCONNECTED](this.#pluginParams)
+        plugins.onDisconnected(this.#pluginParams)
         await super[DISCONNECTED]?.()
       }
     }
 
     // async [FORM_ASSOCIATED](...args: Parameters<FormAssociatedCallback>) {
-    //   plugins[FORM_ASSOCIATED](this.#pluginParams, ...args)
+    //   plugins.onFormAssociated(this.#pluginParams, ...args)
     //   await super[FORM_ASSOCIATED]?.(...args)
     // }
 
     // async [FORM_DISABLED](...args: Parameters<FormDisabledCallback>) {
-    //   plugins[FORM_DISABLED](this.#pluginParams, ...args)
+    //   plugins.onFormDisabled(this.#pluginParams, ...args)
     //   await super[FORM_DISABLED]?.(...args)
     // }
 
     // async [FORM_RESET]() {
-    //   plugins[FORM_RESET](this.#pluginParams)
+    //   plugins.onFormReset(this.#pluginParams)
     //   await super[FORM_RESET]?.()
     // }
 
     // async [FORM_STATE_RESTORE](...args: Parameters<FormStateRestoreCallback>) {
-    //   plugins[FORM_STATE_RESTORE](this.#pluginParams, ...args)
+    //   plugins.onFormStateRestore(this.#pluginParams, ...args)
     //   await super[FORM_STATE_RESTORE]?.(...args)
     // }
 

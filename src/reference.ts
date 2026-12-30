@@ -32,15 +32,15 @@ export type FormDisabledCallback = (isDisabled: boolean) => CustomElementCallbac
 export type FormResetCallback = () => CustomElementCallbackReturn
 export type FormStateRestoreCallback = (state: string | File | FormData, reason: 'autocomplete' | 'restore') => CustomElementCallbackReturn
 
-// What each lifecycle callback receives from the browser.
+// The steps of a plugin for the lifecycle callbacks of a component, with what each one receives from the browser.
 export type PluginCallbackArgs = {
-  attributeChangedCallback: Parameters<AttributeChangedCallback>
-  connectedCallback: Parameters<ConnectedCallback>
-  disconnectedCallback: Parameters<DisconnectedCallback>
-  // formAssociatedCallback: Parameters<FormAssociatedCallback>
-  // formDisabledCallback: Parameters<FormDisabledCallback>
-  // formResetCallback: Parameters<FormResetCallback>
-  // formStateRestoreCallback: Parameters<FormStateRestoreCallback>
+  onAttributeChanged: Parameters<AttributeChangedCallback>
+  onConnected: Parameters<ConnectedCallback>
+  onDisconnected: Parameters<DisconnectedCallback>
+  // onFormAssociated: Parameters<FormAssociatedCallback>
+  // onFormDisabled: Parameters<FormDisabledCallback>
+  // onFormReset: Parameters<FormResetCallback>
+  // onFormStateRestore: Parameters<FormStateRestoreCallback>
 }
 export type PluginCallbackKey = keyof PluginCallbackArgs
 
@@ -167,16 +167,6 @@ export const FORM_DISABLED = 'formDisabledCallback'
 export const FORM_RESET = 'formResetCallback'
 export const FORM_STATE_RESTORE = 'formStateRestoreCallback'
 
-// export const CUSTOM_CALLBACKS = [
-//   ATTRIBUTE_CHANGED,
-//   CONNECTED,
-//   DISCONNECTED,
-//   FORM_ASSOCIATED,
-//   FORM_DISABLED,
-//   FORM_RESET,
-//   FORM_STATE_RESTORE,
-// ]
-// export const CUSTOM_CALLBACKS_SET = new Set(CUSTOM_CALLBACKS)
 
 export const STATIC_FORM_ASSOCIATED = 'formAssociated'
 export const STATIC_OBSERVED_ATTRIBUTES = 'observedAttributes'
