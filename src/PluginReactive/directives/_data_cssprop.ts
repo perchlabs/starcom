@@ -1,11 +1,11 @@
 import { DIR_EXP } from '../../reference.ts'
-import type { DataMods } from './_data.ts'
+import type { VarMods } from '../variable.ts'
 import { _data } from './_data.ts'
 import type { CssPropMods } from './_cssprop.ts'
 import { _cssprop } from './_cssprop.ts'
 import type { PassiveDirective } from '../directive_handlers.ts'
 
-type DataCssPropMods = DataMods & CssPropMods
+type DataCssPropMods = VarMods & CssPropMods
 
 export const _data_cssprop = {
   ops: '$--',

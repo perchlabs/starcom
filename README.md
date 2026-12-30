@@ -265,7 +265,7 @@ Use reactive data modifiers `save`, `cache`, `sync`, `calc`.
 <meta $dismissed.cache(7d)=false>
 ```
 
-Without a name, `$` sets the default store value, which `%` and `%%` print when they have no name or value either.  A [fetch](#promises-and-fetch) puts its result there too.  It cannot be changed afterwards, but with `.calc` it follows other variables.  `.sync`, `.save` and `.cache` need a name.
+Without a name, `$` sets the default store value, which `%` and `%%` print when they have no name or value either.  A [fetch](#promises-and-fetch) puts its result there too.  It cannot be changed afterwards, but with `.calc` it follows other variables.  `.sync`, `.save`, `.cache` and [`.pipe`](#piping) need a name.
 
 ```html
 <div $="'hello'" %></div>
@@ -496,10 +496,10 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 ### Piping
 
-A pipe sends messages to other parts of the page, including inside other components.  Declare it with `$|name` in each component which uses it, before it is used.  The same name is the same pipe everywhere.
+A pipe sends messages to other parts of the page, including inside other components.  Declare it with `$name.pipe` in each component which uses it, before it is used.  The same name is the same pipe everywhere.
 
 ```html
-<meta $|cart-pipe $|log-pipe $count=0>
+<meta $cart-pipe.pipe $log-pipe.pipe $count=0>
 <button @click="count++">Increment</button>
 
 <!-- Send a value, again on every change -->
@@ -525,13 +525,13 @@ A pipe sends messages to other parts of the page, including inside other compone
 An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
 
 ```html
-<meta $|cart-pipe>
+<meta $cart-pipe.pipe>
 <meta *get="/cart.html" |cart-pipe>
 
 <cart-panel></cart-panel>
 
 <template *com="cart-panel">
-  <meta $|cart-pipe>
+  <meta $cart-pipe.pipe>
   <div |%%cart-pipe></div>
 </template>
 ```
@@ -556,7 +556,7 @@ A listener which starts late, or again, gets the messages which the pipe has kep
 A listener can also use `.expire`, to only accept younger messages.  The maximum is 10 seconds, and a higher value is lowered to it with a warning.  A message which has been printed stays on the page after it expires.
 
 ```html
-<meta $|notice-pipe $notice="'Saved'" $count=0>
+<meta $notice-pipe.pipe $notice="'Saved'" $count=0>
 
 <!-- The pipe drops the message after 10 seconds -->
 <meta |notice-pipe.expire(10s)="notice">
@@ -751,7 +751,7 @@ Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`
 Promise directives on a `<meta>` are useful to send a result to a [pipe](#piping).
 
 ```html
-<meta $|cart-pipe $|error-pipe>
+<meta $cart-pipe.pipe $error-pipe.pipe>
 
 <!-- Send the response to a pipe -->
 <meta *get="/cart.html" |cart-pipe>

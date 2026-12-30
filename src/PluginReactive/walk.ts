@@ -25,7 +25,7 @@ import { _cssprop } from './directives/_cssprop.ts'
 import { _data_cssprop } from './directives/_data_cssprop.ts'
 import { _effect } from './directives/_effect.ts'
 import { _setting } from './request.ts'
-import { _pipeData, _pipeSend, _pipeEvent, _pipeText, _pipeHtml } from './directives/_pipe.ts'
+import { _pipeSend, _pipeEvent, _pipeText, _pipeHtml } from './directives/_pipe.ts'
 
 // When an element has several of these, the first one here is used, so the order matters.
 const branchHandlers = byOp<BranchDirective>([_if, _each, _use, _promise])
@@ -33,7 +33,7 @@ const branchOps = ObjectKeys(branchHandlers)
 
 // When each one runs is up to its `prepare` and `run`.
 const handlers = byOp<PassiveDirective>([
-  _data, _data_cssprop, _pipeData, _setting,
+  _data, _data_cssprop, _setting,
   _effect, _event, _attribute, _bind, _cssprop, _text, _html, _pipeSend, _pipeEvent, _pipeText, _pipeHtml,
 ])
 

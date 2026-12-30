@@ -21,7 +21,7 @@
   <ul><li *each="row in rows" +key="row"><meta $own=0><button @click="own++" %="`${row}:${own}`"></button></li></ul>
   <template *use="tag" class="used"></template>
   <!-- Every instance sends to this pipe and prints it. -->
-  <meta $|test-reconnect |test-reconnect="word">
+  <meta $test-reconnect.pipe |test-reconnect="word">
   <s |%test-reconnect.append></s>
   <em *await="Promise.resolve(word)" *then="v" %v></em>
 
