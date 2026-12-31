@@ -42,7 +42,7 @@ export const reNameExp = /^[\w$]*$/
 const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'
 
 // Regex source for a modifier.  It can have a value, such as `.debounce(1.5s)`, or a list, such as `.key(enter,space)`.
-const MOD = String.raw`\.([a-z]+)(?:\(([a-z0-9.,]+)\))?`
+const MOD = String.raw`\.([a-z][a-z-]*)(?:\(([a-z0-9.,]+)\))?`
 const reMod = new RegExp(MOD, 'g')
 
 // Only the shape of a directive.  Whether its op exists is up to what handles it.

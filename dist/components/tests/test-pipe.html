@@ -3,7 +3,7 @@
   are shared by the whole page, so the checks have pipes of their own.
 -->
 <template *com="test-pipe-target">
-  <meta $try-pipe.pipe $fetch-pipe.pipe>
+  <param $try-pipe.global-pipe $fetch-pipe.global-pipe>
   <h5>Inside another component</h5>
   <div>Message: <span class="message" |%try-pipe></span></div>
   <div>Fetched: <span class="fetched" |%%fetch-pipe></span></div>
@@ -124,7 +124,7 @@
 </div>
 
 <h4>Try it</h4>
-<meta $try-pipe.pipe $fetch-pipe.pipe>
+<param $try-pipe.global-pipe $fetch-pipe.global-pipe>
 <meta $draft="'Hello <b>pipe</b>'" $show=true>
 <form @submit.prevent="tryPipe = draft">
   <input ?@value="draft" aria-label="Message">

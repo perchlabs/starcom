@@ -1,3 +1,4 @@
+import type { VarMods } from './variable.ts'
 import type {
   AnyMods,
   DataRecord,
@@ -17,6 +18,8 @@ export type PropDef = [
   isReflected: boolean,
   // The text which the attribute has for a value, or null when it has no attribute.
   toText: (v: any) => string | null,
+  // For a prop which is a pipe.  It has no attribute.
+  pipeMods?: VarMods,
 ]
 
 export type EffectFunc =

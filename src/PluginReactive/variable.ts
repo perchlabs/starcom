@@ -22,8 +22,10 @@ export type VarMods = {
   // as `.save(30d)`.  It counts from the last page load for `.save`, and from the last change for `.cache`.
   save?: ModValue
   cache?: ModValue
-  // The pipe of this name, which is the same one in every component.
+  // A pipe, which only this component has unless it is passed to another one.
   pipe?: ModFlag
+  // The pipe of this name which the whole page shares.  Only for a `<param>`.
+  'global-pipe'?: ModFlag
 }
 
 // Reads a value when it is called without an argument, and writes it when it is called with one.
@@ -91,6 +93,7 @@ const kinds: Record<keyof VarMods, MakeAccessor> = {
   save: makeStored,
   cache: makeStored,
   pipe: (_ctx, camel) => pipeAccessor(toName(camel)),
+  'global-pipe': (_ctx, camel) => pipeAccessor(toName(camel), true),
 }
 const kindMods = ObjectKeys(kinds) as (keyof VarMods)[]
 

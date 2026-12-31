@@ -9,6 +9,9 @@ export const _variable = {
   ops: '$',
   prepare: (ctx, _el, dir) => {
     const [exp, mods, , camel] = dir
+    if (mods['global-pipe']) {
+      throw 'only for <param>'
+    }
     if (mods.pipe) {
       warnValueIgnored(dir)
     }

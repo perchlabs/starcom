@@ -41,7 +41,9 @@ import {
   ObjectCreate,
 } from '../common.ts'
 import { makeContext } from './context.ts'
+import { addVar } from './variable.ts'
 import { setBeforeConnect } from './utils.ts'
+import { warnValueIgnored } from '../directive.ts'
 import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
 import { componentOf, DATA, helpers } from '../helpers.ts'
@@ -108,7 +110,7 @@ export default {
     // The component class may also observe attributes which do not belong to a prop.
     const def = propsByComponent[Com.def.name][kebab]
 
-    if (el[CONTEXT_KEY] && def) {
+    if (el[CONTEXT_KEY] && def && !def[4]) {
       const [camel, convert, , toText] = def
       // Nothing changes when the attribute already matches, as when `.reflect` has just written it.  Its text
       // must not replace the real value.
@@ -126,14 +128,23 @@ export default {
     } else {
       const props = propsByComponent[Com.def.name]
       // A prop replaces a function of the same name.
-      ObjectEntriesEach(props, ([kebab, [camel, convert]]) => {
+      ObjectEntriesEach(props, ([kebab, [camel, convert, , , pipeMods]]) => {
         // A property which was set before now is on the element itself, where it hides the one of the class.  It
         // wins over the attribute.
-        vars[camel] = convert(Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
+        vars[camel] = convert(
+          Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : pipeMods ? undefined : getAttr(el, kebab))
         delete (el as DataRecord)[camel]
       })
       ctx = makeContext(el, vars, el[DATA])
       el[CONTEXT_KEY] = ctx
+      const {data} = ctx
+      ObjectEntriesEach(props, ([_kebab, [camel, , , , pipeMods]]) => {
+        if (pipeMods) {
+          addVar(ctx, camel, undefined, pipeMods)
+          // A pipe which was passed in is used instead, and anything else is its first message.
+          data[camel] = vars[camel]
+        }
+      })
       walkChildren(ctx, content)
       ObjectEntriesEach(props, ([kebab, [camel, , isReflected, toText]]) => {
         if (isReflected) {
@@ -158,6 +169,9 @@ type PropMods = {
   json?: ModFlag
   // Also write the prop to its attribute.
   reflect?: ModFlag
+  // A pipe which can be passed in, or the one of the page.
+  pipe?: ModFlag
+  'global-pipe'?: ModFlag
 }
 
 // Take the props out of the params of a component, which are all the directives on its `<param>` elements.  What is
@@ -175,9 +189,13 @@ const takeProps = (params: ComponentParams): PropDefs => {
       // instances do not share one array or object.
       const getDefault = () => exp ? evaluate(exp) : ''
       const isJson = mods.json
+      const pipeMod = (['pipe', 'global-pipe'] as const).find(mod => mods[mod])
       let convert: (v: any) => any
 
-      if (mods.flag) {
+      if (pipeMod) {
+        warnValueIgnored(dir)
+        convert = v => v
+      } else if (mods.flag) {
         if (exp) {
           logWarn(`<param> [${full}] flag default not allowed.`)
         }
@@ -197,8 +215,9 @@ const takeProps = (params: ComponentParams): PropDefs => {
       propDefs[kebab] = [
         camel,
         convert,
-        !!mods.reflect,
+        !!mods.reflect && !pipeMod,
         isJson ? v => JSON.stringify(v) ?? null : toAttrText,
+        pipeMod && {[pipeMod]: []},
       ]
     }
   }

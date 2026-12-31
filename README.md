@@ -525,7 +525,13 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 ### Piping
 
-A pipe sends messages to other parts of the page, including inside other components.  Declare it with `$name.pipe` in each component which uses it, before it is used.  The same name is the same pipe everywhere.
+A pipe sends messages to other parts of a component, or of the page.  Declare it before it is used.
+
+| Declared with | Who can use it |
+| ------------- | -------------- |
+| `$name.pipe` | the element and what is inside it, or the whole component on a top-level `<meta>` |
+| `<param $name.pipe>` | the component, and a pipe can be passed to it |
+| `<param $name.global-pipe>` | every component which declares the same name |
 
 ```html
 <meta $cart-pipe.pipe $log-pipe.pipe $count=0>
@@ -551,26 +557,40 @@ A pipe sends messages to other parts of the page, including inside other compone
 <meta |@log-pipe="lines">
 ```
 
-An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
+A pipe at the top level is also `this.$cartPipe` in a script, and `el.$cartPipe` on the element.
+
+An unnamed value sends the default store value, so a fetch result can be placed out-of-band.  Use a global pipe to reach other components.
 
 ```html
-<meta $cart-pipe.pipe>
+<param $cart-pipe.global-pipe>
 <meta *get="/cart.html" |cart-pipe>
 
 <cart-panel></cart-panel>
 
 <template *com="cart-panel">
-  <meta $cart-pipe.pipe>
+  <param $cart-pipe.global-pipe>
   <div |%%cart-pipe></div>
+</template>
+```
+
+Or pass a pipe to one component.  Without it, the component has a pipe of its own.
+
+```html
+<meta $cart-pipe.pipe>
+<cart-list ?messages="cartPipe"></cart-list>
+
+<template *com="cart-list">
+  <param $messages.pipe>
+  <div |%messages></div>
 </template>
 ```
 
 - Every listener gets each message once and in order, also when two messages are equal.
 - `|@name` with the path of an array, such as `lines` or `state.lines`, changes the array in place and updates what depends on it.  The variable can be replaced later.  While it is not an array, messages are skipped with a warning.
 - A promise is sent once it has resolved, and a `Response` is sent as its text.
-- `|name` does not send `undefined`, so nothing is sent before there is a value.
+- `undefined` is never sent, so nothing is sent before there is a value.
 - The variable holds the pipe and not its last message, so `%name` does not print the messages.
-- Any component can send to a pipe, so everything sent to a pipe which is printed with `|%%` must be trusted.
+- Any component can send to a global pipe, so everything sent to one which is printed with `|%%` must be trusted.
 - Use the `.once` modifier to only send, print or handle the first message.  A listener also takes a number, such as `|@name.once(3)`.  `|@` also takes `.debounce` and `.throttle`.
 
 #### How long a message is valid for

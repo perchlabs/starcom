@@ -13,7 +13,7 @@ import {
   removeBetween,
 } from '../../common.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
-import { trigger } from '../../store.ts'
+import { trigger, untracked } from '../../store.ts'
 import type { TimingMods } from '../timing.ts'
 import { withTiming } from '../timing.ts'
 import type { PipeMods } from '../pipe.ts'
@@ -34,18 +34,13 @@ type PipePrintMods = PipeMods & {
   prepend?: ModFlag
 }
 
-// `|name` sends the value of its expression to a pipe, or the default store value without one.  Nothing is sent while it
-// is `undefined`, such as before there is a result.
+// `|name` sends the value of its expression to a pipe, or the default store value without one.
 export const _pipeSend = {
   ops: '|',
   run: (ctx, _el, dir) => {
     const [exp, mods] = dir
-    const [pipe, limit] = findPipe(ctx, dir)
-    printEffect(ctx, exp || DEFAULT_KEY, mods, value => {
-      if (value !== undefined) {
-        pipe.send(value, limit)
-      }
-    })
+    const [getPipe, limit] = findPipe(ctx, dir)
+    printEffect(ctx, exp || DEFAULT_KEY, mods, value => untracked(getPipe).send(value, limit))
   },
 } satisfies PassiveDirective<PipeSendMods>
 
