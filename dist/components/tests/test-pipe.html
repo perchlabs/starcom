@@ -94,7 +94,7 @@
   <p class="fetch-effect"><meta *get="/content.html" *then ()="finished++"></p>
   <meta |@test-fetch="fetches = [...fetches, $msg]">
   <meta |@test-error="failures = [...failures, $msg]">
-  <p class="fetch-listen" *get="/content.html" |@test-fetch="0"></p>
+  <p class="fetch-listen" *get="/content.html" |@test-fetch="0" %%></p>
   <b class="done" |%test-done></b>
 
   <!-- Sent from code. -->
@@ -290,7 +290,7 @@
       ['.once with a number handles or prints that many messages', counted],
       ['|@ with the path of an array adds each message to it', listAdds],
       ['|@ adds to the current array of a variable which is replaced', listReplaced],
-      ['A fetch result is still printed when its element only handles messages', fetchListens],
+      ['A fetch result can be printed by an element which also handles messages', fetchListens],
       ['A pipe can replace a variable of the same name', clash],
       ['Messages are kept according to their sender', kept],
       ['.expire of a listener ignores older messages', limited],

@@ -7,9 +7,9 @@
 
   <p class="text"><i *get="/text" *then="text" %="`${typeof text} ${text}`"></i></p>
   <p class="twice"><i *get="/text" *then="text"><b %text></b> <b %%text></b></i></p>
-  <p class="html"><i *get="/text"></i></p>
+  <p class="html"><i *get="/text" %%></i> <b *get="/text">stays</b></p>
 
-  <p class="url"><i *get="http://a.test/text"></i> <i *get="https://a.test/text?a=1&b=2"></i></p>
+  <p class="url"><i *get="http://a.test/text" %%></i> <i *get="https://a.test/text?a=1&b=2" %%></i></p>
 
   <p class="json"><i *get.json="/data" *then="user"><b %="user.name"></b><b *each="n in user.list" %n></b></i></p>
   <p class="await"><i *await.json="$get('/data')" *then="user" %="user.name"></i></p>
@@ -25,6 +25,15 @@
     <i *get.json="/failed">pending</i>
     <i *catch="err"><b %="err.status"></b> <b %="err.json().then(({name}) => name)"></b></i>
   </p>
+
+  <p class="label"><i *get="/text" %="'label'"></i><i *catch>failed</i></p>
+  <p class="only-catch"><i *get="/failed" %%></i><i *catch="err" %="err.status"></i></p>
+
+  <section $="'outer'">
+    <p class="empty-pending"><i *get="/never" %>pending</i><i *then></i></p>
+    <p class="empty-named"><i *get="/text" *then="res" %>named</i></p>
+    <p class="empty-catch"><i *get="/failed"></i><i *catch="err" %>failed</i></p>
+  </section>
 
   <p class="slow"><i *get="slow">pending</i><i *then="text" %text></i></p>
 
@@ -78,7 +87,7 @@
 
       check('*then gets the text of a response', has('text', 'string <u>hi</u>'))
       check('It can be printed more than once', has('twice', '<u>hi</u> hi'))
-      check('Without a *then it is printed as HTML', has('html', 'hi'))
+      check('Without a *then the element has the response, and only prints it with %%', has('html', 'hi stays'))
 
       check('A full URL needs no quotes', has('url', 'one two'))
 
@@ -90,6 +99,12 @@
 
       check('*catch gets the response, which can be printed', has('error', `409 ${DATA}`))
       check('It can also be read in an expression', has('error-json', '409 Ann'))
+
+      check('Without a *then the element also stays when there is a *catch', has('label', 'label'))
+      check('A *catch without a *then replaces it', has('only-catch', '409'))
+
+      check('Without a result the default store value is empty, and not the one around it',
+        has('empty-pending', 'pending'), has('empty-named', 'named'), has('empty-catch', 'failed'))
 
       check('% prints the text of a promise with a response', has('print', '<u>hi</u>'))
       check('A fetch with .json sends its data to a pipe', has('pipe-data', 'Ann'))

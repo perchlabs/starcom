@@ -30,14 +30,6 @@ This document tracks candidate work. Items are not commitments until prioritized
     <a ?href.get="`/users/${id}`" |main>User</a>
     ```
 
-  - **Start a fetch directive with an event**, with `+on`.  The element shows until the event, and `*then` and `*catch` work as they do now.
-
-    ```html
-    <button *get="/part" +on="click">Load</button>
-    <div *then="res" %%res></div>
-    <div *catch="err">Failed: <meta %="err.status"></div>
-    ```
-
   - **Give an event to a fetch helper**, such as `$post`, which then sends the data of its form.
 
     ```html
@@ -50,7 +42,6 @@ This document tracks candidate work. Items are not commitments until prioritized
   - Where the result of an event goes without a `|name`.  HTMX puts it inside the element.
   - How the error of an event is handled, such as with another event on the element.
   - How to show that an event is loading, such as with `aria-busy` on the element.
-  - How the element of a `+on` can stay after the result is shown, such as with `.keep`.
 - Allow for multiple events to be assigned to single handler `@[click,hover]="handler"`
 
 ## Later
@@ -67,6 +58,7 @@ This document tracks candidate work. Items are not commitments until prioritized
 - Replace the receivers with message pipes, which are described under "Piping" in the [README](../README.md#piping).
 - Fetch settings which are passed down, such as `+headers` and `+cache`, and helpers such as `$post`, which are described under "Fetch Settings" in the [README](../README.md#fetch-settings).
 - Give the data of a JSON response with `.json`, such as `*get.json="/users"`.
+- Start a fetch or an `*await` with an event, such as `*@click *get="/part"`, and keep the element after an error with `*catch.keep`, which are described under "Start with an Event" in the [README](../README.md#start-with-an-event).
 - Allow every directive on a `<meta>`, and handle events of the window with `.window`.
 
 ## Candidate item template

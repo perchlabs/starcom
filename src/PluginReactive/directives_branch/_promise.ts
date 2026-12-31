@@ -5,18 +5,23 @@ import type {
 import {
   DEFAULT_KEY,
 } from '../reference.ts'
-import { DIR_EXP, DIR_OP, DIR_FULL } from '../../reference.ts'
+import { DIR_EXP, DIR_MODS, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
 import type { DataRecord, ModFlag } from '../../reference.ts'
 import type { BranchDirective } from '../directive_handlers.ts'
-import { consumeDirectives } from '../directive_handlers.ts'
+import { consumeDirectives, runDirective } from '../directive_handlers.ts'
+import { _effect } from '../directives/_effect.ts'
+import { listenEvent } from '../directives/_event.ts'
+import { _pipeSend } from '../directives/_pipe.ts'
+import { _variable } from '../directives/_variable.ts'
 import { readContent } from '../io.ts'
+import { untracked } from '../../store.ts'
 import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
+  isMetaElement,
   isString,
   prefixRegExp,
   removeAttr,
-  setAttr,
   isPromisePending,
   attempt,
   logError,
@@ -25,6 +30,7 @@ import {
   getDirectives,
   isDirectiveUrl,
   pullDir,
+  warnValueIgnored,
 } from '../../directive.ts'
 
 // What `*then` gets for a response, instead of its text.
@@ -49,6 +55,8 @@ const enum Block {
 type BlockSpec = [
   el: Element,
   exp: string,
+  // Shown after the block on display instead of replacing it, for `*catch.keep`.
+  isKept?: boolean,
 ]
 // Indexed by `Block`.
 type BlockSpecs = [pending: BlockSpec, then?: BlockSpec, catch_?: BlockSpec]
@@ -61,8 +69,19 @@ const blockFilters = {
 
 const rePromise = prefixRegExp(promiseOps)
 
-// Everything which prints or sends the result.  `|@name` does neither, because it handles messages.
-const rePrint = /^(%|\|(?!@))/
+// `*@name` waits for an event before the promise directive of its element starts.  Without a name it is invalid.
+const reTrigger = /^\*@[a-z]/
+// What a trigger does with each response, which is `()` and `|name`.  Its other directives run when it is shown.
+const reAction = /^(\(|\|[a-z])/
+// The variables of a trigger, which its actions can use too.
+const reVariable = /^\$(?!--)/
+
+// Take the directives which match from an element, so that they do not run when it is mounted.
+const pullDirs = (el: Element, reFilter: RegExp) => {
+  const dirs = getDirectives(el, reFilter)
+  dirs.forEach(dir => removeAttr(el, dir[DIR_FULL]))
+  return dirs
+}
 
 export const _promise = {
   ops: promiseOps,
@@ -80,11 +99,14 @@ export const _promise = {
     const method = op !== OP_AWAIT && op.slice(1).toUpperCase()
 
     // Remove promise initiators.
-    getDirectives(el, rePromise).forEach(promiseDir => removeAttr(el, promiseDir[DIR_FULL]))
+    pullDirs(el, rePromise)
+    const triggers = pullDirs(el, reTrigger)
+    const isTrigger = !!triggers.length
     const blocks: BlockSpecs = [[el, exp]]
 
-    // The fetch settings on the element are for its own request, and for the content of every block.
-    const ctxOuter = ctxParent.scope()
+    // The fetch settings on the element are for its own request, and for the content of every block.  The default store
+    // value is the result, so it is empty in a block without one, instead of the value from around it.
+    const ctxOuter = ctxParent.scope({[DEFAULT_KEY]: undefined})
     consumeDirectives(ctxOuter, el, _setting)
     ctxOuter.label = dir[DIR_FULL]
 
@@ -100,7 +122,7 @@ export const _promise = {
         } else {
           const blockDir = pullDir(nextEl, blockFilters[key])
           if (blockDir) {
-            block = blocks[key] = [nextEl, blockDir[DIR_EXP]]
+            block = blocks[key] = [nextEl, blockDir[DIR_EXP], !!blockDir[DIR_MODS].keep]
           }
           if (block || alwaysAdvance) {
             nextEl = nextWalkable(nextEl)
@@ -120,16 +142,16 @@ export const _promise = {
     const anchor = swapForAnchor(el)
     blocks.forEach(spec => spec?.[0].remove())
 
-    if (method && !blocks[Block.Then] && !blocks[Block.Catch]) {
-      blocks[Block.Then] = [el, '']
-      // A result which is sent to a pipe is printed by the listeners instead.  (The response body can only be read once.)
-      if (!getDirectives(el, rePrint).length) {
-        setAttr(el, '%%', '')
-      }
+    // Without a `*then` the element of a fetch or a trigger gets the result itself, as its default store value.
+    if (method || isTrigger) {
+      blocks[Block.Then] ??= [el, '']
     }
-    const hasSeparatePendingBlock = el !== blocks[Block.Then]?.[0] && el !== blocks[Block.Catch]?.[0]
+    const hasSeparatePendingBlock = !isTrigger && el !== blocks[Block.Then]?.[0] && el !== blocks[Block.Catch]?.[0]
 
     let controller: AbortController | undefined
+
+    // An error which is shown after the block on display.
+    let ctxKept: Context | undefined
 
     // Remove the block on display.
     const clear = () => {
@@ -139,33 +161,48 @@ export const _promise = {
 
     // Replace the block on display with `key`'s block, if there is one.
     const show = (key: Block, value?: unknown) => {
-      clear()
-      if (blocks[key]) {
-        const [blockEl, name] = blocks[key]
+      const [blockEl, name, isKept] = blocks[key] ?? []
+      if (!isKept) {
+        clear()
+      }
+      if (blockEl) {
         const data: DataRecord = {}
         if (key !== Block.Pending) {
           data[name || DEFAULT_KEY] = value
         }
         attempt(
-          () => ctx = ctxOuter.scope(data).mount(anchor, blockEl),
+          () => {
+            const ctxBlock = ctxOuter.scope(data).mount(anchor, blockEl)
+            if (isKept) {
+              ctxKept = ctxBlock
+            } else {
+              ctx = ctxBlock
+            }
+          },
           op,
         )
       }
     }
 
+    // What a trigger does with a result, instead of showing a block.
+    let onTriggered: ((value: unknown) => void) | undefined
+
     // Each run aborts the previous one.  The abort cancels an in-flight fetch, and a run whose signal
     // was aborted never shows a block, so a slower, older result cannot replace a newer one.
     ctxOuter.onTeardown(() => controller?.abort())
 
-    ctxOuter.effect(async () => {
+    const start = async () => {
       controller?.abort()
+      ctxKept?.teardown()
       const {signal} = controller = new AbortController
 
       try {
         const source = method && isDirectiveUrl(exp) ? exp : ctxOuter.eval(exp)
         if (source == null) {
-          // There is nothing to wait for yet, or not anymore.
-          clear()
+          // There is nothing to wait for yet, or not anymore.  A trigger stays, so that it can be used later.
+          if (!isTrigger) {
+            clear()
+          }
         } else {
           let promise: Promise<unknown>
           if (method) {
@@ -190,17 +227,63 @@ export const _promise = {
               return err
             })
           if (!signal.aborted) {
+            const isError = key === Block.Catch
+            const blockEl = blocks[key]?.[0]
             // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
-            if (key === Block.Catch && !blocks[key]) {
+            if (isError && !blockEl) {
               logError(`[${op}] `, value)
             }
-            show(key, value)
+            if (!isError) {
+              onTriggered?.(value)
+            }
+            // A trigger stays when no other element takes its place.
+            if (!isTrigger || blockEl && blockEl !== el) {
+              show(key, value)
+            }
           }
         }
       } catch (err) {
         logError(err)
       }
-    })
+    }
+
+    if (isTrigger) {
+      const actions = pullDirs(el, reAction)
+      const [thenEl, name] = blocks[Block.Then]!
+      const key = name || DEFAULT_KEY
+      const ctxVars = ctxOuter.scope()
+      pullDirs(el, reVariable).forEach(varDir => runDirective(ctxVars, el, varDir, _variable.prepare))
+
+      // The trigger shows before there is a result.
+      const ctxTrigger = ctx = ctxVars.scope(thenEl === el ? {[key]: undefined} : {})
+      ctxTrigger.mount(anchor, el)
+      // A `<meta>` is not in the page, and has the events of its container.
+      const target = isMetaElement(el) ? el : ctxTrigger.start.nextElementSibling!
+
+      let ctxActions: Context | undefined
+      onTriggered = value => {
+        if (thenEl === el) {
+          ctxTrigger.data[key] = value
+        }
+        // A new scope runs them for every result, also for one which is equal to the last.
+        ctxActions?.teardown()
+        const ctxNew = ctxActions = ctxVars.scope({[key]: value})
+        actions.forEach(action => runDirective(
+          ctxNew,
+          target,
+          action,
+          action[DIR_OP] === _effect.ops ? _effect.run : _pipeSend.run,
+        ))
+      }
+
+      triggers.forEach(trigger => {
+        ctxTrigger.label = trigger[DIR_FULL]
+        warnValueIgnored(trigger)
+        attempt(() => listenEvent(ctxTrigger, target, trigger, () => untracked(start)), trigger[DIR_FULL])
+      })
+    } else {
+      ctxOuter.effect(start)
+    }
 
     return nextEl
   },

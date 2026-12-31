@@ -1,0 +1,201 @@
+<!--
+  `*@name` starts the fetch or `*await` of its element with an event.  The element stays, unless a `*then` or `*catch` on
+  the next element replaces it.
+-->
+<template *com="test-trigger-parts">
+  <meta $test-trigger.pipe $got="[]" $log="[]" $id=1 $on=false $none $count=0>
+  <meta |@test-trigger="got">
+
+  <section $="'outer'">
+    <p class="stay"><button *@click *get="`/stay/${id}`" %%>Load </button></p>
+  </section>
+  <p class="pipe"><button *@click *get="/pipe" |test-trigger>Load</button></p>
+  <p class="act"><button *@click *post.json="/data" *then="res" $x="'x'" ()="log.push(x + res.count)" %="res?.count"></button></p>
+  <p class="replace"><button *@click *get="/part" ()="log.push('replaced')">Load</button><i *then="res" %res></i><i *catch>failed</i></p>
+  <p class="catch"><button *@click *get="/failed">Load</button><i *catch="err" %="err.status"></i></p>
+  <p class="keep"><button *@click *get="on ? '/part' : '/failed'">Load</button><i *then="res" %res></i><i *catch.keep="err" %="err.status"></i></p>
+  <p class="log"><button *@click *get="/failed" ()="log.push('never')">Load</button></p>
+  <p class="await"><button *@click *await="Promise.resolve(++count)" %>Count </button></p>
+  <p class="none"><button *@click *get="none">Load</button></p>
+  <p class="once"><button *@click.once *get="/once">Load</button></p>
+  <p class="several"><button *@click *@test-event.debounce(5) *get="/several">Load</button></p>
+  <p class="slow"><button *@click *get="id === 1 ? '/slow' : '/fast'" %></button></p>
+  <p class="if"><button *if="on" *@click *get="/if" %>If </button></p>
+  <p class="each"><button *each="n in [1, 2]" *@click *get="`/each/${n}`" %n></button></p>
+  <p class="meta"><button>Load</button><meta *@click *get="/meta" %></p>
+  <form class="form"><input value="a"><meta *@submit.prevent *post="/form" +body="'sent'"></form>
+  <p class="value"><button *@click="count++" *get="/value">Load</button></p>
+  <p class="alone"><button *@click>Load</button></p>
+</template>
+
+<!-- `.keep` without an event. -->
+<template *com="test-trigger-keep">
+  <meta $url="'/one'">
+  <p><b *get="url" %></b><i *catch.keep="err" %="err.status"></i></p>
+</template>
+
+<div class="place" hidden></div>
+
+<h4>Try it</h4>
+<button *@click *get="/content.html" %%>Load </button>
+<p>
+  <button *@click *get="/does-not-exist">Fail</button>
+  <span *catch.keep="err">Failed: <meta %="err.status"></span>
+</p>
+
+<script>
+  const wait = (ms = 50) => new Promise(resolve => setTimeout(resolve, ms))
+
+  export async function run() {
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+
+    // The requests are not sent, because the server only has files.
+    const {fetch} = window
+    const {error, warn} = console
+    let requests = []
+    let logs = []
+    let finishSlow
+    window.fetch = async (url, {method, body}) => {
+      requests.push(`${method} ${url}${body ? ` ${body}` : ''}`)
+      if (url === '/slow') {
+        await new Promise(resolve => finishSlow = resolve)
+      }
+      return new Response(url === '/data' ? '{"count":7}' : url, {status: url === '/failed' ? 409 : 200})
+    }
+    console.error = console.warn = (...args) => logs.push(args.join(' '))
+    const el = document.createElement('test-trigger-parts')
+    const keep = document.createElement('test-trigger-keep')
+    try {
+      const place = this.$querySelector('.place')
+      place.append(el)
+      await wait()
+      const text = name => el.$querySelector(`.${name}`).textContent.trim()
+      const button = name => el.$querySelector(`.${name} button`)
+      const click = async name => {
+        requests = []
+        button(name).click()
+        await wait()
+        return requests.join()
+      }
+
+      check('Nothing starts before the event', !requests.length, !el.$got.length, !el.$log.length)
+      check('The element shows, without a result', text('stay') === 'Load', text('replace') === 'Load', text('act') === '')
+      check('A value is ignored, and *@ needs something to start', logs.length === 2,
+        logs.some(log => log.includes('[*@click] value ignored')), logs.some(log => log.includes("Invalid directive '*@click'")))
+      logs = []
+
+      const stay = button('stay')
+      check('The event starts the fetch', await click('stay') === 'GET /stay/1', text('stay') === 'Load /stay/1')
+      requests = []
+      el.$id = 2
+      await wait()
+      check('A change of a variable does not', !requests.length)
+      check('The next event uses it, and the element is the same', await click('stay') === 'GET /stay/2',
+        text('stay') === 'Load /stay/2', stay === button('stay'))
+
+      await click('pipe')
+      await click('pipe')
+      check('Every response is sent to a pipe, also an equal one', el.$got.join() === '/pipe,/pipe')
+      await click('act')
+      await click('act')
+      check('() runs for every response, with its name and the variables of the element', el.$log.join() === 'x7,x7')
+      check('The element prints it', text('act') === '7')
+
+      el.$log.length = 0
+      await click('replace')
+      check('A *then on the next element replaces it, and () runs', text('replace') === '/part', el.$log.join() === 'replaced')
+      await click('catch')
+      check('A *catch replaces it', text('catch') === '409')
+
+      await click('keep')
+      check('With .keep the error shows after it', text('keep') === 'Load409')
+      await click('keep')
+      check('A new error replaces the last one', text('keep') === 'Load409')
+      el.$on = true
+      await click('keep')
+      check('It can be tried again', text('keep') === '/part')
+
+      check('No errors until now', !logs.length)
+      await click('log')
+      check('Without a *catch an error is logged, and the element stays', logs.length === 1, text('log') === 'Load',
+        el.$log.join() === 'replaced')
+      logs = []
+
+      await click('await')
+      await click('await')
+      check('*await starts again with every event', text('await') === 'Count 2')
+      check('Without a URL nothing starts, and the element stays', await click('none') === '', text('none') === 'Load')
+      check('Modifiers can be used', await click('once') === 'GET /once', await click('once') === '')
+      const first = await click('several')
+      requests = []
+      button('several').dispatchEvent(new Event('test-event'))
+      button('several').dispatchEvent(new Event('test-event'))
+      await wait()
+      check('An element can have several events', first === 'GET /several', requests.join() === 'GET /several')
+
+      el.$id = 1
+      await click('slow')
+      el.$id = 2
+      await click('slow')
+      finishSlow()
+      await wait()
+      check('A newer request replaces an older one', text('slow') === '/fast')
+
+      await click('if')
+      const shown = text('if')
+      el.$on = false
+      await wait()
+      const hidden = text('if')
+      el.$on = true
+      await wait()
+      check('*if comes first, and starts over', shown === 'If /if', hidden === '', text('if') === 'If')
+      requests = []
+      el.$querySelectorAll('.each button')[1].click()
+      await wait()
+      check('*each comes first', requests.join() === 'GET /each/2', text('each') === '12')
+
+      check('A <meta> has the events of its container', await click('meta') === 'GET /meta', text('meta') === 'Load/meta')
+      requests = []
+      const form = el.$querySelector('.form')
+      const submit = new Event('submit', {cancelable: true})
+      form.dispatchEvent(submit)
+      await wait()
+      check('Such as of a form, with the settings', requests.join() === 'POST /form sent', submit.defaultPrevented)
+
+      el.remove()
+      await wait()
+      place.append(el)
+      await wait()
+      check('It works once after the component is put back', await click('pipe') === 'GET /pipe')
+      check('No other errors', !logs.length)
+
+      place.append(keep)
+      await wait()
+      const keepText = () => keep.$querySelector('p').textContent
+      const one = keepText()
+      keep.$url = '/failed'
+      await wait()
+      const failed = keepText()
+      keep.$url = '/two'
+      await wait()
+      check('.keep also works without an event', one === '/one', failed === '/one409', keepText() === '/two')
+    } finally {
+      window.fetch = fetch
+      console.error = error
+      console.warn = warn
+      el.remove()
+      keep.remove()
+    }
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

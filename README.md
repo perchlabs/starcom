@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `23.4k` minified
-- `11.2k` gzipped
+- `24.0k` minified
+- `11.5k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -716,6 +716,48 @@ A response with an error status (any status outside 200-299) goes to `*catch` wi
 
 A response can only be read once, so print `err` once, or read it yourself, such as the data of a JSON error with `%="err.json().then(data => data.message)"`.
 
+#### Start with an Event
+
+Use `*@` with the name of an event to start a fetch or an `*await` when it happens.  The element stays, and can be used again.
+
+```html
+<meta $main-pipe.pipe $likes=0 $id=1>
+
+<button *@click *get="`/users/${id}`" |main-pipe>User</button>
+<button *@click *post.json="/like" *then="res" ()="likes = res.count">Like</button>
+<main |%%main-pipe></main>
+```
+
+A `*then` or `*catch` on the next element replaces it.  Use `*catch.keep` to show the error after it instead, so that it can be tried again.
+
+```html
+<button *@click *get="/part">Load</button>
+<div *then="res" %%res></div>
+<div *catch.keep="err">Failed, try again</div>
+```
+
+`*@` is a short form.  The second example does the same with a variable, except that its button is already gone while loading.
+
+```html
+<!-- Short -->
+<button *@click *get="/part">Load</button>
+<div *then="res" %%res></div>
+<div *catch="err">Failed: <meta %="err.status"></div>
+
+<!-- Long -->
+<meta $started=false>
+<button *if="!started" @click="started = true">Load</button>
+<template *else>
+  <meta *get="/part">
+  <div *then="res" %%res></div>
+  <div *catch="err">Failed: <meta %="err.status"></div>
+</template>
+```
+
+- `()` and `|name` on the element run for every response.  Its other directives run at once, so use `%="res?.count"` for a value which is not there yet.
+- Only the event starts a request, and not a variable which changes.  A new request replaces the one before it.
+- It takes the modifiers of an [event](#event-handler), such as `*@submit.prevent` or `*@input.debounce(300)`, and an element can have several events.
+
 #### Fetch Helpers
 
 An event can also make the request itself, such as to send a form.  Use `$get`, `$query`, `$post`, `$put`, `$patch` and `$delete`, or `this.$post` in a script.  They give a promise, and an error status goes to `*catch` as above.
@@ -762,11 +804,11 @@ Use `+` with the name of an option, such as `+headers`, `+cache`, `+credentials`
 <meta $token="'abc'">
 <meta +headers="{Authorization: token}" +cache="'no-store'">
 
-<div *get="'/messages'"></div>
+<div *get="'/messages'" %%></div>
 
 <section +cache="'default'">
   <!-- Only for this request, and the content which it shows -->
-  <div *get="'/news'" +headers="{Accept: 'text/html'}"></div>
+  <div *get="'/news'" +headers="{Accept: 'text/html'}" %%></div>
   <button @click="$post('/seen', null, {keepalive: true})">Seen</button>
 </section>
 ```
@@ -793,13 +835,13 @@ Promise directives on a `<meta>` are useful to send a result to a [pipe](#piping
 <meta *catch="err" |error-pipe="err.status">
 
 <!-- Print the response in this place -->
-<meta *get="/content.html">
+<meta *get="/content.html" %%>
 ```
 
-A fetch without a `*then`, a `*catch`, or a directive which prints or pipes, prints its response as raw HTML.  Add an empty `*then` to prevent that.
+A fetch without a `*then` shows its own element once the response is there.  The response is only printed where a directive such as `%%` does so, which prints nothing until then.
 
 ```html
-<meta *post="/log" *then ()="console.log('logged')">
+<meta *post="/log" ()="console.log('logged')">
 ```
 
 #### Dynamic Component Creation

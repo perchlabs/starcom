@@ -19,8 +19,8 @@
   <p class="else"><meta *if="step === 1" %="'one'"><meta *else-if="step === 2" %="'two'"><meta *else %="'other'"></p>
   <p class="mixed"><meta *if="on" %="'yes'"><b *else>no</b></p>
   <p class="nothing"><meta *if="on" |test-meta="'sent'" ()="track"></p>
-  <p class="fetch"><meta *if="on" *get="/content.html"></p>
-  <p class="fetch-print">1<meta *get="/content.html">2</p>
+  <p class="fetch"><meta *if="on" *get="/content.html" %%></p>
+  <p class="fetch-print">1<meta *get="/content.html" %%>2</p>
   <p class="scope"><meta *if="on" $inner=5 %inner><b %="typeof inner"></b></p>
   <p class="each"><meta *each="n in list" %="`${n};`"></p>
   <p class="key"><meta *each="n in list" +key="n" %="`${n};`"></p>
