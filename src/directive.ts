@@ -31,6 +31,12 @@ export const pullDir = (el: Element, reFilter: RegExp) => {
 // The symbols which an op is made of.  An attribute which starts with one is a directive.
 const SYMBOL = '[$%()*+?@|-]'
 export const reDirective = new RegExp('^' + SYMBOL)
+// The directives which do something with a value instead of showing it, which are `()` and `|name`.
+export const reAction = /^(\(|\|[a-z])/
+// The directives which declare a variable, except the ones which are also a CSS property, such as `$--name`.
+export const reVariable = /^\$(?!--)/
+// The value of a directive which only takes the name of a variable, such as `*then="res"`.  It can be empty.
+export const reNameExp = /^[\w$]*$/
 
 // Regex source for a kebab-case name.
 const KEBAB = '[a-z0-9]+(-[a-z0-9]+)*'

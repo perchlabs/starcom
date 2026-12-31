@@ -10,11 +10,16 @@
     <p class="stay"><button *@click *get="`/stay/${id}`" %%>Load </button></p>
   </section>
   <p class="pipe"><button *@click *get="/pipe" |test-trigger>Load</button></p>
+  <p class="named"><button *@click *get="/pipe" *then="res" |test-trigger>Load</button></p>
+  <meta $later>
+  <meta |test-trigger>
+  <meta |test-trigger="later">
   <p class="act"><button *@click *post.json="/data" *then="res" $x="'x'" ()="log.push(x + res.count)" %="res?.count"></button></p>
   <p class="replace"><button *@click *get="/part" ()="log.push('replaced')">Load</button><i *then="res" %res></i><i *catch>failed</i></p>
   <p class="catch"><button *@click *get="/failed">Load</button><i *catch="err" %="err.status"></i></p>
   <p class="keep"><button *@click *get="on ? '/part' : '/failed'">Load</button><i *then="res" %res></i><i *catch.keep="err" %="err.status"></i></p>
   <p class="log"><button *@click *get="/failed" ()="log.push('never')">Load</button></p>
+  <p class="own-catch"><button *@click *get="/failed" *catch="err">Load</button></p>
   <p class="await"><button *@click *await="Promise.resolve(++count)" %>Count </button></p>
   <p class="none"><button *@click *get="none">Load</button></p>
   <p class="once"><button *@click.once *get="/once">Load</button></p>
@@ -25,6 +30,7 @@
   <p class="meta"><button>Load</button><meta *@click *get="/meta" %></p>
   <form class="form"><input value="a"><meta *@submit.prevent *post="/form" +body="'sent'"></form>
   <p class="value"><button *@click="count++" *get="/value">Load</button></p>
+  <p class="function"><b *await="Promise.resolve(1)"></b><i *then="res => count = res"></i></p>
   <p class="alone"><button *@click>Load</button></p>
 </template>
 
@@ -81,8 +87,9 @@
 
       check('Nothing starts before the event', !requests.length, !el.$got.length, !el.$log.length)
       check('The element shows, without a result', text('stay') === 'Load', text('replace') === 'Load', text('act') === '')
-      check('A value is ignored, and *@ needs something to start', logs.length === 2,
+      check('A value is ignored, and *@ needs something to start', logs.length === 3,
         logs.some(log => log.includes('[*@click] value ignored')), logs.some(log => log.includes("Invalid directive '*@click'")))
+      check('A *then only takes a name', logs.some(log => log.includes('[*then] not a name: res => count = res')))
       logs = []
 
       const stay = button('stay')
@@ -97,6 +104,15 @@
       await click('pipe')
       await click('pipe')
       check('Every response is sent to a pipe, also an equal one', el.$got.join() === '/pipe,/pipe')
+      await click('named')
+      check('With a name the default store value is empty, and is not sent', el.$got.length === 2)
+      el.$later = 'now'
+      await wait()
+      el.$later = undefined
+      await wait()
+      el.$later = null
+      await wait()
+      check('undefined is never sent, but null is', el.$got.length === 4, el.$got[2] === 'now', el.$got[3] === null)
       await click('act')
       await click('act')
       check('() runs for every response, with its name and the variables of the element', el.$log.join() === 'x7,x7')
@@ -120,6 +136,9 @@
       await click('log')
       check('Without a *catch an error is logged, and the element stays', logs.length === 1, text('log') === 'Load',
         el.$log.join() === 'replaced')
+      logs = []
+      await click('own-catch')
+      check('Also with a *catch on the element itself', logs.length === 1, text('own-catch') === 'Load')
       logs = []
 
       await click('await')

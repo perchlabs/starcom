@@ -34,13 +34,18 @@ type PipePrintMods = PipeMods & {
   prepend?: ModFlag
 }
 
-// `|name` sends the value of its expression to a pipe, or the default store value without one.
+// `|name` sends the value of its expression to a pipe, or the default store value without one.  Nothing is sent while it
+// is `undefined`, such as before there is a result.
 export const _pipeSend = {
   ops: '|',
   run: (ctx, _el, dir) => {
     const [exp, mods] = dir
     const [pipe, limit] = findPipe(ctx, dir)
-    printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
+    printEffect(ctx, exp || DEFAULT_KEY, mods, value => {
+      if (value !== undefined) {
+        pipe.send(value, limit)
+      }
+    })
   },
 } satisfies PassiveDirective<PipeSendMods>
 

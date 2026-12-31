@@ -25,11 +25,15 @@ import {
   isPromisePending,
   attempt,
   logError,
+  logWarn,
 } from '../../common.ts'
 import {
   getDirectives,
   isDirectiveUrl,
   pullDir,
+  reAction,
+  reNameExp,
+  reVariable,
   warnValueIgnored,
 } from '../../directive.ts'
 
@@ -71,10 +75,6 @@ const rePromise = prefixRegExp(promiseOps)
 
 // `*@name` waits for an event before the promise directive of its element starts.  Without a name it is invalid.
 const reTrigger = /^\*@[a-z]/
-// What a trigger does with each response, which is `()` and `|name`.  Its other directives run when it is shown.
-const reAction = /^(\(|\|[a-z])/
-// The variables of a trigger, which its actions can use too.
-const reVariable = /^\$(?!--)/
 
 // Take the directives which match from an element, so that they do not run when it is mounted.
 const pullDirs = (el: Element, reFilter: RegExp) => {
@@ -122,7 +122,11 @@ export const _promise = {
         } else {
           const blockDir = pullDir(nextEl, blockFilters[key])
           if (blockDir) {
-            block = blocks[key] = [nextEl, blockDir[DIR_EXP], !!blockDir[DIR_MODS].keep]
+            const name = blockDir[DIR_EXP]
+            if (!reNameExp.test(name)) {
+              logWarn(`[${blockDir[DIR_FULL]}] not a name: ${name}`)
+            }
+            block = blocks[key] = [nextEl, name, !!blockDir[DIR_MODS].keep]
           }
           if (block || alwaysAdvance) {
             nextEl = nextWalkable(nextEl)
@@ -228,7 +232,9 @@ export const _promise = {
             })
           if (!signal.aborted) {
             const isError = key === Block.Catch
-            const blockEl = blocks[key]?.[0]
+            const found = blocks[key]?.[0]
+            // A trigger stays when no other element takes its place.
+            const blockEl = isTrigger && found === el ? undefined : found
             // Without a `*catch` block nothing is shown, so report the error instead of hiding it.
             if (isError && !blockEl) {
               logError(`[${op}] `, value)
@@ -236,8 +242,7 @@ export const _promise = {
             if (!isError) {
               onTriggered?.(value)
             }
-            // A trigger stays when no other element takes its place.
-            if (!isTrigger || blockEl && blockEl !== el) {
+            if (!isTrigger || blockEl) {
               show(key, value)
             }
           }
@@ -248,10 +253,12 @@ export const _promise = {
     }
 
     if (isTrigger) {
+      // These run for each result.  The other directives run when the trigger is shown.
       const actions = pullDirs(el, reAction)
       const [thenEl, name] = blocks[Block.Then]!
       const key = name || DEFAULT_KEY
       const ctxVars = ctxOuter.scope()
+      // The actions can use the variables of the trigger too.
       pullDirs(el, reVariable).forEach(varDir => runDirective(ctxVars, el, varDir, _variable.prepare))
 
       // The trigger shows before there is a result.
