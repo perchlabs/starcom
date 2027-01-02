@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run every check of the Test route in headless browsers.  Ends with status 1 if one fails.
 
-  .claude/tools/run-tests.py                      the current dist/starcom.js, in Firefox and Chromium
+  .claude/tools/run-tests.py                      the current www/starcom.js, in Firefox and Chromium
   .claude/tools/run-tests.py --browser firefox
   .claude/tools/run-tests.py --build dev          the bundle of a git revision, or of a file
 
@@ -12,7 +12,7 @@ import concurrent.futures
 import sys
 
 sys.dont_write_bytecode = True
-from browser import BROWSERS, DIST, PRELUDE, read_build, run_page
+from browser import BROWSERS, WWW, PRELUDE, read_build, run_page
 
 ROUTE = '/components/routes/route-test.html'
 
@@ -39,7 +39,7 @@ def route_part(part, parts):
     """The Test route with only some of its tests."""
     lines = []
     index = 0
-    for line in (DIST / ROUTE[1:]).read_text().splitlines():
+    for line in (WWW / ROUTE[1:]).read_text().splitlines():
         if '<source src="test-' in line:
             index += 1
             if index % parts != part:
@@ -51,13 +51,13 @@ def route_part(part, parts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--browser', choices=BROWSERS, action='append', help='default: all of them')
-    parser.add_argument('--build', help='a file or a git revision, default: dist/starcom.js')
+    parser.add_argument('--build', help='a file or a git revision, default: www/starcom.js')
     parser.add_argument('--parts', type=int, default=2, help='parts per browser (default: 2)')
     parser.add_argument('--logs', action='store_true', help='also show warnings and errors of the page')
     args = parser.parse_args()
 
     build = read_build(args.build)
-    index = (DIST / 'index.html').read_text().replace('<head>', '<head><meta charset="utf-8">' + PRELUDE + DRIVER, 1)
+    index = (WWW / 'index.html').read_text().replace('<head>', '<head><meta charset="utf-8">' + PRELUDE + DRIVER, 1)
     expected = route_part(0, 1)[1]
     ok = True
 

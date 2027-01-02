@@ -70,18 +70,18 @@ Nothing is open.
 
 ## Testing
 
-The tests are the components in [dist/components/tests/](../dist/components/tests/).  Run them on the Test route, or all at once in headless Firefox and Chromium with [run-tests.py](../.claude/tools/run-tests.py), after `./build.sh`.
+The tests are the components in [www/components/tests/](../www/components/tests/).  Run them on the Test route, or all at once in headless Firefox and Chromium with [run-tests.py](../.claude/tools/run-tests.py), after `./build.sh`.
 
 - Add a check for each fix, and see that it fails on the previous build: `run-tests.py --build <revision>`.
 - `run-tests.py` does not fail when something unexpected is logged.  Use `--logs` to see the messages.
-- To check a message, replace `console.warn` and `console.error` while the test runs, as [test-invalid.html](../dist/components/tests/test-invalid.html) does.
+- To check a message, replace `console.warn` and `console.error` while the test runs, as [test-invalid.html](../www/components/tests/test-invalid.html) does.
 
 For anything else, use small HTML pages in a headless browser:
 
 - Use a new Firefox profile for each run, and delete it afterwards.  Profiles are large, and `/tmp` may be held in memory.
 - Many small pages can run at once as iframes of one page, which is much faster than starting Firefox for each.
 - Shadow roots are closed by default.  To inspect one, wrap `Element.prototype.attachShadow` before Starcom loads, as [browser.py](../.claude/tools/browser.py) does.
-- `./build.sh --dev` serves the bundle from memory and does not write `dist/starcom.js`.  Run `./build.sh` before measuring, testing or committing the bundle.
+- `./build.sh --dev` serves the bundle from memory and does not write `www/starcom.js`.  Run `./build.sh` before measuring, testing or committing the bundle.
 - `gzip` stores the file name, so compare gzip sizes of files with the same name.
 
 ## Finished
@@ -108,8 +108,8 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B15** | Component names with a digit in the first part fail | `758ddec` |
 | **B16** | A lower-case `<!doctype>` page is registered as a component | `e40344f` |
 | **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
-| **B18** | Some paths in a style were relative to the component and others to the page.  Now `~/` is the folder of the component, and any other path is relative to the page. | – |
-| **B19** | Text in a style or script which looks like an import is changed.  In a script this can still happen, such as in `'from "/a"'`. | – |
+| **B18** | Some paths in a style were relative to the component and others to the page.  Now `~/` is the folder of the component, and any other path is relative to the page. | `f3a9294` |
+| **B19** | Text in a style or script which looks like an import is changed.  In a script this can still happen, such as in `'from "/a"'`. | `f3a9294` |
 | **B20** | `?style` changes the name of a CSS variable with capitals | `17fa9b7` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
@@ -119,7 +119,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
 | **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | `da81f29` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
-| **I3** | Resolve `import('~/x.js')` and `import('./x.js')` in components, also with a variable such as `` import(`~/${name}.js`) ``.  A `/` or `./` path which is only in a variable needs `import(import.meta.resolve(path))`. | – |
+| **I3** | Resolve `import('~/x.js')` and `import('./x.js')` in components, also with a variable such as `` import(`~/${name}.js`) ``.  A `/` or `./` path which is only in a variable needs `import(import.meta.resolve(path))`. | `f3a9294` |
 | **I4** | Accept full URLs in `*get` and the other fetch directives | `a65520e` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
 | **I12** | Support components with `+extends` in `*use` and the empty `*com`.  `*use` now also keeps the old element until the new component is loaded. | `ef4ce6f` |

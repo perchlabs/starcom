@@ -9,9 +9,9 @@
 - The project is primarily TypeScript and provides buildless declarative web components.
 - Preserve the project's browser-facing and buildless usage unless a change explicitly targets it.
 - Treat `src/` as the TypeScript source tree. Check `build.sh` before changing build behavior.
-- Do not assume files in `dist/` are disposable build artifacts. Check how they are used before modifying or regenerating them.
-- Treat `dist/starcom.js` as the sole build artifact of this project.
-- Treat `dist/components` as components that implement the framework that this project has created.
+- Do not assume files in `www/` are disposable build artifacts. Check how they are used before modifying or regenerating them.
+- Treat `www/starcom.js` as the sole build artifact of this project.
+- Treat `www/components` as components that implement the framework that this project has created.
 - A single-file component is a `.html` file, and its path does not need the extension.  A directory component with bundled files has its `.html` file inside a directory of the same name, and its path ends with `/`.
 - Follow the strict TypeScript settings in `tsconfig.json`.
 - Do not add NPM dependencies of any type.  Do not use a package.json file.  This is not a Node.js project.

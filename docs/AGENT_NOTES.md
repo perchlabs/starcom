@@ -7,9 +7,9 @@ AI agents working on this project are expected and permitted to use `esbuild` an
 - This does not break the "no NPM dependencies / no `package.json`" rule in `.github/copilot-instructions.md`. That rule covers project dependencies; global developer tools are allowed.
 - Use these tools to validate changes:
   - Type-check: `tsc -p .` (`tsconfig.json` sets `noEmit`)
-  - Build `dist/starcom.js`: `./build.sh`
-- After changing anything in `src/`, rebuild `dist/starcom.js` to see that the build succeeds.
-- Do not commit `dist/starcom.js` after every small change.  A human will do this manually, or an Agent can do it upon special request.
+  - Build `www/starcom.js`: `./build.sh`
+- After changing anything in `src/`, rebuild `www/starcom.js` to see that the build succeeds.
+- Do not commit `www/starcom.js` after every small change.  A human will do this manually, or an Agent can do it upon special request.
 
 ## Merging branches
 Never do two merges from one prompt.  Do only the merge which was asked for, and if it seems to need another one first, stop and ask.
@@ -23,7 +23,7 @@ Never do two merges from one prompt.  Do only the merge which was asked for, and
 - **`<meta>`** stays in the template.  The reactive plugin finds it while walking each instance ([walk.ts](../src/PluginReactive/walk.ts)), and runs its directives in that instance's context.  So a `<meta>` works anywhere in the template, and runs again for every instance.  It takes the same directives as any other element, including branch directives such as `*if` and `*get`, but it is removed afterwards.  So it prints in its own place, and `@` listens to its container (the component itself at the top level), or to the window with `.window`.
 
 ## Code style: avoid early-return guards
-Prefer nesting code inside a positive condition over the "happy path" guard pattern.  Early returns tend to add to the size of the minified `dist/starcom.js`, and keeping the build artifact small is a project goal.
+Prefer nesting code inside a positive condition over the "happy path" guard pattern.  Early returns tend to add to the size of the minified `www/starcom.js`, and keeping the build artifact small is a project goal.
 
 - Write `if (ok) { ... }` rather than `if (!ok) { return }` followed by the main code.
 - This applies after `await`s too, such as stale-result checks in async effects.
@@ -41,11 +41,11 @@ A directive definition (`DirectiveDef` in `src/reference.ts`) is a tuple.  When 
 - The definition of a component is read from its element with `constructor.def` three times in `src/`: in [variable.ts](../src/PluginReactive/variable.ts), in [PluginImport.ts](../src/PluginImport.ts), and in `baseURL` in [helpers.ts](../src/helpers.ts).  When there are three or four uses, measure a helper for it and propose it.  Do not add it unasked.  To give the component manager a base, pass the element itself.
 
 ## Reducing bundle size
-Keeping `dist/starcom.js` small is a project goal.  When asked to reduce the bundle size, follow this workflow and these rules.
+Keeping `www/starcom.js` small is a project goal.  When asked to reduce the bundle size, follow this workflow and these rules.
 
 ### Measuring
-- The size is the byte count of the minified build: `./build.sh` (or the same flags, `esbuild src/starcom.ts --bundle --format=esm --minify`), then `wc -c < dist/starcom.js`.
-- Also report the gzip size, `gzip -9c dist/starcom.js | wc -c`, because that is what is sent over the network.  If a change saves raw bytes but makes the gzip size noticeably larger, flag it rather than keeping it silently.
+- The size is the byte count of the minified build: `./build.sh` (or the same flags, `esbuild src/starcom.ts --bundle --format=esm --minify`), then `wc -c < www/starcom.js`.
+- Also report the gzip size, `gzip -9c www/starcom.js | wc -c`, because that is what is sent over the network.  If a change saves raw bytes but makes the gzip size noticeably larger, flag it rather than keeping it silently.
 - Measure every claim.  Never estimate savings without rebuilding.
 
 ### Workflow
@@ -81,4 +81,4 @@ Check that a change can actually help before trying it:
 - Do not rename public API for size: directive syntax, `$`-prefixed component members, documented names and anything an HTML template can reference.
 - Keep source readable.  Do not hand-write single-letter names or minifier-style code in `src/`.  That is the minifier's job, and it saves nothing.
 - Follow the other rules in this file, including the one on early-return guards.
-- Changes to `dist/` HTML and components do not count toward the bundle size.
+- Changes to `www/` HTML and components do not count toward the bundle size.

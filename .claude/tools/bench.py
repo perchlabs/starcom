@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare the speed of bundles.  Prints the median time of each step in milliseconds.
 
-  .claude/tools/bench.py                 the current dist/starcom.js
+  .claude/tools/bench.py                 the current www/starcom.js
   .claude/tools/bench.py dev HEAD now    git revisions or files, and `now` for the current bundle
   .claude/tools/bench.py --browser firefox dev now
 

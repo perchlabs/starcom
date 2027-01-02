@@ -213,4 +213,4 @@ In an imported `.css` file everything is as usual: there is no `~/`, and paths a
 | [PluginStyle.ts](../src/PluginStyle.ts) | `<style *com>` and `<link *com>` |
 | [_use.ts](../src/PluginReactive/directives_branch/_use.ts) | `*use` |
 
-The tests are [test-import.html](../dist/components/tests/test-import/test-import.html), [test-relative.html](../dist/components/tests/test-relative.html), [test-define.html](../dist/components/tests/test-define.html) and [test-use.html](../dist/components/tests/test-use.html).
+The tests are [test-import.html](../www/components/tests/test-import/test-import.html), [test-relative.html](../www/components/tests/test-relative.html), [test-define.html](../www/components/tests/test-define.html) and [test-use.html](../www/components/tests/test-use.html).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that a component survives the ways in which pages and libraries move, remove and put back elements.
 
-  .claude/tools/dom-patterns.py            the current dist/starcom.js, in Firefox and Chromium
+  .claude/tools/dom-patterns.py            the current www/starcom.js, in Firefox and Chromium
   .claude/tools/dom-patterns.py dev        the bundle of a git revision, or of a file
 
 Each component has a count of 1 and a typed text before the pattern.  The result is `kept` when both are still

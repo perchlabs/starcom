@@ -3,7 +3,7 @@
 # In dev mode the bundle is served from memory, so DST_FILE is not written.
 ROOT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" > /dev/null 2>&1 && pwd )"
 SRC_DIR="$ROOT_DIR/src"
-DST_DIR="$ROOT_DIR/dist"
+DST_DIR="$ROOT_DIR/www"
 
 SRC_FILE="$SRC_DIR/starcom.ts"
 DST_FILE="$DST_DIR/starcom.js"

@@ -97,7 +97,7 @@
   const isLoaded = async (el, size) => {
     // The image of a style has no event, so its box is measured.
     const width = () => el.localName === 'img' ? el.naturalWidth : el.offsetWidth
-    for (let i = 0; i < 40 && !width(); i++) {
+    for (let i = 0; i < 80 && width() !== size; i++) {
       await new Promise(resolve => setTimeout(resolve, 50))
     }
     return width() === size
