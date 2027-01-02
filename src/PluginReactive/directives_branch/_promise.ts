@@ -5,9 +5,9 @@ import type {
 import {
   DEFAULT_KEY,
 } from '../reference.ts'
-import { DIR_EXP, DIR_MODS, DIR_OP, DIR_FULL } from '../../reference.ts'
+import { DIR_EXP, DIR_KEBAB, DIR_MODS, DIR_OP, DIR_FULL } from '../../reference.ts'
 import { _setting, fetchMethods, request } from '../request.ts'
-import type { DataRecord, ModFlag } from '../../reference.ts'
+import type { DataRecord, DirectiveDef, ModFlag } from '../../reference.ts'
 import type { BranchDirective } from '../directive_handlers.ts'
 import { consumeDirectives, runDirective } from '../directive_handlers.ts'
 import { _effect } from '../directives/_effect.ts'
@@ -20,16 +20,20 @@ import { nextWalkable, swapForAnchor } from '../utils.ts'
 import {
   isMetaElement,
   isString,
+  lowerNodeName,
   prefixRegExp,
   removeAttr,
   isPromisePending,
   attempt,
   logError,
   logWarn,
+  setAttr,
+  writeAttr,
 } from '../../common.ts'
 import {
   getDirectives,
   isDirectiveUrl,
+  parseDirective,
   pullDir,
   reAction,
   reNameExp,
@@ -46,6 +50,7 @@ type PromiseMods = {
 }
 
 const OP_AWAIT = '*await'
+const SUBMIT = 'submit'
 const promiseOps = [OP_AWAIT, ...fetchMethods.map(name => `*${name}`)]
 
 // The blocks of a promise directive: the pending block, and the `*then` and `*catch` result blocks.
@@ -101,6 +106,15 @@ export const _promise = {
     // Remove promise initiators.
     pullDirs(el, rePromise)
     const triggers = pullDirs(el, reTrigger)
+    // A fetch directive is the action of a form, so it sends the form instead of starting at once, and the browser does not.
+    const isForm = method && lowerNodeName(el) === 'form'
+    const isSubmit = (trigger: DirectiveDef) => trigger[DIR_KEBAB] === SUBMIT
+    if (isForm) {
+      if (!triggers.some(isSubmit)) {
+        triggers.push(parseDirective(`*@${SUBMIT}`, '')!)
+      }
+      triggers.filter(isSubmit).forEach(trigger => trigger[DIR_MODS].prevent = [])
+    }
     const isTrigger = !!triggers.length
     const blocks: BlockSpecs = [[el, exp]]
 
@@ -195,13 +209,15 @@ export const _promise = {
     // was aborted never shows a block, so a slower, older result cannot replace a newer one.
     ctxOuter.onTeardown(() => controller?.abort())
 
-    const start = async () => {
+    const getSource = () => method && isDirectiveUrl(exp) ? exp : ctxOuter.eval(exp)
+
+    const start = async (form?: Parameters<typeof request>[5]) => {
       controller?.abort()
       ctxKept?.teardown()
       const {signal} = controller = new AbortController
 
       try {
-        const source = method && isDirectiveUrl(exp) ? exp : ctxOuter.eval(exp)
+        const source = getSource()
         if (source == null) {
           // There is nothing to wait for yet, or not anymore.  A trigger stays, so that it can be used later.
           if (!isTrigger) {
@@ -213,7 +229,7 @@ export const _promise = {
             if (!isString(source)) {
               throw `[${op}] URL is not a string`
             }
-            promise = request(ctxOuter.data, method, source, undefined, signal)
+            promise = request(ctxOuter.data, method, source, undefined, signal, form)
           } else {
             promise = Promise.resolve(source)
           }
@@ -267,6 +283,12 @@ export const _promise = {
       // A `<meta>` is not in the page, and has the events of its container.
       const target = isMetaElement(el) ? el : ctxTrigger.start.nextElementSibling!
 
+      if (isForm) {
+        // HTML only has these two methods.  They are for what reads them, and for `form.submit()`, which has no event.
+        setAttr(target, 'method', method === 'GET' ? 'get' : 'post')
+        ctxTrigger.effect(() => writeAttr(target, 'action', getSource()))
+      }
+
       let ctxActions: Context | undefined
       onTriggered = value => {
         if (thenEl === el) {
@@ -286,7 +308,15 @@ export const _promise = {
       triggers.forEach(trigger => {
         ctxTrigger.label = trigger[DIR_FULL]
         warnValueIgnored(trigger)
-        attempt(() => listenEvent(ctxTrigger, target, trigger, () => untracked(start)), trigger[DIR_FULL])
+        attempt(() => listenEvent(
+          ctxTrigger,
+          target,
+          trigger,
+          // Another event, such as the click of a button in a form, does not send the form.
+          ({submitter, target: source}) => untracked(() => start(
+            isForm ? {target, submitter} : isSubmit(trigger) ? {target: source, submitter} : undefined,
+          )),
+        ), trigger[DIR_FULL])
       })
     } else {
       ctxOuter.effect(start)

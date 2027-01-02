@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 25,512 raw and 12,245 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 26,289 raw and 12,607 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -106,6 +106,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B20** | `?style` changes the name of a CSS variable with capitals | `17fa9b7` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
+| **B23** | `$event.target` is empty in a handler with `.debounce`, such as in `@input.debounce(300)="search($event.target.value)"` | – |
 | **D1** | Putting a removed component back breaks it.  It now keeps its data and elements, and an effect only runs again if its data has changed or if it had a cleanup. | `45bffdd` |
 | **D2** | Setting a param property early fails.  It is now kept until the element connects, and wins over the attribute. | `0be3d0d` |
 | **D3** | `?name` cannot pass objects, does not update an edited input, and removes an `aria-` attribute when it is false | `0be3d0d` |

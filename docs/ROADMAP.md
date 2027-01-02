@@ -30,12 +30,6 @@ This document tracks candidate work. Items are not commitments until prioritized
     <a ?href.get="`/users/${id}`" |main>User</a>
     ```
 
-  - **Give an event to a fetch helper**, such as `$post`, which then sends the data of its form.
-
-    ```html
-    <form @submit.prevent="saved = $post('/users', $event)">…</form>
-    ```
-
   A value is read only once, as for `*get`: `isDirectiveUrl` checks the attribute as it is written, and the result of an expression is used as the URL without another check.
 
   Still to be designed:
@@ -58,6 +52,8 @@ This document tracks candidate work. Items are not commitments until prioritized
 - Start a fetch or an `*await` with an event, such as `*@click *get="/part"`, and keep the element after an error with `*catch.keep`, which are described under "Start with an Event" in the [README](../README.md#start-with-an-event).
 - Allow every directive on a `<meta>`, and handle events of the window with `.window`.
 - Share variables with `.component` (before `.sync`) and `.window`, and set them back to their default with `$reset`, which are described under "Shared variables" in the [README](../README.md#shared-variables).
+- Send a form with a fetch directive, such as `<form *post="/users">`, which is described under "Forms" in the [README](../README.md#forms).
+- Send the fields of a form by giving an event to a fetch helper, such as `$post('/users', $event)`, which is described under "Fetch Helpers" in the [README](../README.md#fetch-helpers).
 - Only store a `.save` or `.cache` value once it changes, so that earlier visitors get a new default.
 
 ## Candidate item template

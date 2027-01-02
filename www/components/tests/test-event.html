@@ -29,6 +29,13 @@
   <form @submit.prevent="log.push('submit')"><button></button></form>
 </template>
 
+<!-- For the window the target is another element, because it cannot see into a component. -->
+<template *com="test-event-target">
+  <meta $log="[]" $seen>
+  <div @test-event.debounce(20)="log.push($event.target.className)"><a class="inner"></a></div>
+  <meta @test-event.window="seen = $event.target" @test-event.window.debounce(40)="log.push($event.target === seen)">
+</template>
+
 <template *com="test-event-self">
   <meta $log="[]">
   <div class="without" @test-event="log.push('run')"><b></b></div>
@@ -230,6 +237,12 @@
     button.click()
     check('.throttle handles the first event, and the next one after the wait', ignored, count('throttle') === 2)
     element.remove()
+
+    const late = await add(document.createElement('test-event-target'))
+    late.$one('a').dispatchEvent(new Event('test-event', {bubbles: true, composed: true}))
+    await wait()
+    check('With .debounce the event still has its target', late.$log.join() === 'inner,true')
+    late.remove()
 
     // Preventing the default
 

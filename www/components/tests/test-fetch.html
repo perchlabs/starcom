@@ -73,6 +73,23 @@
   <meta $token="1">
 </template>
 
+<!-- An event as the body sends its form. -->
+<template *com="test-fetch-form">
+  <meta $error>
+  <form id="main" @submit.prevent="$post('/form', $event)">
+    <input name="a" value="1 &amp; 2"><input name="list" value="x"><input name="list" value="y">
+    <input name="off" value="no" disabled><input name="box" type="checkbox">
+    <button class="one" name="by" value="one"><b>One</b></button><button class="two" name="by" value="two"></button>
+    <button class="click" type="button" @click="$put('/click', $event, {cache: 'reload'})"><b>Click</b></button>
+  </form>
+  <input class="outside" form="main" name="later" value="z" @input="$patch('/outside', $event)"
+    @change.debounce(20)="$post('/debounced', $event)">
+  <form enctype="multipart/form-data" @submit.prevent="$post('/files', $event)">
+    <input name="file" type="file"><button class="files"></button>
+  </form>
+  <button class="none" @click="$post('/none', $event).catch(err => error = err.message)"></button>
+</template>
+
 <div class="place" hidden></div>
 
 <h4>Try it</h4>
@@ -208,6 +225,30 @@
       const child = await take(() => el.$one('test-fetch-child').$get('/child'))
       const early = await take(() => document.createElement('test-fetch-child').$get('/early'))
       check('Another component does not have them', child.headers === '', !child.cache, early.url === '/early')
+
+      const form = await add('test-fetch-form')
+      const send = name => take(() => form.$one(name).click())
+      const fields = 'a=1+%26+2&list=x&list=y'
+      const submitted = await send('.two')
+      check('An event as the body sends the fields of its form, with the button',
+        submitted.method === 'POST', submitted.body instanceof URLSearchParams,
+        `${submitted.body}` === `${fields}&by=two&later=z`)
+      const nested = await send('.click b')
+      check('Any event in the form does, without a button', `${nested.body}` === `${fields}&later=z`,
+        nested.method === 'PUT', nested.cache === 'reload')
+      const outside = await take(() => form.$one('.outside').dispatchEvent(new Event('input')))
+      check('So does a field which is outside of its form', `${outside.body}` === `${fields}&later=z`)
+      const debounced = await take(() => {
+        form.$one('.outside').dispatchEvent(new Event('change'))
+        form.$one('.outside').value = 'new'
+      })
+      check('With .debounce it sends the newest values', `${debounced.body}` === `${fields}&later=new`)
+      const files = await send('.files')
+      check('A form with enctype="multipart/form-data" can send files',
+        files.body instanceof FormData, files.body?.get('file') instanceof File)
+      const formless = await send('.none')
+      check('Without a form nothing is sent, and it is an error', !formless.url, form.$error === 'The event has no form')
+      form.remove()
 
       const controller = new AbortController
       el.$signal = controller.signal

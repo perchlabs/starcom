@@ -61,25 +61,56 @@ export const _setting = {
   },
 } satisfies PassiveDirective<SettingMods>
 
+// An event, or the same for a form: an element in the form, or the form itself, and the button which sent it.
+type FormSource = {
+  target: any
+  submitter?: HTMLElement | null
+}
+
+// The fields of a form, with the button.  They are encoded as the form says, as the browser does.
+const encodeForm = ({target, submitter}: FormSource, isInURL?: boolean) => {
+  // A field can also be outside of its form.
+  const form = target?.closest('form') ?? target?.form
+  if (!form) {
+    throw Error('The event has no form')
+  }
+  const fields = new FormData(form, submitter)
+  return !isInURL && form.enctype === 'multipart/form-data' ? fields : new URLSearchParams(fields as any)
+}
+
 // An expression calls a helper with its scope as `this`, and a script with the component, which has it as `DATA`.
 type Caller = DataRecord | undefined
 
-// Fetch with the settings of a scope, where `options` replaces the ones it has.  Also stops when `stop` does.
+// Fetch with the settings of a scope, where `options` replaces the ones it has.  Also stops when `stop` does.  The fields
+// of `form` are the body when there is no other, or are in the URL for a method without one.
 export const request = async (
   caller: Caller,
   method: string,
   url: string,
   options?: Settings,
   stop?: AbortSignal,
+  form?: FormSource,
 ) => {
   const scope = caller?.[DATA] ?? caller
   const isSameOrigin = new URL(url, document.baseURI).origin === location.origin
   const settings = mergeSettings(scope?.[SETTINGS]?.(isSameOrigin), options)
+  let body: unknown = settings.body
+  if (form && /^(GET|DELETE)$/.test(method)) {
+    const target = new URL(url, document.baseURI)
+    // The browser also replaces what the URL had.
+    target.search = `${encodeForm(form, true)}`
+    url = target.href
+  } else {
+    const source = body === undefined ? form : body instanceof Event && body as FormSource
+    if (source) {
+      body = encodeForm(source)
+    }
+  }
   const response = await fetch(url, {
     ...settings,
     method,
     // The browser refuses a GET with a body, which can come from the scope.
-    body: method === 'GET' ? null : settings.body,
+    body: method === 'GET' ? null : body as BodyInit,
     signal: AbortSignal.any([settings.signal, stop].filter(item => !!item)),
   })
   // An HTTP error is an error too, so that `*catch` can read its status and body.
@@ -92,9 +123,9 @@ const makeHelper = (method: string) =>
   }
 
 const makeBodyHelper = (method: string) =>
-  function (this: Caller, url: string, body?: BodyInit | null, options?: Settings) {
+  function (this: Caller, url: string, body?: BodyInit | Event | null, options?: Settings) {
     // Without a body, the one of the scope is used.
-    return request(this, method, url, body === undefined ? options : {...options, body})
+    return request(this, method, url, body === undefined ? options : {...options, body: body as BodyInit})
   }
 
 // By the name of the method, which is also the one of its directive, such as `*post`.

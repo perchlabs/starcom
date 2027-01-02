@@ -1,4 +1,4 @@
-import { isFunction, isMetaElement, listen } from '../../common.ts'
+import { isFunction, isMetaElement, listen, ObjectDefineProperty } from '../../common.ts'
 import { INVALID, toCount } from '../../directive.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
 import type { TimingMods } from '../timing.ts'
@@ -42,7 +42,15 @@ export const listenEvent = (
 ) => {
   const [, mods, full] = dir
   const kebab = dir[DIR_KEBAB]!
-  const listener = withTiming(ctx, handler, mods, full)
+  // In a component the browser clears the target of an event once it is over, so a handler which waits gets it back.
+  const listener = withTiming(
+    ctx,
+    ([event, target]) => handler(
+      mods.debounce ? ObjectDefineProperty(event, 'target', {value: target, configurable: true}) : event,
+    ),
+    mods,
+    full,
+  )
 
   const isMeta = isMetaElement(el)
   // Read now, because the `<meta>` is removed before the effect runs.
@@ -80,7 +88,7 @@ export const listenEvent = (
       }
       if (left > 0) {
         left--
-        listener(event)
+        listener([event, event.target])
       }
     }
   }

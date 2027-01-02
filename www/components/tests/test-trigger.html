@@ -34,6 +34,21 @@
   <p class="alone"><button *@click>Load</button></p>
 </template>
 
+<!-- A fetch directive is the action of its form. -->
+<template *com="test-trigger-form">
+  <meta $id=1 $body $none>
+  <form class="post" *post="`/users/${id}`" *then="res" %="res"><input name="a" value="1 2"><button name="by" value="x"></button></form>
+  <form class="get" *get="/search?old=1"><input name="q" value="é"><button></button></form>
+  <form class="delete" *delete="/item" +body="body"><input name="n" value="1"><button></button></form>
+  <form class="put" *@submit *put="/put" enctype="multipart/form-data"><input name="f" value="1"><button></button></form>
+  <form class="input" *@input.debounce(5) *get="/live"><input name="q" value="1"><button></button></form>
+  <form class="body" *post="/body" +body="{toString: () => 'mine'}"><input name="a" value="1"><button></button></form>
+  <form class="none" *post="none"><input name="a" value="1"><button></button></form>
+  <form class="meta"><input name="a" value="1"><button></button><meta *@submit.prevent *post="/meta">
+    <b class="click" *@click *post="/click"></b></form>
+  <div class="saved"><form *post="/saved"><input name="a" value="1"><button></button></form><i *then>Saved</i></div>
+</template>
+
 <!-- `.keep` without an event. -->
 <template *com="test-trigger-keep">
   <meta $url="'/one'">
@@ -72,6 +87,7 @@
     console.error = console.warn = (...args) => logs.push(args.join(' '))
     const el = document.createElement('test-trigger-parts')
     const keep = document.createElement('test-trigger-keep')
+    const forms = document.createElement('test-trigger-form')
     try {
       const place = this.$one('.place')
       place.append(el)
@@ -199,12 +215,57 @@
       keep.$url = '/two'
       await wait()
       check('.keep also works without an event', one === '/one', failed === '/one409', keepText() === '/two')
+
+      place.append(forms)
+      requests = []
+      await wait()
+      const getForm = name => forms.$one(`.${name}`)
+      const sendForm = async (name, selector = 'button') => {
+        requests = []
+        const prevented = []
+        const listener = event => {
+          prevented.push(event.defaultPrevented)
+          // The page must not be left when a check fails.
+          event.preventDefault()
+        }
+        getForm(name).addEventListener('submit', listener)
+        getForm(name).querySelector(selector).click()
+        await wait()
+        getForm(name)?.removeEventListener('submit', listener)
+        return [...requests, ...prevented].join()
+      }
+      const full = path => new URL(path, document.baseURI).href
+      check('A fetch directive on a form waits until it is submitted', !requests.length)
+      const post = getForm('post')
+      const hasFirst = post.getAttribute('action') === '/users/1' && post.method === 'post'
+      check('It sends the fields and the button, and no page is loaded',
+        await sendForm('post') === 'POST /users/1 a=1+2&by=x,true')
+      forms.$id = 2
+      await wait()
+      check('The form has the method and the action', hasFirst, post.getAttribute('action') === '/users/2',
+        getForm('get').method === 'get', getForm('put').method === 'post', !getForm('none').hasAttribute('action'))
+      check('*get and *delete have the fields in the URL',
+        await sendForm('get') === `GET ${full('/search?q=%C3%A9')},true`, await sendForm('delete') === `DELETE ${full('/item?n=1')},true`)
+      check('The encoding is the one of the form, and *@submit needs no .prevent',
+        await sendForm('put') === 'PUT /put [object FormData],true')
+      requests = []
+      getForm('input').querySelector('input').dispatchEvent(new Event('input', {bubbles: true}))
+      await wait()
+      check('Another event sends it too, and it can still be submitted', requests.join() === `GET ${full('/live?q=1')}`,
+        await sendForm('input') === `GET ${full('/live?q=1')},true`)
+      check('+body replaces the fields', await sendForm('body') === 'POST /body mine,true')
+      check('Without a URL nothing is sent, and no page is loaded', await sendForm('none') === 'true')
+      check('A <meta> with *@submit sends the form it is in', await sendForm('meta') === 'POST /meta a=1,true')
+      check('The click of an element in it does not', await sendForm('meta', '.click') === 'POST /click')
+      await sendForm('saved')
+      check('A *then on the next element replaces the form', getForm('saved').textContent === 'Saved')
     } finally {
       window.fetch = fetch
       console.error = error
       console.warn = warn
       el.remove()
       keep.remove()
+      forms.remove()
     }
     return checks
   }

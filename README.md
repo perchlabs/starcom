@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `24.9k` minified
-- `12.0k` gzipped
+- `25.7k` minified
+- `12.3k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -788,13 +788,30 @@ A `*then` or `*catch` on the next element replaces it.  Use `*catch.keep` to sho
 - Only the event starts a request, and not a variable which changes.  A new request replaces the one before it.
 - It takes the modifiers of an [event](#event-handler), such as `*@submit.prevent` or `*@input.debounce(300)`, and an element can have several events.
 
+#### Forms
+
+A fetch directive on a `<form>` is its `method` and `action`.  It sends the fields when the form is submitted, without loading a page.
+
+```html
+<form *post="/users">
+  <input name="email"> <button>Save</button>
+</form>
+<div *then>Saved</div>
+<div *catch.keep="err">Failed: <meta %="err.status"></div>
+```
+
+- `*get` and `*delete` put the fields in the URL, such as `/search?q=cat`.
+- Another event can send it too, such as `*@input.debounce(300)` for a search while typing.
+- Use `+body` to send something else.
+- Add `enctype="multipart/form-data"` to a form with files, as usual.
+
 #### Fetch Helpers
 
-An event can also make the request itself, such as to send a form.  Use `$get`, `$query`, `$post`, `$put`, `$patch` and `$delete`, or `this.$post` in a script.  They give a promise, and an error status goes to `*catch` as above.
+An event can also make the request itself.  Use `$get`, `$query`, `$post`, `$put`, `$patch` and `$delete`, or `this.$post` in a script.  They give a promise, and an error status goes to `*catch` as above.
 
 ```html
 <meta $saved>
-<form @submit.prevent="saved = $post('/users', new FormData($event.target))">
+<form @submit.prevent="saved = $post('/users', $event)">
   <input name="email"> <button>Save</button>
 </form>
 
@@ -802,6 +819,8 @@ An event can also make the request itself, such as to send a form.  Use `$get`, 
 <div *then>Saved</div>
 <div *catch="err">Failed: <meta %="err.status"></div>
 ```
+
+An `$event` as the body sends the fields of its form.  Use the event before any `await`, because it has no form after that.
 
 `$get` and `$delete` take a URL and the [options](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit) of `fetch`.  The others take a URL, a body and the options.
 

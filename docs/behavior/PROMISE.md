@@ -204,7 +204,19 @@ Cancelling only stops the browser from waiting.  The server may already have han
 - **It has no value.**  One is ignored with a warning.
 - **On a `<meta>`** it uses the events of the element around it, as `@` does.
 
-The browser still does what it always does.  Use `*@submit.prevent` or `*@click.prevent` to keep a form or a link from loading a page.  The data of a form is not sent, so give it with `+body`.
+The browser still does what it always does.  Use `*@click.prevent` to keep a link from loading a page.
+
+### Forms
+
+A fetch directive on a `<form>` starts with its `submit` event, and not at once.  `*@submit.prevent` is not needed.
+
+- **The form gets a `method` and an `action`**, which follows the expression.  HTML only has `get` and `post`, so any other method is `post` there.  The request has the real one.
+- **The fields are the body**, with the button which sent the form.  They are encoded as the `enctype` of the form says.
+- **`*get` and `*delete` put them in the URL**, and replace what comes after a `?` in it, as the browser does.
+- **`+body` replaces the fields**, also one from a scope around the form.  With `null` there is no body.
+- **Other events**, such as `*@input.debounce(300)`, send the form as well.  It can still be submitted.
+- **On another element** only a `*@submit` sends the fields of the form, such as on a `<meta>` in the form.  There `.prevent` is needed.  A `*@click` on a button in the form does not send them.
+- **The form stays**, as any trigger does.  Its fields are not cleared.
 
 ### The trigger stays
 
