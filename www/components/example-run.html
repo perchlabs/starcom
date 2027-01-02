@@ -1,17 +1,59 @@
+<!-- Shows the component with this name, and its source with a button. -->
 <param $name>
+<meta $open=false>
 
-<source src="@com/highlight-article/">
-<source src="@com/raw-printer">
+<source src="@com/highlight-article/" lazy>
+<source src="@com/raw-printer" lazy>
 
-<template *use="name"></template>
+<button ?aria-expanded="`${open}`" @click="open = !open">Source</button>
 
-<highlight-article *if="name">
+<main>
+  <template *use="name"></template>
+</main>
+
+<highlight-article *if="open">
   <raw-printer ?name></raw-printer>
 </highlight-article>
 
 <style>
   :host {
     display: block;
-    margin-bottom: 5.0rem;
+    position: relative;
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+  }
+
+  button {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    padding: 0.3rem 0.7rem;
+    font: inherit;
+    cursor: pointer;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+
+    &:hover {
+      background: azure;
+    }
+    &[aria-expanded="true"] {
+      font-weight: bold;
+      background: azure;
+      border-color: blue;
+    }
+  }
+
+  /* Keeps the example from going under the button. */
+  main {
+    min-height: 1.5rem;
+    padding-right: 6rem;
+  }
+
+  highlight-article {
+    width: auto;
+    margin-top: 1rem;
   }
 </style>

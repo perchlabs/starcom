@@ -25,8 +25,8 @@
 
       const code = document.createElement('code')
       code.classList.add('html', 'javascript', 'css')
-      code.innerHTML = escapeHTML(tpl.innerHTML)
-  
+      code.textContent = toSource(tpl.content).replace(/^[\r\n]+|\s+$/g, '')
+
       const pre = document.createElement('pre')
       pre.append(code)
       hljs.highlightElement(code)
@@ -38,14 +38,30 @@
     change()
   }
 
-  function escapeHTML(s) { 
-    return s
-      .replace(/^(\r\n|\n|\r)+|(\r\n|\n|\r)+$/g, '')
-      .replace(/&/g, '&amp;')
-      .replace(/"/g, '&quot;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
+  const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/
+
+  // The HTML of what is in a node, as a person would write it.  `innerHTML` gives an empty attribute as `name=""`, and
+  // escapes characters which are fine as they are, such as in `() => a && b`.
+  const toSource = node => [...node.childNodes].map(child => {
+    if (child instanceof Comment) {
+      return `<!--${child.data}-->`
+    }
+    if (child instanceof Text) {
+      return /^(script|style)$/.test(node.localName) ? child.data : escapeText(child.data)
+    }
+    const name = child.localName
+    const start = `<${name}${[...child.attributes].map(attributeSource).join('')}>`
+    return VOID.test(name) ? start : `${start}${toSource(child.content ?? child)}</${name}>`
+  }).join('')
+
+  const attributeSource = ({name, value}) => {
+    const quote = value.includes('"') && !value.includes("'") ? "'" : '"'
+    return ` ${name}` + (value && `=${quote}${escapeEntities(value).replaceAll(quote, '&quot;')}${quote}`)
   }
+
+  // Only what would be read as something else.
+  const escapeEntities = text => text.replace(/&(?=#|[a-z])/gi, '&amp;').replaceAll('\u00a0', '&nbsp;')
+  const escapeText = text => escapeEntities(text).replace(/<(?=[a-z/!?])/gi, '&lt;')
 </script>
 
 <style>
