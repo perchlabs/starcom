@@ -15,7 +15,6 @@ In suggested order within each group.
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
 | **Needs a decision** | | |
-| D5 | `@import` inside `<style *com>` is ignored | |
 | D7 | Second and later scripts run globally | |
 | D8 | Unknown event modifiers are ignored | |
 | **Other** | | |
@@ -26,12 +25,6 @@ In suggested order within each group.
 Nothing is open.
 
 ## Decisions needed
-
-### D5. `@import` inside `<style *com>` is ignored
-
-The README shows this form, but constructed stylesheets do not allow `@import`.
-
-**Decide:** copy the rules of each imported stylesheet, or remove the example and recommend `<link *com>`.
 
 ### D7. Second and later scripts run globally
 
@@ -117,6 +110,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **D2** | Setting a param property early fails.  It is now kept until the element connects, and wins over the attribute. | `0be3d0d` |
 | **D3** | `?name` cannot pass objects, does not update an edited input, and removes an `aria-` attribute when it is false | `0be3d0d` |
 | **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
+| **D5** | `@import` inside `<style *com>` is ignored.  Constructed stylesheets do not allow it, so the README now uses a `<link *com>` instead. | – |
 | **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | `da81f29` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
 | **I3** | Resolve `import('~/x.js')` and `import('./x.js')` in components, also with a variable such as `` import(`~/${name}.js`) ``.  A `/` or `./` path which is only in a variable needs `import(import.meta.resolve(path))`. | `f3a9294` |

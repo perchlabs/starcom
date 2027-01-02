@@ -200,7 +200,7 @@ Other text which looks like an import is changed too, such as `'from "/a"'`.
 
 In an imported `.css` file everything is as usual: there is no `~/`, and paths are relative to that file.
 
-**`<style *com>` and `<link *com>`** in the head of the page are for every component.  An `@import` in a `<style *com>` is ignored, which is D5 in [OPEN_TASKS.md](OPEN_TASKS.md).
+**`<style *com>` and `<link *com>`** in the head of the page are for every component.  An `@import` in a `<style *com>` is ignored, so use a `<link *com>` for each file.
 
 ## Where the code is
 

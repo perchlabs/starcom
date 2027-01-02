@@ -1075,7 +1075,7 @@ In a template without a path, `~/` is the folder of the page, or of the componen
 
 You can "pierce" the shadow dom of a component with themes by adding the `*com` attribute to the `style` or `link` element.  Starcom will add this styling to all custom elements by adding it to its `adoptedStyleSheets`.
 
-You may also use a dynamic CSS `@import` within the `style` tag of each of your components.
+Use a `link` for a file, because an `@import` does not work in a `<style *com>`.  It does work in the `style` tag of a component.
 
 ```html
 <!DOCTYPE html>
@@ -1083,8 +1083,9 @@ You may also use a dynamic CSS `@import` within the `style` tag of each of your 
   <head>
     <!-- *com on a link or style will cause it to be attached to all components "piercing" it. -->
     <link *com rel="stylesheet" href="/style/bootstrap-5.3.2.min.css">
+    <link *com rel="stylesheet" href="/style/test.css">
     <style *com>
-      @import url("/style/test.css");
+      button { border-radius: 4px; }
     </style>
   </head>
 </html>
