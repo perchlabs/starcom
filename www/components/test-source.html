@@ -1,0 +1,110 @@
+<!--
+  A button for the source of what can be tried by hand in a test, which is everything below its `<h4>Try it</h4>`.  The
+  components, variables and functions which that uses from the rest of the test are shown too, but not the test itself.
+-->
+<param $name>
+<meta $found=false $open=false ()="show(name, open)">
+
+<source src="@com/highlight-article/" lazy>
+
+<button *if="found" ?aria-expanded="`${open}`" @click="open = !open">Source</button>
+<div class="source"></div>
+
+<script>
+  const isCode = node => node.matches?.('script, style')
+
+  const toCamel = name => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase())
+
+  // Whether a text has a name as a whole word.  The name of a variable is in kebab-case in an attribute.
+  const hasName = (text, name) => [name, toCamel(name)].some(word => RegExp(`(?<!\\w)${word}(?!\\w|-\\w)`).test(text))
+
+  const findSource = ({def, prototype}) => {
+    const nodes = [...def.tpl.content.cloneNode(true).childNodes]
+    const start = nodes.findIndex(node => node.localName === 'h4' && node.textContent === 'Try it')
+    if (start < 0) {
+      return
+    }
+    const rest = nodes.slice(start + 1)
+    const end = rest.findIndex(isCode)
+    const result = document.createElement('template')
+    result.content.append(...(end < 0 ? rest : rest.slice(0, end)).filter(node => !node.hidden))
+
+    // What the test declares above it, by name.  Only the used variables of a `<meta>` are kept.
+    const declared = nodes.slice(0, start).filter(node => node.matches?.('template, meta, param')).flatMap(el => {
+      const component = el.getAttribute('*com')
+      return component ? [[component, el]] : [...el.attributes].filter(({name}) => name[0] === '$').map(attr => {
+        const copy = el.cloneNode()
+        ;[...copy.attributes].forEach(({name}) => name !== attr.name && copy.removeAttribute(name))
+        return [attr.name.slice(1).split('.')[0], copy]
+      })
+    })
+    // What a script exports is on the class which Starcom extends, next to the helpers, such as `$one`.
+    const functions = Object.entries(Object.getPrototypeOf(prototype))
+      .filter(([name]) => name !== 'run' && name[0] !== '$')
+      .map(([name, func]) => [name, `\n  export ${/^(async )?function/.test(func) ? func : `const ${name} = ${func}`}\n`])
+
+    // What is used can use something else, so this goes on until nothing is added.
+    const all = [...declared, ...functions]
+    const used = new Set
+    const textOf = item => item.outerHTML ?? item
+    let text = result.innerHTML
+    for (let size = -1; size < used.size;) {
+      size = used.size
+      for (const [name, item] of all) {
+        if (!used.has(item) && hasName(text, name)) {
+          used.add(item)
+          text += textOf(item)
+        }
+      }
+    }
+
+    const keep = list => list.map(([, item]) => item).filter(item => used.has(item))
+    result.content.prepend(...keep(declared).flatMap(el => [el, '\n']))
+    const code = keep(functions).join('')
+    if (code) {
+      const script = document.createElement('script')
+      script.textContent = code
+      result.content.append(script)
+    }
+    return result
+  }
+
+  export async function show(name, open) {
+    const source = name && findSource(await customElements.whenDefined(name))
+    // Another test can be chosen while this one loads.
+    if (name === this.$name) {
+      this.$found = !!source
+      const article = document.createElement('highlight-article')
+      article.append(source || '')
+      this.$one('.source').replaceChildren(...source && open ? [article] : [])
+    }
+  }
+</script>
+
+<style>
+  button {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    padding: 0.3rem 0.7rem;
+    font: inherit;
+    cursor: pointer;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+
+    &:hover {
+      background: azure;
+    }
+    &[aria-expanded="true"] {
+      font-weight: bold;
+      background: azure;
+      border-color: blue;
+    }
+  }
+
+  highlight-article {
+    width: auto;
+    margin-top: 1rem;
+  }
+</style>

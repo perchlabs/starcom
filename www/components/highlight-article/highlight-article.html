@@ -25,7 +25,7 @@
 
       const code = document.createElement('code')
       code.classList.add('html', 'javascript', 'css')
-      code.textContent = toSource(tpl.content).replace(/^[\r\n]+|\s+$/g, '')
+      code.textContent = removeIndent(toSource(tpl.content).replace(/^(\s*\n)+|\s+$/g, ''))
 
       const pre = document.createElement('pre')
       pre.append(code)
@@ -36,6 +36,12 @@
 
     slot.addEventListener('slotchange', change)
     change()
+  }
+
+  // A template is normally indented in the file which it is in.
+  const removeIndent = text => {
+    const indents = text.match(/^ *(?=\S)/gm) ?? ['']
+    return text.replaceAll(RegExp(`^ {${Math.min(...indents.map(({length}) => length))}}`, 'gm'), '')
   }
 
   const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/
@@ -89,7 +95,7 @@
         color: rgb(52, 61, 88);
         background-color: rgba(201, 199, 199, 0.3);
         border: 1px solid #dad9d9;
-        padding: 12px 3px 12px 0px !important;
+        padding: 12px !important;
       }
     }
   }

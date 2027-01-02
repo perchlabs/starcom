@@ -5,6 +5,8 @@
   A test is a component with a `run` method.  It returns its checks as `[label, passed]`, and can show
   something to try by hand.  Each run uses a new element, and `run` is called as soon as it is ready.
 -->
+<source src="@com/test-source" lazy>
+
 <slot></slot>
 
 <meta
@@ -42,6 +44,7 @@
 
   <!-- Above the checks, so that what can be tried by hand is at the top. -->
   <template *use="current"></template>
+  <test-source ?name="shown?.name"></test-source>
 
   <ul *if="shown?.checks.length">
     <li *each="[label, passed] in shown.checks" ?class="passed ? 'pass' : 'fail'">
@@ -200,6 +203,7 @@
     margin: 0.3rem 0 0.3rem 2.1rem;
   }
   main {
+    position: relative;
     padding: 0.8rem 1rem;
     border: 1px solid #ccc;
     border-radius: 4px;
