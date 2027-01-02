@@ -6,8 +6,9 @@ import pluginStyle from './PluginStyle.ts'
 import pluginReactive from './PluginReactive'
 
 start([
-  pluginDOM,
+  // Before the others, because they use the paths which it replaces.
   pluginRelative,
+  pluginDOM,
   pluginStyle,
   pluginReactive,
   pluginImport,

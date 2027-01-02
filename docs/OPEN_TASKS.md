@@ -6,7 +6,7 @@ Bugs and improvements which are still to be done.  New features belong in [ROADM
 - **Labels are permanent.**  Never renumber or reuse one.  `B` is a bug, `D` needs a decision, `I` is an improvement and `S` is a bundle size change.
 - **Every `B` and `D` was reproduced** in headless Firefox against the current build.
 - **Every fix for a `B` was tested, except where it says otherwise:** built, type-checked and tried in Firefox together with the others, but not applied.  Other fixes are only ideas.
-- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 25,045 raw and 12,053 gzipped, so measure again before relying on them.
+- **Sizes** are raw / gzip differences from an older build of 21,664 bytes raw and 9,720 gzipped, each measured on its own.  The build is now 25,512 raw and 12,245 gzipped, so measure again before relying on them.
 
 ## Summary
 
@@ -14,9 +14,6 @@ In suggested order within each group.
 
 | Label | Task | Raw / gzip |
 | --- | --- | --- |
-| **Wrong result** | | |
-| B18 | `@import url(...)` and `@import "x.css"` use the folder of the page | |
-| B19 | Text in a style or script which looks like an import is changed | |
 | **Needs a decision** | | |
 | D5 | `@import` inside `<style *com>` is ignored | |
 | D7 | Second and later scripts run globally | |
@@ -26,21 +23,7 @@ In suggested order within each group.
 
 ## Bugs
 
-### B18. `@import url(...)` and `@import "x.css"` use the folder of the page
-
-In the component file `/sub/my-comp.html`, both `@import url("./x.css")` and `@import "x.css"` load `/x.css`.  Only `@import "./x.css"` loads `/sub/x.css`.
-
-**Cause:** the pattern in [PluginRelative.ts](../src/PluginRelative.ts) needs a quote straight after `import`, and a path which starts with `/`, `./` or `../`.
-
-**Fix (not tested):** use a separate pattern for styles which accepts `url(` and paths without `./`.  Do it together with B19.
-
-### B19. Text in a style or script which looks like an import is changed
-
-`content: 'from "/a/b.css"'` in a style, and `'copied from "/a/b"'` in a script, show the full URL instead.
-
-**Cause:** [PluginRelative.ts](../src/PluginRelative.ts) searches the raw text for `import` or `from`, in styles as well as scripts.
-
-**Fix (not tested):** only match `@import` in styles.  Strings in a script cannot be told apart from imports without a parser, so document that limit.
+Nothing is open.
 
 ## Decisions needed
 
@@ -69,7 +52,6 @@ Event names are always kebab-case since `973da59`, so `@my-event` handles `my-ev
 | Label | Change | Notes |
 | --- | --- | --- |
 | **I2** | Move fewer rows in `*each` | Bringing the last of 1,000 rows to the front moves 999 rows instead of 1.  With 2,000 rows it took 44 ms. |
-| **I3** | Resolve `import('./x.js')` in components | Only static imports are rewritten, so this fails.  `import(new URL('./x.js', import.meta.url))` works. |
 | **I5** | Skip a null item in `*each="{n} in list"` | One null item stops the whole list from updating. |
 | **I6** | Support `Set`, `Map` and other iterables in `*each` | They show nothing, without a warning. |
 | **I7** | Keep `this` for `@click="obj.method"` | The method is called with the element as `this`. |
@@ -126,6 +108,8 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **B15** | Component names with a digit in the first part fail | `758ddec` |
 | **B16** | A lower-case `<!doctype>` page is registered as a component | `e40344f` |
 | **B17** | Promise directives warn about unrelated attributes | `d8b59b5` |
+| **B18** | Some paths in a style were relative to the component and others to the page.  Now `~/` is the folder of the component, and any other path is relative to the page. | – |
+| **B19** | Text in a style or script which looks like an import is changed.  In a script this can still happen, such as in `'from "/a"'`. | – |
 | **B20** | `?style` changes the name of a CSS variable with capitals | `17fa9b7` |
 | **B21** | A component starts with the default instead of the value passed with `?` | `73e7b9f` |
 | **B22** | `.save` stops saving in a component inside a branch directive | `108a90d` |
@@ -135,6 +119,7 @@ S10 was dropped, not done.  It removed the reset of `current` in [_use.ts](../sr
 | **D4** | Instances share one default array or object.  Each instance now evaluates its own default. | `4a9c16f` |
 | **D6** | Component options (`+mode`) are not documented or checked.  A wrong value of `+mode` or `+slot-assignment` now warns and gives the default. | `da81f29` |
 | **I1** | First run effects with `queueMicrotask` instead of `setTimeout`.  They now run before timers and the next paint. | `a312894` |
+| **I3** | Resolve `import('~/x.js')` and `import('./x.js')` in components, also with a variable such as `` import(`~/${name}.js`) ``.  A `/` or `./` path which is only in a variable needs `import(import.meta.resolve(path))`. | – |
 | **I4** | Accept full URLs in `*get` and the other fetch directives | `a65520e` |
 | **I9** | Delete unused code: `directives/_show.ts`, `quotedRE` and `isHTMLElement` | `1ab9282` |
 | **I12** | Support components with `+extends` in `*use` and the empty `*com`.  `*use` now also keeps the old element until the new component is loaded. | `ef4ce6f` |

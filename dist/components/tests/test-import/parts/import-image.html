@@ -1,0 +1,8 @@
+<!-- Loaded by `test-import`.  Its own `~/` is this folder, and the one in `src` is that of the component which uses it. -->
+<param $src>
+<img class="own" alt="own" src="~/test-image.svg">
+<img class="given" alt="given" ?src="src">
+
+<script>
+  export const images = function () { return [this.$one('.own'), this.$one('.given')] }
+</script>

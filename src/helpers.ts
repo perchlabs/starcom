@@ -1,5 +1,5 @@
-import { logWarn } from './common.ts'
-import type { DataRecord, WebComponent } from './reference.ts'
+import { isElement, isString, logWarn } from './common.ts'
+import type { ComponentBase, ComponentDef, DataRecord, WebComponent } from './reference.ts'
 
 // Every `$` function, such as `$get`.  A component inherits them, and every expression finds them at the end of its
 // scopes.  Plugins add theirs before the first component is defined.
@@ -17,6 +17,11 @@ export const HOST = Symbol()
 // `this.$one()` has the component itself as `this`.  A template expression runs inside `with (scope)`, so there
 // `$one()` has the scope as `this`, and its `HOST` is the component.
 export const hostOf = (caller: any): WebComponent & DataRecord => caller[HOST] ?? caller
+
+// The URL of a base, or of the page without one.  An element is told apart by its type, because it can have a
+// `path` prop.
+export const baseURL = (base: ComponentBase = document.baseURI) =>
+  isString(base) ? base : (isElement(base as Node) ? (base as WebComponent).constructor.def : base as ComponentDef).path
 
 // The end of every scope chain, which is only asked for names which no scope has.
 export const noData: DataRecord = new Proxy(helpers, {

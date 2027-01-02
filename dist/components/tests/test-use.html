@@ -14,7 +14,7 @@
 </template>
 
 <!-- Its file is only loaded when it is used. -->
-<source src="./import-lazy-p" lazy>
+<source src="~/test-import/import-lazy-p" lazy>
 
 <meta $name="'test-use-plain'" $value=1 $open=true>
 <button @click="name = 'test-use-plain'">Plain</button>
@@ -26,8 +26,8 @@
 
 <script>
   const wait = () => new Promise(resolve => setTimeout(resolve, 50))
-  // Relative to this file, not to the page.
-  const path = './use-p'
+  // Next to this file.
+  const path = '~/use-p'
 
   export async function run() {
     const checks = []
@@ -63,7 +63,7 @@
       this.$name = path
       const stays = old?.isConnected
       const byPath = await use(path, isExtended('use-p'))
-      check('A path is relative to the file of the component', byPath)
+      check('A path with ~/ is next to the file of the component', byPath)
       check('The old element stays until the component is loaded', stays, !old?.isConnected)
 
       check('The name of a lazy component loads it',

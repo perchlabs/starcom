@@ -1,0 +1,117 @@
+<!--
+  `~/` is the folder of the component in every kind of path.  Any other path is relative to the page, which is in
+  another folder.
+-->
+<!-- It has a folder of its own. -->
+<template *com="/no-such-folder/test-relative-other.html"><a href="~/a.txt"></a></template>
+
+<p>There is nothing to try by hand.</p>
+<meta $file="'part'">
+<div hidden>
+  <i class="import-1"></i><i class="import-2"></i><i class="import-3"></i><i class="import-4"></i>
+  <i class="text"></i><i class="home"></i><i class="page"></i>
+
+  <b class="fetch" *get="~/relative/part.html" %></b>
+  <b class="fetch" *get="~/../tests/relative/part.html" %></b>
+  <b class="fetch" *get="`~/relative/${file}.html`" %></b>
+  <b class="fetch" %="$get('~/relative/part.html')"></b>
+  <template *if="true"><b class="fetch" *get="~/relative/part.html" %></b></template>
+  <div class="unnamed"><template *com>
+    <b *get="~/relative/part.html" %></b>
+    <script>export const text = function () { return this.$one('b').textContent }</script>
+  </template></div>
+  <b class="page-fetch" *get="./content.html" %></b>
+
+  <a class="link" href="~/../a.txt" title="see ~/a.txt"></a>
+  <a class="bound" ?href="`~/${file}.txt`"></a>
+  <a class="page-link" href="./a.txt"></a>
+  <img class="set" loading="lazy" srcset="~/a.png 1x, ~/b.png 2x">
+  <test-relative-other></test-relative-other>
+</div>
+
+<style>
+  @import "~/relative/import-1.css";
+  @import url("~/relative/import-2.css") screen;
+  @import url( ~/relative/import-3.css );
+  @import './components/tests/relative/import-4.css' layer(four);
+  .text::before { content: 'from "/a/b.css"'; }
+  .home { background-image: url(~/a.png); }
+  .page { background-image: url(./a.png); }
+</style>
+
+<script>
+  import main, {
+    one, // A comment
+    two as second,
+  } from '~/relative/values.js'
+  import * as all from "~/../tests/relative/values.js"; import {more} from '/components/tests/relative/values.js'
+  import {one as fromPage} from './components/tests/relative/values.js'
+  import '~/relative/values.js'
+  export {one as again} from '~/relative/values.js'
+
+  const own = path => new URL(path, import.meta.url).href
+  const page = path => new URL(path, document.baseURI).href
+  const resolve = path => import.meta.resolve(path)
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+  export async function run() {
+    const style = (selector, name, pseudo) => getComputedStyle(this.$one(selector), pseudo).getPropertyValue(name).trim()
+    const found = n => style(`.import-${n}`, '--found') === `${n}`
+    const fetched = () => [...this.$all('.fetch').map(el => el.textContent), this.$one('.unnamed').firstElementChild.text()]
+    const pageFetch = () => this.$one('.page-fetch').textContent
+    for (let i = 0; i < 40 && !([1, 2, 3, 4].every(found) && fetched().every(text => text) && pageFetch()); i++) {
+      await wait(50)
+    }
+
+    const name = 'values'
+    const inVariable = '~/relative/values.js'
+    const load = async paths => (await Promise.allSettled(paths)).map(({value}) => value?.one).join()
+    const fromHome = await load([
+      import('~/relative/values.js'), import( "~/../tests/relative/values.js" ), import(`~/relative/${name}.js`),
+      import('~/relative/' + name + '.js'), import(inVariable),
+    ])
+    const fromSite = await load([
+      import('/components/tests/relative/values.js'), import(`./components/tests/relative/${name}.js`),
+      import(resolve('./components/tests/relative/' + name + '.js')),
+    ])
+    const fails = path => {
+      try {
+        return !resolve(path)
+      } catch {
+        return true
+      }
+    }
+    const calls = {import: path => path}
+    const url = async path => (await this.$get(path)).url
+    const href = selector => this.$one(selector).href
+
+    return [
+      ['@import works with ~/, with and without url() and quotes', found(1) && found(2) && found(3)],
+      ['Any other @import is relative to the page', found(4)],
+      ['url() works with ~/, and is relative to the page otherwise',
+        style('.home', 'background-image') === `url("${own('a.png')}")`
+        && style('.page', 'background-image') === `url("${page('a.png')}")`],
+      ['Other text in a style is kept', style('.text', 'content', '::before') === String.raw`"from \"/a/b.css\""`],
+      ['Every form of an import works with ~/', main === 'main' && one === 1 && second === 2 && all.one === 1],
+      ['An import with / or ./ is relative to the page', more === 3 && fromPage === 1],
+      ['import() works with ~/, also with a variable', fromHome === '1,1,1,1,1'],
+      ['import() with / or ./ is relative to the page', fromSite === '1,1,1'],
+      ['import.meta.url is the file of the component', own('.') === page('./components/tests/')],
+      ['import.meta.resolve() is relative to the page, and works with ~/', resolve('./a.js') === page('a.js')
+        && resolve('/a.js') === page('/a.js') && resolve('~/a.js') === own('a.js')
+        && resolve('https://example.com/a.js') === 'https://example.com/a.js'],
+      ['A name which is not in the import map is still an error', fails('unknown-name')],
+      ['Other functions are left alone', calls.import('./a') === './a' && Array.from('./a').join('') === './a'],
+      ['A fetch works with ~/, also in a nested template', fetched().join() === 'part,part,part,part,part,part'],
+      ['Any other fetch is relative to the page', pageFetch().trim().length > 0
+        && await url('./content.html') === page('content.html') && await url('~/relative/part.html') === own('relative/part.html')],
+      ['Links and images work with ~/', href('.link') === own('../a.txt')
+        && this.$one('.set').srcset === `${own('a.png')} 1x, ${own('b.png')} 2x`],
+      ['A value from an expression does too', href('.bound') === own('part.txt')],
+      ['Any other link is relative to the page', href('.page-link') === page('a.txt')],
+      ['A ~/ in the middle of a text is kept', this.$one('.link').title === 'see ' + '~' + '/a.txt'],
+      ['A component with its own folder uses that one',
+        this.$one('test-relative-other').$one('a').href === page('/no-such-folder/a.txt')],
+    ]
+  }
+</script>

@@ -31,7 +31,7 @@
   <button class="trigger" @click="list.push(2); $trigger(() => list)"></button>
   <button class="query" @click="out = $one('.size').textContent"></button>
   <button class="effect" @click="$effect(() => out = `size ${list.length}`)"></button>
-  <button class="import" @click="$import('./import-by-name.html').then(({name}) => out = name)"></button>
+  <button class="import" @click="$import('~/test-import/import-by-name.html').then(({name}) => out = name)"></button>
   <i *if="true"><button class="nested" @click="out = $all('button').length"></button></i>
 </template>
 

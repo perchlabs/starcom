@@ -5,6 +5,7 @@ import type {
   QueryableRoot,
   ComponentBase,
   ComponentIdentity,
+  WebComponent,
 } from './reference.ts'
 import {
   isElement,
@@ -35,8 +36,11 @@ helpers.$import = async function (ref: unknown) {
     const imported = importElements(
       // A copy, because the elements are removed while they are read.
       ArrayFrom(children),
-      // What is given to the component from outside does not belong to its file.
-      isSlot || el.contains(ref as Node) ? undefined : el,
+      // What is given to the component from outside belongs to the component which has this one in its template, or to the
+      // page.  The brackets keep the name of the browser's `host`, which the build would shorten.
+      isSlot || el.contains(ref as Node)
+        ? ((el.getRootNode() as ShadowRoot)['host'] as WebComponent | undefined)?.constructor.def
+        : el,
     )
     loadLazyElements(el[ROOT])
     return imported

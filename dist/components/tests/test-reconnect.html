@@ -25,7 +25,7 @@
   <em *await="Promise.resolve(word)" *then="v" %v></em>
 
   <!-- Only the test answers this address. -->
-  <meta $address="'test-reconnect-url'" $html="'<test-reconnect-child></test-reconnect-child>'" $plain=0 $once=0 $list="[1]">
+  <meta $address="'/test-reconnect-url'" $html="'<test-reconnect-child></test-reconnect-child>'" $plain=0 $once=0 $list="[1]">
   <div *post="address" *then="answer"><test-reconnect-child class="posted"></test-reconnect-child></div>
   <div class="html" %%html></div>
   <meta ().once="once++">
@@ -102,7 +102,7 @@
 
     const realFetch = window.fetch
     let requests = 0
-    window.fetch = (url, options) => url === 'test-reconnect-url'
+    window.fetch = (url, options) => url === '/test-reconnect-url'
       ? (requests++, wait(50).then(() => new Response('')))
       : realFetch(url, options)
 
@@ -172,7 +172,7 @@
     el.$list.push(2)
     el.$trigger(() => el.$list)
     el.$word = 'c'
-    el.$address = 'test-reconnect-url'
+    el.$address = '/test-reconnect-url'
     place.append(el)
     await wait()
     const inPlace = text('small') === '2' && el.$log2.join() === 'a,b,c' && text('em') === 'c' && requests === 1

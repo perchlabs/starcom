@@ -92,7 +92,7 @@ To show something while a fetch is loading, give it a `*then` on the next elemen
 
 **`*await` takes an expression.**  It can also give a value which is not a promise, which then counts as a promise that has already resolved.
 
-**A fetch directive takes a URL or an expression.**  A value which starts with `/`, `./`, `http://` or `https://` is used as the URL exactly as it is written.  Anything else is an expression which must give a string:
+**A fetch directive takes a URL or an expression.**  A value which starts with `/`, `./`, `../`, `http://` or `https://` is the URL itself, and not an expression.  Anything else is an expression which must give a string:
 
 | Value | What it is |
 | --- | --- |
@@ -100,9 +100,13 @@ To show something while a fetch is loading, give it a `*then` on the next elemen
 | `*get="url"` | an expression |
 | `` *get="`/users/${id}`" `` | an expression, because it starts with a backtick |
 | `*get="/users/${id}"` | a URL, in which `${id}` is **not** filled in |
-| `*get="../users"` | an expression, which fails.  Write `*get="'../users'"`. |
+| `*get="./users.html"`, `*get="../users.html"` | a URL, relative to the page |
+| `*get="~/users.html"` | a URL, next to the component file |
+| `*get="users.html"` | an expression, which fails.  Write `*get="./users.html"`. |
 
 The result of an expression is not checked again.  It is already the URL.
+
+**A path is relative to the page**, both in the attribute and in the result of an expression.  One which is written with `~/` is relative to the folder of the component.  See [IMPORT.md](../IMPORT.md#what-a-path-is-relative-to).
 
 **`null` and `undefined` mean "not yet".**  Nothing is sent and nothing is shown.  If a block was shown it is removed, and a request which is still running is cancelled.
 

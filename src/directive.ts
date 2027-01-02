@@ -61,9 +61,9 @@ export const warnValueIgnored = (dir: DirectiveDef) => {
   }
 }
 
-// Whether the value of a directive is a URL without quotes, such as `/a`, `./a` or `https://a.b`, and not an expression.
+// Whether the value of a directive is a URL without quotes, such as `/a`, `./a`, `../a` or `https://a.b`, and not an expression.
 // Only for the value as it is written.  The result of an expression is already the URL.
-export const isDirectiveUrl = (exp: DirectiveExp) => /^(\.?|https?:\/)\//.test(exp)
+export const isDirectiveUrl = (exp: DirectiveExp) => /^(\.{0,2}|https?:\/)\//.test(exp)
 
 // The number of a modifier which limits how often something happens, such as 3 for `.once(3)`, or 1 without a value.
 // When it is not set it is `Infinity`, so that it never runs out.  A wrong number logs a warning and gives 1.

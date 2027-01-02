@@ -38,7 +38,7 @@ A directive definition (`DirectiveDef` in `src/reference.ts`) is a tuple.  When 
 - This rule takes priority over saving bytes.  It may make the bundle slightly larger.
 
 ## Watch for repeated code
-- The definition of a component is read from its element with `constructor.def` twice in `src/`: in [variable.ts](../src/PluginReactive/variable.ts), and in `baseURL` in [component_manager.ts](../src/component_manager.ts).  When there are three or four uses, measure a helper for it and propose it.  Do not add it unasked.  To give the component manager a base, pass the element itself.
+- The definition of a component is read from its element with `constructor.def` three times in `src/`: in [variable.ts](../src/PluginReactive/variable.ts), in [PluginImport.ts](../src/PluginImport.ts), and in `baseURL` in [helpers.ts](../src/helpers.ts).  When there are three or four uses, measure a helper for it and propose it.  Do not add it unasked.  To give the component manager a base, pass the element itself.
 
 ## Reducing bundle size
 Keeping `dist/starcom.js` small is a project goal.  When asked to reduce the bundle size, follow this workflow and these rules.

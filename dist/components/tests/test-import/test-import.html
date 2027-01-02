@@ -1,0 +1,231 @@
+<!--
+  This component is a directory, and it really loads its files.  There are three images with the same name, and each has
+  its own size, which tells which one was loaded: C (40px) is next to this file, P (30px) is in `parts/`, and R (50px) is
+  in the root of the site.
+
+  `$import` reads the `<source>` elements of any element which contains them.  Most are lazy here, so that
+  only their paths are resolved and no file is needed.
+-->
+<meta $image="'test-image'">
+
+<source src="~/parts/import-image">
+
+<template *com="test-import-host">
+  <slot></slot>
+  <script>
+    export function load(ref) {
+      return this.$import(ref ?? this.$one('slot'))
+    }
+  </script>
+</template>
+
+<div class="div" hidden>
+  <source src="~/import-one" title="One" lazy>
+  <p>Stays</p>
+  <base href="~/sub/" lazy>
+  <source src="import-two">
+</div>
+<template class="template"><source src="~/import-one" lazy><source src="~/import-two" lazy></template>
+<div class="load" hidden><source src="~/../../raw-printer"></div>
+<div class="host" hidden></div>
+<div class="lazy" hidden><source src="~/import-lazy-p" lazy></div>
+
+<p>Each row has only one kind of image.</p>
+<div class="images" data-size="40">
+  <img alt="src with ~/" src="~/test-image.svg">
+  <img alt="src with ~/../" src="~/../test-import/test-image.svg">
+  <img alt="src with the full path" src="/components/tests/test-import/test-image.svg">
+  <img alt="src with ./ and the path from the page" src="./components/tests/test-import/test-image.svg">
+  <!-- The last one is used on every screen.  With a `2x` the measured size would depend on the screen and the zoom. -->
+  <img alt="srcset with ~/" srcset="~/parts/test-image.svg 0.1x, ~/test-image.svg 1x">
+  <picture><source srcset="~/test-image.svg"><img alt="picture with ~/" src="/test-image.svg"></picture>
+  <img alt="?src with ~/" ?src="`~/${image}.svg`">
+  <img alt="?src with import.meta.resolve" ?src="resolve(image)">
+  <img alt="?src from an imported module" ?src="moduleImage()">
+  <template *if="true"><img alt="src with ~/ in a nested template" src="~/test-image.svg"></template>
+  <i title="url() with ~/" class="url-home"></i>
+  <i title="url() with ~/ and no quotes" class="url-plain"></i>
+  <i title="image-set() with ~/" class="url-set"></i>
+</div>
+<div class="images" data-size="30">
+  <img alt="src with ~/parts/" src="~/parts/test-image.svg">
+  <img alt="?src with ~/parts/" ?src="`~/parts/${image}.svg`">
+  <i title="url() with ~/parts/" class="url-parts"></i>
+</div>
+<div class="images" data-size="50">
+  <img alt="src with /" src="/test-image.svg">
+  <img alt="src with ./" src="./test-image.svg">
+  <img alt="src without a prefix" src="test-image.svg">
+  <img alt="?src with /" ?src="`/${image}.svg`">
+  <img alt="?src with ./" ?src="`./${image}.svg`">
+  <i title="url() with /" class="url-root"></i>
+  <i title="url() with ./" class="url-page"></i>
+</div>
+<import-image src="~/test-image.svg"></import-image>
+
+<style>
+  .images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  /* The box is as large as the image in it. */
+  i::before { display: block; }
+  .url-home::before { content: url("~/test-image.svg"); }
+  .url-plain::before { content: url(~/test-image.svg); }
+  .url-set::before { content: image-set("~/parts/test-image.svg" 0.1x, "~/test-image.svg" 1x); }
+  .url-parts::before { content: url("~/parts/test-image.svg"); }
+  .url-root::before { content: url("/test-image.svg"); }
+  .url-page::before { content: url("./test-image.svg"); }
+</style>
+
+<script>
+  import {image, nested, where} from '~/module.js'
+
+  export const moduleImage = () => image
+  export const resolve = name => import.meta.resolve('~/' + name + '.svg')
+
+  const own = path => new URL(path, import.meta.url).href
+  const page = path => new URL(path, document.baseURI).href
+  // A component cannot be defined again, so each run uses a new name.
+  let runs = 0
+
+  const paths = async result => (await result).map(({ident}) => ident.path).join()
+
+  const isLoaded = async (el, size) => {
+    // The image of a style has no event, so its box is measured.
+    const width = () => el.localName === 'img' ? el.naturalWidth : el.offsetWidth
+    for (let i = 0; i < 40 && !width(); i++) {
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    return width() === size
+  }
+
+  const checkImages = async elements => Promise.all(elements.map(async el =>
+    [`The right image loads: ${el.alt ?? el.title}`, await isLoaded(el, +el.closest('.images').dataset.size)]))
+
+  const checkImports = async () => {
+    const file = 'module'
+    const inVariable = '~/module.js'
+    const pagePath = './components/tests/test-import/module.js'
+    const forms = {
+      'with ~/': () => import('~/module.js'),
+      'with ~/../': () => import('~/../test-import/module.js'),
+      'with ~/ and a template string': () => import(`~/${file}.js`),
+      'with ~/ and a +': () => import('~/' + file + '.js'),
+      'with ~/ in a variable': () => import(inVariable),
+      'with /': () => import('/components/tests/test-import/module.js'),
+      'with ./': () => import('./components/tests/test-import/module.js'),
+      'with ./ in a variable, and import.meta.resolve': () => import(import.meta.resolve(pagePath)),
+      'of a name in the import map': () => import('@com/tests/test-import/module.js'),
+      'of JSON': async () => (await import('~/data.json', {with: {type: 'json'}})).default,
+    }
+    const results = await Promise.allSettled(Object.values(forms).map(load => load()))
+    return Object.keys(forms).map((form, i) => [`import() works ${form}`, results[i].value?.where === 'component'])
+  }
+
+  export async function run() {
+    const images = await checkImages([...this.$all('.images img, .images i')])
+    const imports = await checkImports()
+    const part = this.$one('import-image')
+    await customElements.whenDefined('import-image')
+    const [partOwn, partGiven] = part.images()
+    const inPart = await isLoaded(partOwn, 30) && await isLoaded(partGiven, 40)
+    const requests = performance.getEntriesByType('resource')
+
+    const get = selector => this.$one(selector)
+
+    const div = get('.div')
+    const data = await this.$import(div)
+    const names = data.map(({ident}) => ident.name).join() === 'import-one,import-two'
+    const base = data[0].ident.path === own('./import-one.html') && data[1].ident.path === own('./sub/import-two.html')
+    const attributes = data[0].attributes.title === 'One'
+    const removed = div.children.length === 1 && div.textContent.trim() === 'Stays'
+
+    const both = [own('./import-one.html'), own('./import-two.html')].join()
+    const template = await paths(this.$import(get('.template'))) === both
+
+    const fragment = document.createRange().createContextualFragment('<source src="~/import-one" lazy>')
+    const inFragment = await paths(this.$import(fragment)) === own('./import-one.html')
+
+    await this.$import(get('.load'))
+    const loaded = await Promise.race([
+      customElements.whenDefined('raw-printer'),
+      new Promise(resolve => setTimeout(resolve, 4000)),
+    ])
+
+    const host = document.createElement('test-import-host')
+    host.innerHTML = '<div><source src="~/import-one" lazy></div><source src="import-two" lazy>'
+    get('.host').append(host)
+    await customElements.whenDefined('test-import-host')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    const child = await paths(host.load(host.firstChild)) === own('./import-one.html')
+    const slot = await paths(host.load()) === own('./import-two.html')
+    // Now the same in the page.
+    host.innerHTML = '<div><source src="./import-one" lazy></div><source src="import-two" lazy>'
+    document.body.append(host)
+    const childInPage = await paths(host.load(host.firstChild)) === page('./import-one.html')
+    const slotInPage = await paths(host.load()) === page('./import-two.html')
+    host.remove()
+
+    // An element is only undefined because of its `is` in a browser which supports that, so not in Safari.
+    const lazy = get('.lazy')
+    const lazyName = 'import-lazy-p'
+    const canExtend = document.createElement('p', {is: lazyName}).matches(':not(:defined)')
+    // It is loaded already when the test runs again.
+    const wasLoaded = customElements.get(lazyName)
+    await this.$import(lazy)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const unused = wasLoaded || !customElements.get(lazyName)
+    lazy.innerHTML = `<p is="${lazyName}"></p>`
+    const used = !canExtend || await Promise.race([
+      customElements.whenDefined(lazyName),
+      new Promise(resolve => setTimeout(resolve, 4000)),
+    ])
+
+    const byName = (await this.$import('test-import-host'))?.name === 'test-import-host'
+      && (await this.$import('import-by-name'))?.path === own('./import-by-name.html')
+    const bare = document.createRange().createContextualFragment('<source src="import-one" lazy>')
+    const nextTo = await paths(this.$import(bare)) === own('./import-one.html')
+
+    // Both are logged: one is not a name, and the other is not in the import map.
+    const wrong = '<source src="invalid"><source src="@unknown/import-one" lazy>'
+    const mixed = document.createRange().createContextualFragment(`${wrong}<source src="~/import-two" lazy>`)
+    const skips = await paths(this.$import(mixed).catch(() => [])) === own('./import-two.html')
+
+    const wrongName = `test-import-wrong-${++runs}`
+    const wrongTemplate = document.createElement('template')
+    wrongTemplate.setAttribute('*com', wrongName)
+    wrongTemplate.innerHTML = `${wrong}<b>Works</b>`
+    document.body.append(wrongTemplate)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const stillDefined = !!customElements.get(wrongName)
+
+    const nothing = await this.$import(null) === undefined && await this.$import(5) === undefined
+
+    return [
+      ...images,
+      ['A component in a subfolder has its own folder, and keeps that of a path which it is given', inPart],
+      ['Nothing was requested with a ~ in its path', requests.length > 0 && !requests.some(({name}) => name.includes('~'))],
+      ['A static import works, also of a file next to the imported one', where === 'component' && nested === 'parts'],
+      ...imports,
+      ['An element gives its <source> elements, with their attributes', names && attributes],
+      ['A <base> can have ~/ too', base],
+      ['Only the elements which are read are removed', removed],
+      ['A <template> gives those of its content', template],
+      ['A fragment works too', inFragment],
+      ['A component which is not lazy is loaded', !!loaded],
+      ['A lazy component is loaded once it is used, also as `is` of another element', !!unused && !!used],
+      ['A name gives the known component, or loads the file with that name in the same folder', byName],
+      ['A <source> can be only a name too', nextTo],
+      ['A <slot> gives what is assigned to it, and a name is next to the file which the component is used in', slot],
+      ['A child of the component is too', child],
+      ['Both are relative to the page when it is used there', childInPage && slotInPage],
+      ['A wrong <source> is left out, and the others are still read', skips],
+      ['A component with a wrong <source> still works', stillDefined],
+      ['Other values give nothing', nothing],
+    ]
+  }
+</script>

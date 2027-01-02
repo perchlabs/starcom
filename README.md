@@ -3,8 +3,8 @@
 
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
-- `24.5k` minified
-- `11.8k` gzipped
+- `24.9k` minified
+- `12.0k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -716,7 +716,7 @@ While the value is `null` or `undefined` nothing is shown.  So a button can star
 
 `*get`, `*query`, `*post`, `*put`, `*patch`, `*delete` fetch directives can be used as the promise initiator.  The text of the response will be the unnamed default store value.  The `%%` raw html directive can be used to print it.
 
-A URL which starts with `/`, `./`, `http://` or `https://` needs no quotes.  Any other value is an expression.
+A URL which starts with `/`, `./`, `../`, `http://` or `https://` needs no quotes.  Any other value is an expression.  Start it with `~/` for a file next to the component, such as `~/users.html`.
 
 ```html
 <!-- *get creates and stores a fetch promise to the default store value -->
@@ -911,7 +911,12 @@ A path without an extension is a `.html` file.  You may also write the extension
 
 You may use an [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) for component paths.
 
-Paths which start with `./` or `../` are relative to the component file they are used in, or to the page when the component is not from a file.  This also applies to `this.$import('./other-component')`.
+Paths which start with `/`, `./` or `../` are relative to the page, as in any HTML.  Paths which start with `~/` are relative to the folder of the component.  This is the same everywhere in a component: in attributes, scripts and styles.
+
+```html
+<source src="~/other-component">
+<img src="~/logo.png">
+```
 
 Use a `base` element to reduce redundancy.  Settings on `base` are sticky until the next `base`.
 
@@ -978,7 +983,7 @@ It removes the elements which it reads, and returns the `ident` (`name` and `pat
 </script>
 ```
 
-Relative paths in the component's own elements are relative to its file.  In a `<slot>`, or in the children of the component, they are relative to the page.
+`~/` is always the folder of the component which it is written in, also for elements which are given to another component.
 
 ### Importing Components As Directory
 
@@ -1007,8 +1012,8 @@ The component is a `.html` file with the same name as its directory.
 <main></main>
 
 <script>
-  import lib from './important_library.js'
-  import data from './field_data.json' with { type: 'json' }
+  import lib from '~/important_library.js'
+  import data from '~/field_data.json' with { type: 'json' }
 
   export function connectedCallback() {
     const main = this.$one('main')
@@ -1019,9 +1024,11 @@ The component is a `.html` file with the same name as its directory.
 
 <style>
   /* This CSS will not escape the shadow dom */
-  @import "./data_theme.css";
+  @import "~/data_theme.css";
 </style>
 ```
+
+Use `~/` for the files of the component, also in `url(~/logo.png)` and ``import(`~/lang/${name}.js`)``.
 
 ### Inlining Component Files
 
@@ -1032,14 +1039,14 @@ A server can put component files into the page, which saves a request for each o
   <!-- Contents of the file -->
   <script>
     // Imports /components/nested-directory/library.js
-    import lib from './library.js'
+    import lib from '~/library.js'
   </script>
 </template>
 ```
 
 The component is named `my-component` and works as if it had been loaded from that path.  A `source` tag for the same file does not fetch it again.  Paths without an extension, directories (`/`) and [importmap](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap) paths can be used too.
 
-In a template without a path, relative imports are resolved against the page, or against the component file which the template is in.
+In a template without a path, `~/` is the folder of the page, or of the component file which the template is in.
 
 ### Advanced Examples
 

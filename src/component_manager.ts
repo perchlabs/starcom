@@ -35,9 +35,7 @@ import {
 import {
   ArrayFrom,
   createTemplate,
-  isElement,
   isFunction,
-  isString,
   cloneTemplateContent,
   lowerNodeName,
   reComponentPath,
@@ -51,16 +49,11 @@ import {
   ObjectCreate,
   ObjectDescriptors,
 } from './common.ts'
-import { DATA, helpers, HOST, noData, ROOT } from './helpers.ts'
+import { baseURL, DATA, helpers, HOST, noData, ROOT } from './helpers.ts'
 import { getDirectives } from './directive.ts'
 import plugMan from './plugin_manager.ts'
 
 const AUTO_NAME_PREFIX = 'starcom'
-
-// The URL of a base, or of the page without one.  An element is told apart by its type, because it can have a
-// `path` prop.
-const baseURL = (base: ComponentBase = document.baseURI) =>
-  isString(base) ? base : (isElement(base as Node) ? (base as WebComponent).constructor.def : base as ComponentDef).path
 
 // Set when Starcom starts.
 let plugins: PluginManager
@@ -92,8 +85,9 @@ export const man: ComponentManager = {
     return name in defs || !!customElements.get(name)
   },
 
-  // Give the name and the path of a component.  `ref` is its URL, or only its name, which stands for a file next to
-  // the base.  The base is normally the component which it is used in, and the page when there is none.
+  // Give the name and the path of a component.  `ref` is its URL, which is relative to the page, or only its name, which
+  // stands for a file next to the base.  The base is normally the component which it is used in, and the page when there
+  // is none.
   resolve(ref: string, base?: ComponentBase): ComponentIdentity {
     const matches = reComponentPath.exec(ref)
     if (!matches) {
@@ -110,7 +104,7 @@ export const man: ComponentManager = {
       name: name.toLowerCase(),
       // `import.meta.resolve` alone would use the location of this script.  It is needed for import maps, which
       // only apply to a URL with a folder, such as `@com/my-component`.
-      path: import.meta.resolve(/^([./]|[^/]*$)/.test(ref) ? new URL(ref, baseURL(base)).href : ref),
+      path: import.meta.resolve(/^([./]|[^/]*$)/.test(ref) ? new URL(ref, ref.includes('/') ? document.baseURI : baseURL(base)).href : ref),
     }
   },
 
@@ -184,16 +178,16 @@ const defineComponent = async (def: ComponentDef) => {
   script?.remove()
 
   const blobURL = URL.createObjectURL(
-    // Overwrite the path that paths are resolved against within this module.
+    // The URL is the one of the component, and `resolve` is relative to the page, like any other path.  The browser would
+    // use the blob for both, so its own `resolve` only gets full URLs and the names of an import map.  Nothing is declared,
+    // as the script could use the same name.
     new Blob([
-      `import.meta.url=${JSON.stringify(path)};\n`,
+      `import.meta.url=${JSON.stringify(path)};`,
+      'import.meta.resolve=(r=>p=>r(/^[.]{0,2}[/]/.test(p)?new URL(p,document.baseURI).href:p))(import.meta.resolve);\n',
       script?.text ?? '',
     ], {type: 'text/javascript'})
   )
-  const module = await import(
-    /* @vite-ignore */
-    blobURL
-  )
+  const module = await import(blobURL)
   URL.revokeObjectURL(blobURL)
 
   const {

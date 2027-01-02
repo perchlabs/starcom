@@ -5,10 +5,10 @@
 <main></main>
 
 <script>
-  import hljs from './highlight.min.js'
-  import cssLanguage from './languages/css.min.js'
-  import xmlLanguage from './languages/xml.min.js'
-  import jsLanguage from './languages/javascript.min.js'
+  import hljs from '~/highlight.min.js'
+  import cssLanguage from '~/languages/css.min.js'
+  import xmlLanguage from '~/languages/xml.min.js'
+  import jsLanguage from '~/languages/javascript.min.js'
   hljs.registerLanguage('css', cssLanguage)
   hljs.registerLanguage('html', xmlLanguage)
   hljs.registerLanguage('javascript', jsLanguage)
@@ -49,7 +49,7 @@
 </script>
 
 <style>
-  @import './styles/stackoverflow-light.min.css';
+  @import '~/styles/stackoverflow-light.min.css';
 
   :host {
     display: block;
