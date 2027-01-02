@@ -31,7 +31,7 @@
   export async function run() {
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
-    const find = selector => this.$querySelector(selector)
+    const find = selector => this.$one(selector)
     const attrs = (selector, ...names) => names.map(name => find(selector).getAttribute(name))
     await wait()
 

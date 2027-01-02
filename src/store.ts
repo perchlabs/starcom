@@ -3,7 +3,7 @@ import {
   ReactiveFlags,
   type ReactiveNode,
 } from './alien-signals/system.ts'
-import { isFunction, attempt } from './common.ts'
+import { isFunction, attempt, logWarn } from './common.ts'
 
 // Signals, computed values and effects, built on the core of alien-signals.  Its files are unchanged
 // copies, so that they can be updated.  Its `index.ts` is not used.
@@ -22,6 +22,8 @@ interface StoreNode extends ReactiveNode {
   // How often it was given to `$trigger`, for a value which was changed in place.
   touched?: number
   label?: string
+  // Only for a signal which `$reset` can set back.
+  getDefault?: () => unknown
 }
 
 // Tells the links made by one run apart from those of another.
@@ -142,6 +144,7 @@ const createNode = (
   value?: any,
   fn?: StoreNode['fn'],
   label?: string,
+  getDefault?: StoreNode['getDefault'],
 ): StoreNode => ({
   flags,
   value,
@@ -149,6 +152,7 @@ const createNode = (
   fn,
   touched: 0,
   label,
+  getDefault,
   deps: undefined,
   depsTail: undefined,
   subs: undefined,
@@ -166,13 +170,18 @@ const read = (node: StoreNode) => {
   return node.value
 }
 
+// The effects which use it only run at the next `flush`.
+const write = (node: StoreNode, value: unknown) => {
+  if (node.next !== (node.next = value)) {
+    node.flags = ReactiveFlags.Mutable | ReactiveFlags.Dirty
+    return notifySubs(node)
+  }
+}
+
 const createAccessor = (node: StoreNode) => (...args: any[]) => {
   if (args.length) {
-    if (!node.fn && node.next !== (node.next = args[0])) {
-      node.flags = ReactiveFlags.Mutable | ReactiveFlags.Dirty
-      if (notifySubs(node)) {
-        flush()
-      }
+    if (!node.fn && write(node, args[0])) {
+      flush()
     }
   } else {
     return read(node)
@@ -180,8 +189,8 @@ const createAccessor = (node: StoreNode) => (...args: any[]) => {
 }
 
 // Read by calling it without an argument, and written by calling it with one.
-export const createSignal = <T>(value?: T) => createAccessor(
-  createNode(ReactiveFlags.Mutable, value)
+export const createSignal = <T>(value?: T, getDefault?: () => unknown) => createAccessor(
+  createNode(ReactiveFlags.Mutable, value, undefined, undefined, getDefault)
 ) as {
   (): T
   (value: T): void
@@ -241,21 +250,42 @@ export const createEffect = (fn: () => unknown, label?: string) => {
   }
 }
 
-// Rerun what depends on the data which `fn` reads, for a value which was changed in place.
-export const trigger = (fn: () => unknown) => {
-  const node = createNode(ReactiveFlags.None, undefined, fn, '$trigger')
+// The signals and computed values which `fn` reads itself.
+const getDeps = (fn: () => unknown, label: string) => {
+  const node = createNode(ReactiveFlags.None, undefined, fn, label)
+  const deps: StoreNode[] = []
   run(node, ReactiveFlags.Watching)
   node.flags = ReactiveFlags.None
   let next = node.deps
   while (next) {
-    const dep = next.dep as StoreNode
-    dep.touched!++
+    deps.push(next.dep as StoreNode)
     next = unlink(next, node)
+  }
+  return deps
+}
+
+// Rerun what depends on the data which `fn` reads, for a value which was changed in place.
+export const trigger = (fn: () => unknown) => {
+  getDeps(fn, '$trigger').forEach(dep => {
+    dep.touched!++
     const subs = notifySubs(dep)
     if (subs) {
       shallowPropagate(subs)
     }
-  }
+  })
+  flush()
+}
+
+// Set the variables which `fn` reads back to their defaults, which are evaluated again.  What depends on them runs once,
+// after all of them are set.
+export const reset = (fn: () => unknown) => {
+  getDeps(fn, '$reset').forEach(dep => {
+    if (dep.getDefault) {
+      write(dep, untracked(dep.getDefault))
+    } else {
+      logWarn(`[$reset] no default: ${fn}`)
+    }
+  })
   flush()
 }
 

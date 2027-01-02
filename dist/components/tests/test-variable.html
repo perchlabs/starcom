@@ -10,7 +10,7 @@
 
   <meta
     $local=0
-    $share.sync=0
+    $share.component=0
     $persist.save=0
     $brief-save.save(10s)=0
     $brief-cache.cache(10s)=0
@@ -119,12 +119,12 @@
 <!-- Both are a `<p>`, but they must not share their variables. -->
 <template *com="test-variable-first-p">
   <param +extends="p">
-  <meta $share.sync=1 $persist.save=1>
+  <meta $share.component=1 $persist.save=1>
   <script>export default class extends HTMLParagraphElement {}</script>
 </template>
 <template *com="test-variable-second-p">
   <param +extends="p">
-  <meta $share.sync=2 $persist.save=2>
+  <meta $share.component=2 $persist.save=2>
   <script>export default class extends HTMLParagraphElement {}</script>
 </template>
 
@@ -168,16 +168,16 @@ Outside it is <b %outer></b>
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
     await wait()
-    const one = this.$querySelector('.one')
-    const two = this.$querySelector('.two')
+    const one = this.$one('.one')
+    const two = this.$one('.two')
 
-    const read = (el, row) => Number(el.$querySelector(`.${row} > b`).textContent)
+    const read = (el, row) => Number(el.$one(`.${row} > b`).textContent)
     const press = async (el, row, sign) => {
-      const [less, more] = el.$querySelectorAll(`.${row} > button`)
+      const [less, more] = el.$all(`.${row} > button`)
       ;(sign === '+' ? more : less).click()
       await wait()
     }
-    const saved = name => Number(localStorage.getItem(`*com-${name}`))
+    const saved = name => Number(localStorage.getItem(`*com-save-${name}`))
 
     await press(one, 'count', '+')
     const countUp = read(one, 'count') === 1 && one.count === 1
@@ -196,7 +196,7 @@ Outside it is <b %outer></b>
     const sum = ['count', 'local', 'share', 'persist'].reduce((sum, row) => sum + read(one, row), 0)
     check('A .calc variable follows the variables it uses', read(one, 'total') === sum)
     await press(two, 'share', '-')
-    check('A .sync variable is the same in every component with the same name',
+    check('A .component variable is the same in every component with the same name',
       shareUp, read(one, 'share') === share, read(two, 'share') === share)
 
     const key = 'test-variable-counter-persist'
@@ -211,7 +211,7 @@ Outside it is <b %outer></b>
     const keys = []
     const load = async (mod, age, value = 5) => {
       const name = `test-variable-expire-${++runs}`
-      const key = `*com-${name}-value`
+      const key = `*com-${mod.split('(')[0]}-${name}-value`
       keys.push(key, `${key}.time`)
       if (age != null) {
         localStorage.setItem(key, value)
@@ -223,7 +223,7 @@ Outside it is <b %outer></b>
       document.body.append(template)
       await wait()
       const el = document.createElement(name)
-      this.$querySelector('.place').append(el)
+      this.$one('.place').append(el)
       await wait()
       return {el, value: el.$value, age: () => Date.now() - localStorage.getItem(`${key}.time`), key}
     }
@@ -246,8 +246,8 @@ Outside it is <b %outer></b>
       fresh.value === 1 && fresh.age() < SECOND, plain.value === 5, plainCache.value === 5, wrong.value === 5)
     keys.forEach(key => localStorage.removeItem(key))
 
-    const unnamed = this.$querySelector('test-variable-default')
-    const printed = name => unnamed.$querySelector(`.${name}`).textContent
+    const unnamed = this.$one('test-variable-default')
+    const printed = name => unnamed.$one(`.${name}`).textContent
     check('$ without a name sets the default value, which % and %% without a name print',
       printed('outer') === 'outer', printed('raw') === 'x')
     check('The nearest default value is used', printed('inner') === 'inner')
@@ -257,7 +257,7 @@ Outside it is <b %outer></b>
     await wait()
     check('A default value with .calc follows other variables', before === '2', printed('calc') === '4')
 
-    const reader = this.$querySelector('.reader')
+    const reader = this.$one('.reader')
     reader.$value++
     await wait()
     check('A component which reads a variable when it starts is not replaced when that changes', reader.isConnected)
@@ -267,7 +267,7 @@ Outside it is <b %outer></b>
     check('Such a component inside an *if still saves its .save variable', saved('test-variable-reader-saved') === next)
 
     // Safari does not have `is`.  An element made by a script has no `is` attribute.
-    const [first, second] = this.$querySelectorAll('p[is]')
+    const [first, second] = this.$all('p[is]')
     if (first.$share) {
       const made = document.createElement('p', {is: 'test-variable-second-p'})
       second.after(made)

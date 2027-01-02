@@ -9,12 +9,10 @@ export const _variable = {
   ops: '$',
   prepare: (ctx, _el, dir) => {
     const [exp, mods, , camel] = dir
-    if (mods['global-pipe']) {
-      throw 'only for <param>'
-    }
     if (mods.pipe) {
       warnValueIgnored(dir)
     }
-    addVar(ctx, camel ?? DEFAULT_KEY, ctx.eval(exp), mods)
+    const getDefault = () => ctx.eval(exp)
+    addVar(ctx, camel ?? DEFAULT_KEY, getDefault(), mods, getDefault)
   },
 } satisfies PassiveDirective<VarMods>

@@ -100,7 +100,7 @@
     }
 
     resume() {
-      this.$querySelector('main').focus({preventScroll: true})
+      this.$one('main').focus({preventScroll: true})
       this.$phase = 'playing'
       this.#wait()
     }

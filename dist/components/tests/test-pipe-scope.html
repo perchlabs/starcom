@@ -1,7 +1,4 @@
-<!--
-  `$name.pipe` is a pipe of its own component, which can be passed to another one.  `<param $name.global-pipe>` is the
-  same pipe in every component.
--->
+<!-- `$name.pipe` is a pipe for the scope which declares it.  A `<param>` cannot declare one. -->
 <template *com="test-pipe-local">
   <meta $test-scope.pipe $got="[]">
   <meta |@test-scope="got">
@@ -9,45 +6,17 @@
   <section $test-scope.pipe $inner.pipe><b |%test-scope>inner</b></section>
 </template>
 
-<template *com="test-pipe-global">
-  <param $test-scope.global-pipe>
-  <meta $got="[]">
-  <meta |@test-scope="got">
-  <button @click="testScope = 'sent'"></button>
-</template>
-
-<!-- Has a pipe of its own, unless it is given one. -->
 <template *com="test-pipe-param">
-  <param $line.pipe $start>
-  <meta $got="[]">
-  <meta |@line="got">
-  <meta |line="start || undefined">
-  <button @click="line = 'child'"></button>
-  <i |%line></i>
-</template>
-
-<template *com="test-pipe-parent">
-  <meta $one.pipe $two.pipe $use-two=false $got="[]" $got-two="[]" $text>
-  <meta |@one="got" |@two="gotTwo">
-  <test-pipe-param class="given" ?line="useTwo ? two : one" ?start="'first'"></test-pipe-param>
-  <test-pipe-param class="own" ?start="'mine'"></test-pipe-param>
-  <test-pipe-param class="text" ?line="text" ?start="undefined"></test-pipe-param>
-  <button class="one" @click="one = 'parent'"></button>
-  <button class="two" @click="two = 'other'"></button>
-</template>
-
-<!-- The value logs a warning when the component is defined. -->
-<template *com="test-pipe-mistake">
-  <param $valued.pipe="1">
-  <b $wrong.global-pipe |wrong="1"></b>
+  <param $line.pipe>
+  <b |%line>none</b>
 </template>
 
 <div class="place" hidden></div>
 
 <h4>Try it</h4>
-<meta $shared.pipe>
-<button @click="shared.send(new Date().toLocaleTimeString())">Send to the component</button>
-<test-pipe-param ?line="shared"></test-pipe-param>
+<meta $outer.pipe>
+<button @click="outer.send(new Date().toLocaleTimeString())">Send to the component</button>
+<span |%outer></span>
 
 <script>
   const wait = (ms = 60) => new Promise(resolve => setTimeout(resolve, ms))
@@ -55,7 +24,7 @@
   export async function run() {
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
-    const place = this.$querySelector('.place')
+    const place = this.$one('.place')
     const add = name => {
       const el = document.createElement(name)
       place.append(el)
@@ -66,15 +35,12 @@
     console.error = console.warn = (...args) => logs.push(args.join(' '))
     try {
       const locals = [add('test-pipe-local'), add('test-pipe-local')]
-      const globals = [add('test-pipe-global'), add('test-pipe-global')]
-      const parent = add('test-pipe-parent')
       await wait()
 
-      locals[0].$querySelector('button').click()
+      locals[0].$one('button').click()
       await wait()
-      check('A pipe is only for its own component', locals[0].$got.join() === 'sent', !locals[1].$got.length,
-        !globals[0].$got.length)
-      check('One which is declared inside is another one', locals[0].$querySelector('b').textContent === 'inner')
+      check('A pipe is only for its own component', locals[0].$got.join() === 'sent', !locals[1].$got.length)
+      check('One which is declared inside is another one', locals[0].$one('b').textContent === 'inner')
 
       check('The element has the pipes of its top level, but not the inner ones',
         typeof locals[1].$testScope.send === 'function', locals[0].$testScope !== locals[1].$testScope, !('$inner' in locals[0]))
@@ -90,45 +56,10 @@
       await wait()
       check('undefined is never sent, also not from code', locals[1].$got.length === 1)
 
-      globals[0].$querySelector('button').click()
-      await wait()
-      check('A global pipe is the same in every component', globals.every(el => el.$got.join() === 'sent'))
-      check('It is not the local one of the same name', locals[0].$got.length === 1, locals[1].$got.length === 1,
-        globals[0].$testScope === globals[1].$testScope)
-
-      const find = name => parent.$querySelector(`.${name}`)
-      const [given, own, text] = ['given', 'own', 'text'].map(find)
-      check('A component uses the pipe which it is given, also for its first message',
-        parent.$got.join() === 'first', given.$got.join() === 'first')
-      check('Without one it has its own', own.$got.join() === 'mine')
-      given.$querySelector('button').click()
-      find('one').click()
-      await wait()
-      check('Both sides send and get', parent.$got.join() === 'first,child,parent', given.$got.join() === 'first,child,parent',
-        given.$querySelector('i').textContent === 'parent')
-
-      parent.$useTwo = true
-      await wait()
-      find('one').click()
-      find('two').click()
-      given.$querySelector('button').click()
-      await wait()
-      check('It can be given another one later', parent.$gotTwo.join() === 'other,child',
-        given.$got.join() === 'first,child,parent,other,child')
-
-      parent.$text = 'a'
-      await wait()
-      parent.$text = 'b'
-      await wait()
-      check('Anything else is sent to its own pipe', text.$got.join() === 'a,b')
-      text.setAttribute('line', 'c')
-      await wait()
-      check('An attribute is not', text.$got.length === 2)
-
       check('No errors until now', !logs.length)
-      add('test-pipe-mistake')
+      add('test-pipe-param')
       await wait()
-      check('A global pipe needs a <param>', logs.some(log => log.includes('[$wrong.global-pipe] only for <param>')))
+      check('A <param> does not declare a pipe', logs.some(log => log.includes('pipe not declared')))
     } finally {
       console.error = error
       console.warn = warn

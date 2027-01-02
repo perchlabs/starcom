@@ -1,29 +1,6 @@
 <!--
-  A pipe is a stream of messages, which every component that declares it can send, print and handle.  Pipes
-  are shared by the whole page, so the checks have pipes of their own.
+  A pipe is a stream of messages, which the component that declares it can send, print and handle.
 -->
-<template *com="test-pipe-target">
-  <param $try-pipe.global-pipe $fetch-pipe.global-pipe>
-  <h5>Inside another component</h5>
-  <div>Message: <span class="message" |%try-pipe></span></div>
-  <div>Fetched: <span class="fetched" |%%fetch-pipe></span></div>
-
-  <style>
-    :host {
-      display: block;
-      padding: 0.5rem;
-      border: 1px dashed gray;
-    }
-    h5 {
-      margin: 0 0 0.3rem;
-    }
-    div {
-      display: flex;
-      gap: 0.5rem;
-    }
-  </style>
-</template>
-
 <!-- The pipe replaces the variable, because it is declared last. -->
 <template *com="test-pipe-clash">
   <meta $test-clash=1 $test-clash.pipe>
@@ -51,7 +28,7 @@
   $list-late
   $live="[]"
   $young="[]"
-  $all="[]"
+  $every="[]"
   $errors=0
   $fetches="[]"
   $failures="[]"
@@ -83,18 +60,19 @@
   <test-pipe-clash></test-pipe-clash>
 
   <!-- A fetch on a `<meta>`, which leaves no element. -->
+  <!-- Each has its own URL.  Firefox sometimes gives an empty body when equal requests share its cache. -->
   <meta $test-fetch.pipe $test-error.pipe $test-done.pipe>
-  <p class="fetch-meta"><meta *get="/content.html" |test-fetch></p>
+  <p class="fetch-meta"><meta *get="/content.html?meta" |test-fetch></p>
   <p class="fetch-blocks">
     <meta *get="/does-not-exist">
     <meta *then="res" |test-fetch="res">
     <meta *catch="err" |test-error="err.status">
   </p>
-  <p class="fetch-quiet"><meta *get="/content.html" *then |test-done="'done'"></p>
-  <p class="fetch-effect"><meta *get="/content.html" *then ()="finished++"></p>
+  <p class="fetch-quiet"><meta *get="/content.html?quiet" *then |test-done="'done'"></p>
+  <p class="fetch-effect"><meta *get="/content.html?effect" *then ()="finished++"></p>
   <meta |@test-fetch="fetches = [...fetches, $msg]">
   <meta |@test-error="failures = [...failures, $msg]">
-  <p class="fetch-listen" *get="/content.html" |@test-fetch="0" %%></p>
+  <p class="fetch-listen" *get="/content.html?listen" |@test-fetch="0" %%></p>
   <b class="done" |%test-done></b>
 
   <!-- Sent from code. -->
@@ -119,12 +97,12 @@
   <div *if="!away">
     <meta |@test-expire.expire(0)="live = [...live, $msg]">
     <meta |@test-expire.expire(150ms)="young = [...young, $msg]">
-    <meta |@test-expire="all = [...all, $msg]">
+    <meta |@test-expire="every = [...every, $msg]">
   </div>
 </div>
 
 <h4>Try it</h4>
-<param $try-pipe.global-pipe $fetch-pipe.global-pipe>
+<meta $try-pipe.pipe $fetch-pipe.pipe>
 <meta $draft="'Hello <b>pipe</b>'" $show=true>
 <form @submit.prevent="tryPipe = draft">
   <input ?@value="draft" aria-label="Message">
@@ -150,8 +128,8 @@
   <div class="box" *if="show" |%try-pipe>No message yet</div>
   <div class="box gone" *else>not listening</div>
 
-  <span>Elsewhere</span>
-  <test-pipe-target></test-pipe-target>
+  <span>Fetched</span>
+  <div class="box fetched" |%%fetch-pipe></div>
 </div>
 
 <script>
@@ -171,7 +149,7 @@
   }
 
   export async function run() {
-    const get = selector => this.$querySelector(selector)
+    const get = selector => this.$one(selector)
     const has = (selector, text) => get(selector)?.textContent === text
     await wait()
 
@@ -244,20 +222,18 @@
     await wait(20)
     this.$away = false
     await wait()
-    const kept = this.$all.join() === 'long,fresh'
+    const kept = this.$every.join() === 'long,fresh'
     const limited = this.$young.join() === 'fresh' && !this.$live.length
     pipe.send('now', 0)
     await wait()
-    const live = [this.$all, this.$young, this.$live].every(list => list.at(-1) === 'now') && this.$live.length === 1
+    const live = [this.$every, this.$young, this.$live].every(list => list.at(-1) === 'now') && this.$live.length === 1
 
-    // The listeners of the other component.
-    const target = get('test-pipe-target')
-    const inTarget = selector => target.$querySelector(selector).textContent.trim()
     get('form').requestSubmit()
     await wait()
-    const elsewhere = inTarget('.message') === 'Hello <b>pipe</b>' && has('.log', 'Hello <b>pipe</b>')
+    const submitted = has('.log', 'Hello <b>pipe</b>')
+    const getFetched = () => get('.fetched').textContent.trim()
     // A slow server gets a few seconds.
-    for (let i = 0; i < 20 && !inTarget('.fetched'); i++) {
+    for (let i = 0; i < 20 && !getFetched(); i++) {
       await wait()
     }
     for (let i = 0; i < 20 && !(this.$fetches.length && this.$failures.length && this.$finished && has('.done', 'done')
@@ -269,7 +245,7 @@
     const metaQuiet = has('.done', 'done') && this.$finished === 1 &&
       has('.fetch-quiet', '') && has('.fetch-effect', '')
     const fetchListens = get('.fetch-listen').textContent.trim() === 'abcdef'
-    const fetched = inTarget('.fetched') === 'abcdef' && !get('.fetch')?.textContent.trim()
+    const fetched = getFetched() === 'abcdef' && !get('.fetch')?.textContent.trim()
 
     this.$testing = false
 
@@ -295,7 +271,7 @@
       ['Messages are kept according to their sender', kept],
       ['.expire of a listener ignores older messages', limited],
       ['A message with a limit of 0 reaches the current listeners', live],
-      ['A pipe reaches another component', elsewhere],
+      ['A form can send to a pipe', submitted],
       ['A <meta> sends its fetch result, and leaves no element', metaFetch],
       ['A *catch on a <meta> sends the error of a fetch', metaBlocks],
       ['A <meta> with an empty *then does not print its result', metaQuiet],

@@ -6,7 +6,7 @@
   <slot></slot>
   <script>
     export function load(ref) {
-      return this.$import(ref ?? this.$querySelector('slot'))
+      return this.$import(ref ?? this.$one('slot'))
     }
   </script>
 </template>
@@ -33,7 +33,7 @@
   const paths = async result => (await result).map(({ident}) => ident.path).join()
 
   export async function run() {
-    const get = selector => this.$querySelector(selector)
+    const get = selector => this.$one(selector)
 
     const div = get('.div')
     const data = await this.$import(div)

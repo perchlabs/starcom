@@ -4,7 +4,7 @@
 Starcom is a buildless declarative [custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) framework.
 
 - `24.5k` minified
-- `11.7k` gzipped
+- `11.8k` gzipped
 
 **Notice** This technology is currently unversioned.
 
@@ -242,13 +242,13 @@ Event names are always kebab-case, so `@my-event` handles an event named `my-eve
 
 A script has the variables of its component as `this.$name`.  In a template `this` is the component too, so the same code works in both.
 
-A variable can have one of the modifiers `save`, `cache`, `sync`, `calc` or [`pipe`](#piping).
+A variable can have one of the modifiers `save`, `cache`, `calc` or [`pipe`](#piping).  Add [`component` or `window`](#shared-variables) to share it.
 
 ```html
 <meta
   $normal=0
   $persist.save=0
-  $share.sync=0
+  $share.component=0
   $total.calc="() => normal + persist + share"
 >
 
@@ -273,13 +273,45 @@ A variable can have one of the modifiers `save`, `cache`, `sync`, `calc` or [`pi
 <meta $dismissed.cache(7d)=false>
 ```
 
-Without a name, `$` sets the default store value, which `%` and `%%` print when they have no name or value either.  A [fetch](#promises-and-fetch) puts its result there too.  It cannot be changed afterwards, but with `.calc` it follows other variables.  `.sync`, `.save`, `.cache` and [`.pipe`](#piping) need a name.
+Without a name, `$` sets the default store value, which `%` and `%%` print when they have no name or value either.  A [fetch](#promises-and-fetch) puts its result there too.  It cannot be changed afterwards, but with `.calc` it follows other variables.  `.component`, `.window`, `.save`, `.cache` and [`.pipe`](#piping) need a name.
 
 ```html
 <div $="'hello'" %></div>
 
 <meta $count=0>
 <button @click="count++" $.calc="() => count * 2" %></button>
+```
+
+#### Shared variables
+
+| Modifier | Shared by |
+| -------- | --------- |
+| `.component` | every component of the same name (always the case for `.save` and `.cache`) |
+| `.window` | every component which declares it |
+
+```html
+<template *com="user-login">
+  <meta $user.window="'guest'" $theme.save.window="'light'">
+  <button @click="user = 'Ann'">Log in</button>
+</template>
+
+<!-- Without a value it uses the default of the other component -->
+<template *com="user-name">
+  <meta $user.window>
+  <b %user></b>
+</template>
+```
+
+Variables are shared when their name, kind and reach are the same, so `$theme.window` is not `$theme.save.window`.  Only give one of them a default.  `.calc` and `.pipe` cannot be shared.  Declare a `.window` variable at the top level of a component.
+
+#### Reset variables
+
+`$reset` sets every variable which its function reads back to its default.  A shared variable is reset everywhere.
+
+```html
+<meta $size=12 $filters="[]">
+<button @click="$reset(() => size)">Reset size</button>
+<button @click="$reset(() => [size, filters])">Reset both</button>
 ```
 
 #### Amounts of time
@@ -484,14 +516,15 @@ A function which starts with `$` works in a template, and with `this.` in a scri
 <meta $list="[]">
 <button @click="list.push(1); $trigger(() => list)">Add <meta %="list.length"></button>
 
-<button @click="$querySelector('dialog').showModal()">Open</button>
+<button @click="$one('dialog').showModal()">Open</button>
 <dialog>Hello</dialog>
 ```
 
 | Function | Description |
 | -------- | ----------- |
-| `$querySelector`, `$querySelectorAll` | find elements inside the component |
+| `$one`, `$all` | find elements inside the component |
 | `$trigger` | update what uses a variable which was changed in place |
+| [`$reset`](#reset-variables) | set variables back to their default |
 | [`$effect`](#reactive-effect) | run a function again when its variables change (in a template use `()`) |
 | `$signal`, `$computed` | make a signal, or one which follows others |
 | [`$import`](#importing-from-a-script) | load components |
@@ -525,13 +558,7 @@ It's possible to bridge the gap between JS and CSS using `--` and `$--` directiv
 
 ### Piping
 
-A pipe sends messages to other parts of a component, or of the page.  Declare it before it is used.
-
-| Declared with | Who can use it |
-| ------------- | -------------- |
-| `$name.pipe` | the element and what is inside it, or the whole component on a top-level `<meta>` |
-| `<param $name.pipe>` | the component, and a pipe can be passed to it |
-| `<param $name.global-pipe>` | every component which declares the same name |
+A pipe sends messages to other parts of a component.  Declare it with `$name.pipe` before it is used.  It is for the element and what is inside it, or for the whole component on a top-level `<meta>`.
 
 ```html
 <meta $cart-pipe.pipe $log-pipe.pipe $count=0>
@@ -559,30 +586,13 @@ A pipe sends messages to other parts of a component, or of the page.  Declare it
 
 A pipe at the top level is also `this.$cartPipe` in a script, and `el.$cartPipe` on the element.
 
-An unnamed value sends the default store value, so a fetch result can be placed out-of-band.  Use a global pipe to reach other components.
-
-```html
-<param $cart-pipe.global-pipe>
-<meta *get="/cart.html" |cart-pipe>
-
-<cart-panel></cart-panel>
-
-<template *com="cart-panel">
-  <param $cart-pipe.global-pipe>
-  <div |%%cart-pipe></div>
-</template>
-```
-
-Or pass a pipe to one component.  Without it, the component has a pipe of its own.
+An unnamed value sends the default store value, so a fetch result can be placed out-of-band.
 
 ```html
 <meta $cart-pipe.pipe>
-<cart-list ?messages="cartPipe"></cart-list>
+<meta *get="/cart.html" |cart-pipe>
 
-<template *com="cart-list">
-  <param $messages.pipe>
-  <div |%messages></div>
-</template>
+<div |%%cart-pipe></div>
 ```
 
 - Every listener gets each message once and in order, also when two messages are equal.
@@ -590,7 +600,6 @@ Or pass a pipe to one component.  Without it, the component has a pipe of its ow
 - A promise is sent once it has resolved, and a `Response` is sent as its text.
 - `undefined` is never sent, so nothing is sent before there is a value.
 - The variable holds the pipe and not its last message, so `%name` does not print the messages.
-- Any component can send to a global pipe, so everything sent to one which is printed with `|%%` must be trusted.
 - Use the `.once` modifier to only send, print or handle the first message.  A listener also takes a number, such as `|@name.once(3)`.  `|@` also takes `.debounce` and `.throttle`.
 
 #### How long a message is valid for
@@ -962,7 +971,7 @@ It removes the elements which it reads, and returns the `ident` (`name` and `pat
 <script>
   export default class extends HTMLElement {
     async connectedCallback() {
-      const pages = await this.$import(this.$querySelector('.pages'))
+      const pages = await this.$import(this.$one('.pages'))
       console.log(pages.map(({ident, attributes}) => [ident.name, attributes.title]))
     }
   }
@@ -1002,7 +1011,7 @@ The component is a `.html` file with the same name as its directory.
   import data from './field_data.json' with { type: 'json' }
 
   export function connectedCallback() {
-    const main = this.$querySelector('main')
+    const main = this.$one('main')
     lib.load(data)
     lib.bind(main)
   }

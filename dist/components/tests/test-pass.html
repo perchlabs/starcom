@@ -80,8 +80,8 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
   export async function run() {
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
-    const find = selector => this.$querySelector(selector)
-    const text = (el, selector) => el.$querySelector(selector).textContent
+    const find = selector => this.$one(selector)
+    const text = (el, selector) => el.$one(selector).textContent
     await wait()
 
     // Values
@@ -96,7 +96,7 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
       target.open === true, find('.no').open === false, find('.string').open === true)
     check('It does not write the attribute',
       ['items', 'label', 'long-name', 'size', 'save', 'open', 'ratio', 'points'].every(name => !target.hasAttribute(name)))
-    target.$querySelector('button').click()
+    target.$one('button').click()
     check('A function can be passed and called', this.$told === 'saved')
 
     // Changes
@@ -118,7 +118,7 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
     this.$given = 10
     await wait()
     const followed = counter.count === 10
-    counter.$querySelector('button').click()
+    counter.$one('button').click()
     await wait()
     check('An event passes the value back out', first, followed, this.$given === 11, text(counter, 'button') === '11')
 
@@ -163,20 +163,20 @@ Outside they are <b %shared></b> and <b class="cell" *if="cell" %="cell()"></b>
       <meta $below=7>`)
     await wait()
     check('A component has the passed value when its effects start, and not its default first',
-      parent.$given === 5, parent.$querySelector?.('.given').count === 5)
-    check('A value can be declared further down', parent.$querySelector?.('.below').count === 7)
+      parent.$given === 5, parent.$one?.('.given').count === 5)
+    check('A value can be declared further down', parent.$one?.('.below').count === 7)
 
     // Sharing
 
     const share = find('.share')
-    share.$querySelector('.store').click()
+    share.$one('.store').click()
     await wait()
     const storeUp = this.$shared === 2 && text(share, '.store') === '2'
     this.$shared = 1
     await wait()
     check('A component can change the variables of another one through its scope', storeUp, text(share, '.store') === '1')
 
-    share.$querySelector('.cell').click()
+    share.$one('.cell').click()
     await wait()
     const cellUp = this.$cell() === 2 && find('b.cell').textContent === '2'
     this.$cell(1)

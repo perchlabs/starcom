@@ -1614,7 +1614,7 @@
     resume() {
       this.#letGo()
       this.$phase = 'playing'
-      this.$querySelector('main').focus({preventScroll: true})
+      this.$one('main').focus({preventScroll: true})
       this.#last = undefined
       this.#run()
     }
@@ -1631,7 +1631,7 @@
       if (this.$phase === 'playing') {
         shout(this.#world)
         this.#react()
-        this.$querySelector('main').focus({preventScroll: true})
+        this.$one('main').focus({preventScroll: true})
       }
     }
 
@@ -1659,7 +1659,7 @@
       } else if (event.code === 'Enter' && isOnBoard && phase !== 'playing') {
         // The same as the button of the notice.
         event.preventDefault()
-        this.$querySelector('.notice button')?.click()
+        this.$one('.notice button')?.click()
       }
     }
 
@@ -1781,14 +1781,14 @@
     }
 
     #paint() {
-      const canvas = this.$querySelector('.board')
+      const canvas = this.$one('.board')
       if (canvas) {
         drawWorld(this.#prepare(canvas, WIDTH, HEIGHT), this.#world, this.#farm)
       }
     }
 
     #paintPortraits() {
-      for (const canvas of this.$querySelectorAll('[data-who]')) {
+      for (const canvas of this.$all('[data-who]')) {
         const [draw, who, size] = PORTRAITS[canvas.dataset.who]
         const c = this.#prepare(canvas, 64, 64)
         at(c, {x: ['belki', 'blanki', 'goose', 'child', 'chicken'].includes(canvas.dataset.who) ? 28 : 32, y: 58, size}, () => draw(c, {walk: 0, speed: 0, time: 0, ...who}))

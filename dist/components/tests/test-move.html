@@ -39,20 +39,20 @@
 
   // Moves the counter to the other box.
   export function move() {
-    const el = this.$querySelector('test-move-counter')
-    this.$querySelectorAll('.box').find(box => !box.contains(el)).append(el)
+    const el = this.$one('test-move-counter')
+    this.$all('.box').find(box => !box.contains(el)).append(el)
   }
 
   export async function run() {
     await wait()
-    const el = this.$querySelector('test-move-counter')
-    const [left, right] = this.$querySelectorAll('.box')
+    const el = this.$one('test-move-counter')
+    const [left, right] = this.$all('.box')
 
     // Each click must add one to the count from before the move.
     const countsTo = async count => {
-      el.$querySelector('button').click()
+      el.$one('button').click()
       await wait()
-      return el.$querySelector('b').textContent === `${count}`
+      return el.$one('b').textContent === `${count}`
     }
 
     const initial = await countsTo(1)

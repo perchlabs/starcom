@@ -56,11 +56,11 @@ Contexts created: <b %created></b>, destroyed: <b %destroyed></b>
   }
 
   export async function run() {
-    const getRows = () => [...this.$querySelectorAll('.row')]
+    const getRows = () => [...this.$all('.row')]
     await wait()
     const [a, b, c, d] = getRows()
     const counters = [a, b, c, d].map(row => row.querySelector('test-each-counter'))
-    const clickCounters = () => counters.forEach(el => el.$querySelector('button').click())
+    const clickCounters = () => counters.forEach(el => el.$one('button').click())
 
     // The very same elements must be there, in the new order.
     const inOrder = (...want) => {
@@ -75,7 +75,7 @@ Contexts created: <b %created></b>, destroyed: <b %destroyed></b>
 
     clickCounters()
     await wait()
-    const working = counters.every(el => el.$querySelector('b').textContent === '2')
+    const working = counters.every(el => el.$one('b').textContent === '2')
 
     moveUp.call(this, 1)
     await wait()
@@ -94,7 +94,7 @@ Contexts created: <b %created></b>, destroyed: <b %destroyed></b>
 
     // Moves the first input, which has focus, behind the second one.
     const focusBefore = document.activeElement
-    const input = this.$querySelector('.probes > input')
+    const input = this.$one('.probes > input')
     input.focus({preventScroll: true})
     this.$probes = [2, 1]
     await wait()

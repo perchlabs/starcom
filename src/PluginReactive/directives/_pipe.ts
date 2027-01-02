@@ -13,7 +13,7 @@ import {
   removeBetween,
 } from '../../common.ts'
 import { toSimpleOrFunctionExp } from '../expression.ts'
-import { trigger, untracked } from '../../store.ts'
+import { trigger } from '../../store.ts'
 import type { TimingMods } from '../timing.ts'
 import { withTiming } from '../timing.ts'
 import type { PipeMods } from '../pipe.ts'
@@ -39,8 +39,8 @@ export const _pipeSend = {
   ops: '|',
   run: (ctx, _el, dir) => {
     const [exp, mods] = dir
-    const [getPipe, limit] = findPipe(ctx, dir)
-    printEffect(ctx, exp || DEFAULT_KEY, mods, value => untracked(getPipe).send(value, limit))
+    const [pipe, limit] = findPipe(ctx, dir)
+    printEffect(ctx, exp || DEFAULT_KEY, mods, value => pipe.send(value, limit))
   },
 } satisfies PassiveDirective<PipeSendMods>
 

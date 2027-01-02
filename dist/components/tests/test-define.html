@@ -121,14 +121,14 @@
   export async function run() {
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
-    const place = this.$querySelector('.place')
+    const place = this.$one('.place')
     const add = async name => {
       const el = document.createElement(name)
       place.append(el)
       await wait()
       return el
     }
-    const text = (el, selector) => el?.$querySelector?.(selector)?.textContent
+    const text = (el, selector) => el?.$one?.(selector)?.textContent
     const isDefined = el => el.matches(':defined')
 
     // Content
@@ -141,14 +141,14 @@
     const outside = document.createElement('b')
     place.append(outside)
     check('A style only applies inside the component',
-      getComputedStyle(styled.$querySelector('b')).color === 'rgb(0, 128, 0)',
+      getComputedStyle(styled.$one('b')).color === 'rgb(0, 128, 0)',
       getComputedStyle(outside).color !== 'rgb(0, 128, 0)')
 
     const one = await add('test-define-data')
     const two = await add('test-define-data')
     two.step = 5
-    one.$querySelector('button').click()
-    two.$querySelector('button').click()
+    one.$one('button').click()
+    two.$one('button').click()
     await wait()
     check('Each element has its own content, variables and props', text(one, 'button') === '1', text(two, 'button') === '5')
 
@@ -179,7 +179,7 @@
     check('A name may have capitals, and a digit in its first part',
       text(await add('test-define-capitals'), 'b') === 'Capitals', text(await add('test1-digit'), 'b') === 'Digit')
 
-    const unnamed = [...this.$querySelector('.unnamed').children]
+    const unnamed = [...this.$one('.unnamed').children]
     check('Without a name, the template is replaced by its element',
       unnamed.length === 3, unnamed.every(el => /^starcom-/.test(el.localName)), text(unnamed[0], 'b') === 'Unnamed')
     check('Unnamed templates with the same content share one component',
@@ -187,7 +187,7 @@
       text(unnamed[2], 'i') === 'Same')
 
     // Safari does not have `is`.
-    const extended = this.$querySelector('.unnamed-extends').firstElementChild
+    const extended = this.$one('.unnamed-extends').firstElementChild
     const extendedName = extended.getAttribute('is') ?? extended.localName
     if (document.createElement('p', {is: extendedName}) instanceof customElements.get(extendedName)) {
       check('An unnamed template can extend another element', extended.localName === 'p', text(extended, 'b') === 'Paragraph')

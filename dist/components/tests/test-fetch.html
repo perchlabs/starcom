@@ -108,7 +108,7 @@
     }
     try {
       const el = document.createElement('test-fetch-settings')
-      this.$querySelector('.place').append(el)
+      this.$one('.place').append(el)
       await wait()
       const none = !requests.length
       // Runs something and gives its only request.
@@ -118,7 +118,7 @@
         await wait()
         return requests.length === 1 ? requests[0] : {}
       }
-      const click = name => take(() => el.$querySelector(name).click())
+      const click = name => take(() => el.$one(name).click())
 
       const top = await click('.top')
       check('Settings are for the whole scope, from every <meta>',
@@ -147,13 +147,13 @@
 
       const add = async name => {
         const added = document.createElement(name)
-        this.$querySelector('.place').append(added)
+        this.$one('.place').append(added)
         await wait()
         return added
       }
       const late = document.createElement('test-fetch-late')
-      const lateGet = await take(() => this.$querySelector('.place').append(late))
-      const lateClick = await take(() => late.$querySelector('a').click())
+      const lateGet = await take(() => this.$one('.place').append(late))
+      const lateClick = await take(() => late.$one('a').click())
       late.remove()
       check('Settings can come after the elements which use them',
         lateGet.headers === 'a=section,b=section,c=top,own=1', lateGet.cache === 'reload',
@@ -162,7 +162,7 @@
       requests = []
       const block = await add('test-fetch-block')
       const sent = requests.map(req => req.headers).join()
-      const inBlock = async name => (await take(() => block.$querySelector(name).click())).headers
+      const inBlock = async name => (await take(() => block.$one(name).click())).headers
       check('The settings of a fetch directive are for the content of its blocks',
         sent === 'own=1,own=1,own=1', await inBlock('.separate') === 'own=1', await inBlock('.outside') === '')
       check('That is also for a <template>', await inBlock('.template') === 'own=1')
@@ -170,7 +170,7 @@
       block.remove()
 
       const remote = await add('test-fetch-remote')
-      const press = name => take(() => remote.$querySelector(name).click())
+      const press = name => take(() => remote.$one(name).click())
       const visit = url => take(() => remote.$url = url)
       const other = await visit('https://example.com/x')
       check('Headers are only sent to another site with .remote',
@@ -205,7 +205,7 @@
       const code = await take(() => el.$patch('/code', 'x', {cache: 'default'}))
       check('this.$patch has the settings of the component',
         code.method === 'PATCH', code.headers === 'a=two,b=top', code.cache === 'default', code.mode === 'cors')
-      const child = await take(() => el.$querySelector('test-fetch-child').$get('/child'))
+      const child = await take(() => el.$one('test-fetch-child').$get('/child'))
       const early = await take(() => document.createElement('test-fetch-child').$get('/early'))
       check('Another component does not have them', child.headers === '', !child.cache, early.url === '/early')
 

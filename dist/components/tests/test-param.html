@@ -34,8 +34,8 @@
   export async function run() {
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
-    const find = name => this.$querySelector(`.${name}`)
-    const shown = el => el.$querySelector('b').textContent
+    const find = name => this.$one(`.${name}`)
+    const shown = el => el.$one('b').textContent
     await wait()
 
     const preset = find('default')

@@ -258,7 +258,7 @@
   }
 
   export async function run() {
-    const cases = this.$querySelectorAll('.case')
+    const cases = this.$all('.case')
     const errors = cases.map(() => [])
 
     // Show each case's original markup next to its result.  The template is the unprocessed

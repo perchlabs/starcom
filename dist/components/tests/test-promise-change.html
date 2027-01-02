@@ -73,7 +73,7 @@
 
   export async function run() {
     const has = (name, text) =>
-      this.$querySelector(name).textContent.replace(/\s+/g, ' ').trim() === text
+      this.$one(name).textContent.replace(/\s+/g, ' ').trim() === text
     // Gives the blocks a new promise, and returns the functions which settle it.
     const start = async () => {
       const {promise, resolve, reject} = Promise.withResolvers()
@@ -98,7 +98,7 @@
     let flashed = false
     const observer = new MutationObserver(records => records.forEach(({addedNodes}) =>
       addedNodes.forEach(node => flashed ||= node.textContent === 'pending')))
-    observer.observe(this.$querySelector('.blocks'), {childList: true})
+    observer.observe(this.$one('.blocks'), {childList: true})
     this.$promise = Promise.resolve('at once')
     await wait()
     const noPending = has('.blocks', 'then: at once') && !flashed
@@ -168,15 +168,15 @@
       return new Response('', {status})
     }
     const send = document.createElement('test-promise-send')
-    this.$querySelector('.result').after(send)
+    this.$one('.result').after(send)
     await wait()
-    send.$querySelector('button').click()
+    send.$one('button').click()
     await wait()
-    const sent = requests.join() === 'POST,/a,hi,' && send.$querySelector('b').textContent === '200'
+    const sent = requests.join() === 'POST,/a,hi,' && send.$one('b').textContent === '200'
     status = 500
-    send.$querySelector('i').click()
+    send.$one('i').click()
     await wait()
-    const failed = requests[1] === 'GET,/b,,' && send.$querySelector('b').textContent === 'failed 500'
+    const failed = requests[1] === 'GET,/b,,' && send.$one('b').textContent === 'failed 500'
     status = 200
     requests.length = 0
     const options = {headers: {a: 1}, method: 'WRONG'}

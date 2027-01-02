@@ -57,8 +57,8 @@
 </template>
 
 <h4>Try it</h4>
-<button @click="this.$querySelector('.focus').focus()">Focus the first input</button>
-<button @click="this.$querySelector('.default').focus()">Does not focus the other</button>
+<button @click="this.$one('.focus').focus()">Focus the first input</button>
+<button @click="this.$one('.default').focus()">Does not focus the other</button>
 
 <!-- Not `hidden`, because an element which is not rendered cannot have the focus. -->
 <div class="place">
@@ -87,7 +87,7 @@
 
   export async function run() {
     await wait()
-    const find = name => this.$querySelector(`.${name}`)
+    const find = name => this.$one(`.${name}`)
 
     const plain = find('default')
     const root = plain.$root
@@ -104,15 +104,15 @@
     }
     const focusOff = !root.delegatesFocus && focusInside(plain) === null
     const focus = find('focus')
-    const focusOn = focus.$root.delegatesFocus && focusInside(focus) === focus.$querySelector('input')
+    const focusOn = focus.$root.delegatesFocus && focusInside(focus) === focus.$one('input')
 
-    const assigned = el => el.$querySelector('slot').assignedElements()
+    const assigned = el => el.$one('slot').assignedElements()
     const named = root.slotAssignment === 'named' && assigned(plain)[0] === plain.firstElementChild
     const slot = find('slot')
     const slotEmpty = slot.$root.slotAssignment === 'manual' && assigned(slot).length === 0
-    slot.$querySelector('slot').assign(slot.children[1])
+    slot.$one('slot').assign(slot.children[1])
     const manual = slotEmpty && assigned(slot).length === 1 && assigned(slot)[0] === slot.children[1]
-    slot.$querySelector('slot').assign()
+    slot.$one('slot').assign()
 
     const usesDefaults = el => el.$root?.mode === 'closed' && el.$root.slotAssignment === 'named'
       && assigned(el)[0] === el.firstElementChild
@@ -122,7 +122,7 @@
 
     const mixed = find('mixed')
     const together = mixed.shadowRoot?.mode === 'open' && mixed.$internals instanceof ElementInternals
-      && mixed.count === 2 && mixed.label === 'a' && mixed.$querySelector('b').textContent === 'a2'
+      && mixed.count === 2 && mixed.label === 'a' && mixed.$one('b').textContent === 'a2'
     // An option is for the core only, so it is neither an attribute nor a property.
     const observed = mixed.constructor.observedAttributes
     const consumed = [...observed].sort().join() === 'count,label' && !('mode' in mixed) && !('internals' in mixed)

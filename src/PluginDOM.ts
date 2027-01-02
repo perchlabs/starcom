@@ -17,11 +17,11 @@ import {
   ObjectAssign,
 } from './common.ts'
 import { man } from './component_manager.ts'
-import { componentOf, helpers, ROOT } from './helpers.ts'
+import { helpers, hostOf, ROOT } from './helpers.ts'
 
 ObjectAssign(helpers, {
-  $querySelector(v: string) { return componentOf(this)[ROOT].querySelector(v) },
-  $querySelectorAll(v: string) { return queryAll(componentOf(this)[ROOT], v) },
+  $one(v: string) { return hostOf(this)[ROOT].querySelector(v) },
+  $all(v: string) { return queryAll(hostOf(this)[ROOT], v) },
 })
 
 export default {

@@ -9,7 +9,7 @@
 
 <template *com="test-reconnect-main">
   <param $given="'none'">
-  <meta $count=0 $start=5 $open=true $rows="[1, 2]" $tag="'test-reconnect-child'" $word="'a'" $log="[]" $shared.sync=0>
+  <meta $count=0 $start=5 $open=true $rows="[1, 2]" $tag="'test-reconnect-child'" $word="'a'" $log="[]" $shared.component=0>
   <meta ()="() => { log.push(`run ${count}`); return () => log.push('stop') }">
 
   <button class="add" @click="count++" %count></button>
@@ -20,9 +20,7 @@
   <p *if="open"><meta $inner=0><button class="inner" @click="inner++" %inner></button></p>
   <ul><li *each="row in rows" +key="row"><meta $own=0><button @click="own++" %="`${row}:${own}`"></button></li></ul>
   <template *use="tag" class="used"></template>
-  <!-- Every instance sends to this pipe and prints it. -->
-  <param $test-reconnect.global-pipe>
-  <meta |test-reconnect="word">
+  <meta $test-reconnect.pipe |test-reconnect="word">
   <s |%test-reconnect.append></s>
   <em *await="Promise.resolve(word)" *then="v" %v></em>
 
@@ -53,7 +51,7 @@
 </template>
 
 <template *com="test-reconnect-remove">
-  <meta $latest.sync=0 $count=0>
+  <meta $latest.component=0 $count=0>
   <b %latest></b>
   <meta ()="removeOther(latest)">
   <meta ()="() => start(count)">
@@ -90,17 +88,17 @@
   const wait = (ms = 100) => new Promise(resolve => setTimeout(resolve, ms))
 
   export function toggle() {
-    this.shownChild ??= this.$querySelector('.box > *')
+    this.shownChild ??= this.$one('.box > *')
     if (this.shownChild.isConnected) {
       this.shownChild.remove()
     } else {
-      this.$querySelector('.box').append(this.shownChild)
+      this.$one('.box').append(this.shownChild)
     }
   }
 
   export async function run() {
     await wait()
-    const place = this.$querySelector('.place')
+    const place = this.$one('.place')
 
     const realFetch = window.fetch
     let requests = 0
@@ -112,17 +110,17 @@
     const el = make()
     place.append(el)
     await wait()
-    const find = selector => el.$querySelector(selector)
+    const find = selector => el.$one(selector)
     const text = selector => find(selector).textContent.trim()
 
     find('.add').click()
     find('.inner').click()
     find('li button').click()
-    find('.child').$querySelector('button').click()
+    find('.child').$one('button').click()
     const used = find('.used')
-    used.$querySelector('button').click()
+    used.$one('button').click()
     const inside = [find('.posted'), find('.html > *')]
-    inside.forEach(child => child.$querySelector('button').click())
+    inside.forEach(child => child.$one('button').click())
     find('input').value = 'typed'
     await wait()
     const li = find('li')
@@ -187,10 +185,10 @@
     await wait()
     place.append(busy)
     await wait()
-    const late = busy.$querySelector('.posted')
-    late?.$querySelector('button').click()
+    const late = busy.$one('.posted')
+    late?.$one('button').click()
     await wait()
-    const inFlight = requests === 2 && late?.$querySelector('button').textContent === '1'
+    const inFlight = requests === 2 && late?.$one('button').textContent === '1'
     busy.remove()
 
     // Taken out and put back without a pause.
@@ -222,8 +220,7 @@
     place.append(early)
     await wait()
     const first = earlyAway && early.$log.join() === 'run 0' &&
-      // The kept message of another instance, and then its own.
-      early.$querySelector('s').textContent.trim() === 'aa'
+      early.$one('s').textContent.trim() === 'a'
 
     // An effect of one component removes another one, whose own effect is still waiting for the same change.
     const makeRemove = () => document.createElement('test-reconnect-remove')
@@ -237,7 +234,7 @@
     const wasRemoved = !removed.isConnected
     place.append(removed)
     await wait()
-    const waiting = wasRemoved && removed.$querySelector('b').textContent === '1'
+    const waiting = wasRemoved && removed.$one('b').textContent === '1'
     remover.$latest = 0
 
     // The first run of an effect removes its own component.

@@ -169,11 +169,11 @@
   const read = (el, name = '--color') => getComputedStyle(el).getPropertyValue(name).trim()
 
   export async function run() {
-    const find = selector => this.$querySelector(selector)
+    const find = selector => this.$one(selector)
     const color = selector => read(find(selector))
     // Inside a component of this test.
-    const inside = (selector, inner, name) => read(find(selector).$querySelector(inner), name)
-    const rowColors = () => this.$querySelectorAll('.row').map(row => `${row.querySelector('span').textContent}=${read(row)}`).join()
+    const inside = (selector, inner, name) => read(find(selector).$one(inner), name)
+    const rowColors = () => this.$all('.row').map(row => `${row.querySelector('span').textContent}=${read(row)}`).join()
     await wait()
 
     const checks = []
@@ -213,7 +213,7 @@
     const RED = 'rgb(255, 0, 0)'
     const style = (el, name) => getComputedStyle(el)[name]
     check('A variable without a value is not set, so the fallback is used',
-      this.$querySelectorAll('.fallback').map(el => style(el, 'color')).join('|') === [RED, RED, RED, RED].join('|'))
+      this.$all('.fallback').map(el => style(el, 'color')).join('|') === [RED, RED, RED, RED].join('|'))
     const clearedColors = []
     for (const value of ['blue', undefined, 'blue', '', 'blue']) {
       this.$cleared = value
@@ -227,7 +227,7 @@
       read(find('.escaped'), '--none') === '',
       read(find('.escaped'), '--empty') === '""')
     const fallback = find('test-theme-fallback')
-    const fallbackColors = () => ['color', 'backgroundColor'].map(name => style(fallback.$querySelector('i'), name)).join('|')
+    const fallbackColors = () => ['color', 'backgroundColor'].map(name => style(fallback.$one('i'), name)).join('|')
     const fallbackBefore = fallbackColors() === `${RED}|${RED}` && read(fallback, '--with-default') === 'gray'
     fallback.color = 'blue'
     await wait()
@@ -243,7 +243,7 @@
     // Declared with `$--`
 
     const declare = find('test-theme-declare')
-    const button = declare.$querySelector('button')
+    const button = declare.$one('button')
     const declared = (...names) => names.map(name => read(declare, `--${name}`)).join()
     check('$-- declares a variable and sets the CSS variable of the component',
       button.textContent === 'green,3,6',
@@ -254,7 +254,7 @@
       declared('label').replace(/\\/g, '') === '"a;b"')
     check('On an element it only applies there',
       inside('test-theme-declare', 'b > i', '--main-color') === 'red',
-      declare.$querySelector('b > i').textContent === 'red')
+      declare.$one('b > i').textContent === 'red')
     button.click()
     await wait()
     check('Changing the variable changes the CSS variable',
@@ -271,10 +271,10 @@
     check('A whole component has the variable, with its content',
       color('.top') === 'green',
       inside('.top', 'i') === 'green',
-      read(find('.top').$querySelector('test-theme-plain').$querySelector('i')) === 'green')
+      read(find('.top').$one('test-theme-plain').$one('i')) === 'green')
     check('Its styles can use the variable',
-      getComputedStyle(find('.top').$querySelector('i')).color === 'rgb(0, 128, 0)',
-      getComputedStyle(find('.top').$querySelector('i'), '::before').color === 'rgb(0, 128, 0)')
+      getComputedStyle(find('.top').$one('i')).color === 'rgb(0, 128, 0)',
+      getComputedStyle(find('.top').$one('i'), '::before').color === 'rgb(0, 128, 0)')
     check('A component wins over its default, in a style before and after',
       color('.a') === 'green',
       read(find('.a'), '--before') === 'green',

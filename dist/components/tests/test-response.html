@@ -81,9 +81,9 @@
     ))()
     const el = document.createElement('test-response-parts')
     try {
-      this.$querySelector('.place').append(el)
+      this.$one('.place').append(el)
       await wait()
-      const has = (name, text) => el.$querySelector(`.${name}`).textContent.trim() === text
+      const has = (name, text) => el.$one(`.${name}`).textContent.trim() === text
 
       check('*then gets the text of a response', has('text', 'string <u>hi</u>'))
       check('It can be printed more than once', has('twice', '<u>hi</u> hi'))

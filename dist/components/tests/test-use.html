@@ -33,8 +33,8 @@
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
     // The template itself has the class too.
-    const all = () => [...this.$querySelectorAll('.used')].filter(el => el.localName !== 'template')
-    const shown = el => el?.$querySelector?.('b')?.textContent
+    const all = () => [...this.$all('.used')].filter(el => el.localName !== 'template')
+    const shown = el => el?.$one?.('b')?.textContent
     // Set the name, and wait until `ready` is true for the element.
     const use = async (name, ready) => {
       this.$name = name
@@ -91,7 +91,7 @@
     const late = `test-use-late-${Date.now()}`
     this.$name = late
     await wait()
-    const place = this.$querySelector('.place')
+    const place = this.$one('.place')
     this.$open = false
     await wait()
     let made = 0

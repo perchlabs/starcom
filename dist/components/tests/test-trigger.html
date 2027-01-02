@@ -73,11 +73,11 @@
     const el = document.createElement('test-trigger-parts')
     const keep = document.createElement('test-trigger-keep')
     try {
-      const place = this.$querySelector('.place')
+      const place = this.$one('.place')
       place.append(el)
       await wait()
-      const text = name => el.$querySelector(`.${name}`).textContent.trim()
-      const button = name => el.$querySelector(`.${name} button`)
+      const text = name => el.$one(`.${name}`).textContent.trim()
+      const button = name => el.$one(`.${name} button`)
       const click = async name => {
         requests = []
         button(name).click()
@@ -170,13 +170,13 @@
       await wait()
       check('*if comes first, and starts over', shown === 'If /if', hidden === '', text('if') === 'If')
       requests = []
-      el.$querySelectorAll('.each button')[1].click()
+      el.$all('.each button')[1].click()
       await wait()
       check('*each comes first', requests.join() === 'GET /each/2', text('each') === '12')
 
       check('A <meta> has the events of its container', await click('meta') === 'GET /meta', text('meta') === 'Load/meta')
       requests = []
-      const form = el.$querySelector('.form')
+      const form = el.$one('.form')
       const submit = new Event('submit', {cancelable: true})
       form.dispatchEvent(submit)
       await wait()
@@ -191,7 +191,7 @@
 
       place.append(keep)
       await wait()
-      const keepText = () => keep.$querySelector('p').textContent
+      const keepText = () => keep.$one('p').textContent
       const one = keepText()
       keep.$url = '/failed'
       await wait()

@@ -21,7 +21,7 @@ Rows: <b %="items.length"></b>
   const range = (from, to) => Array.from({length: to - from}, (_, i) => from + i)
 
   export async function run() {
-    const getRows = () => [...this.$querySelectorAll('.list > i')]
+    const getRows = () => [...this.$all('.list > i')]
 
     // Wait until no rows are added or removed anymore.
     const settle = async () => {
@@ -57,7 +57,7 @@ Rows: <b %="items.length"></b>
         parts++
         onPart?.()
       })
-      observer.observe(this.$querySelector('.list'), {childList: true})
+      observer.observe(this.$one('.list'), {childList: true})
       this.$items = items
       await settle()
       observer.disconnect()
@@ -105,7 +105,7 @@ Rows: <b %="items.length"></b>
     await clear()
 
     // Remove the list while most of its rows are still missing.
-    const list = this.$querySelector('.list')
+    const list = this.$one('.list')
     this.$items = long
     this.$open = false
     await settle()

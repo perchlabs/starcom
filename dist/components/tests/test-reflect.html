@@ -34,10 +34,10 @@
   export async function run() {
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
-    const find = name => this.$querySelector(`.${name}`)
+    const find = name => this.$one(`.${name}`)
     const attr = (el, name = 'open') => el.getAttribute(name)
     const click = async el => {
-      el.$querySelector('button').click()
+      el.$one('button').click()
       await wait()
     }
     await wait()
@@ -76,7 +76,7 @@
     preset.removeAttribute('ratio')
     await wait()
     check('Changing the attribute still sets the prop',
-      text.size === 8, text.open === false, text.$querySelector('button').textContent === 'false',
+      text.size === 8, text.open === false, text.$one('button').textContent === 'false',
       preset.ratio === 0.5)
 
     const nameBefore = attr(passed, 'long-name') === 'a'

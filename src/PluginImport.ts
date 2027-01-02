@@ -20,10 +20,10 @@ import {
   getAttr,
 } from './common.ts'
 import { man } from './component_manager.ts'
-import { componentOf, helpers, ROOT } from './helpers.ts'
+import { helpers, hostOf, ROOT } from './helpers.ts'
 
 helpers.$import = async function (ref: unknown) {
-  const el = componentOf(this)
+  const el = hostOf(this)
   if (isString(ref)) {
     return man.get(ref, el)
   }

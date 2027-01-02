@@ -1,9 +1,9 @@
 import type { Context } from './reference.ts'
 import type { DirectiveDef, ModValue } from '../reference.ts'
-import { attempt, logWarn, ObjectCreate, toMs } from '../common.ts'
+import { attempt, logWarn, toMs } from '../common.ts'
 import { toCount } from '../directive.ts'
 import { readContent } from './io.ts'
-import { createSignal, untracked } from '../store.ts'
+import { untracked } from '../store.ts'
 
 export type PipeMods = {
   // How many messages are accepted, such as `.once(3)`, which is one without a value.
@@ -22,8 +22,8 @@ export interface Pipe {
   listen(receive: Receive, limit?: number): () => void
 }
 
-// Gives the pipe when it is called without an argument.  With one it sends the argument, or uses it when it is a pipe.
-type PipeAccessor = (...args: unknown[]) => unknown
+// Gives the pipe when it is called without an argument, and sends the argument when it is called with one.
+type PipeAccessor = (...args: unknown[]) => Pipe | Promise<void>
 
 type Message = [
   value: unknown,
@@ -39,30 +39,11 @@ type Receive = (message: Message) => void
 // The longest time in milliseconds for which a message with a limit is kept or accepted.
 const EXPIRE_MAX = 10000
 
-// The pipes of `.global-pipe` by their name.  It has no prototype, so that a name such as `constructor` is not
-// found in it.
-const globalPipes: Record<string, Pipe> = ObjectCreate(null)
+// To tell a pipe from any other value.
+const pipes = new WeakSet<Pipe>
 
-// To tell a pipe from a message.
-const pipes = new WeakSet
-const isPipe = (value: any): value is Pipe => pipes.has(value)
-
-// The variable of a pipe, which is a new one unless it is global.  The pipe itself can be replaced, such as when a
-// component is given one for its prop.
-export const pipeAccessor = (name: string, isGlobal?: boolean): PipeAccessor => {
-  const current = createSignal(isGlobal ? globalPipes[name] ??= createPipe(name) : createPipe(name))
-  const getCurrent = () => current()
-  return (...args) => {
-    const [value] = args
-    return (
-      !args.length ? getCurrent() :
-      isPipe(value) ? current(value) :
-      untracked(getCurrent).send(value)
-    )
-  }
-}
-
-const createPipe = (name: string): Pipe => {
+// The variable of a new pipe.
+export const pipeAccessor = (name: string): PipeAccessor => {
   const kept = new Set<Message>()
   const listeners = new Set<Receive>()
   let count = 0
@@ -98,18 +79,18 @@ const createPipe = (name: string): Pipe => {
   }
 
   pipes.add(pipe)
-  return pipe
+  return (...args) => args.length ? pipe.send(args[0]) : pipe
 }
 
-// Gives the pipe which a directive names, and its `.expire` limit.  Like any variable, the pipe must have been
+// The pipe which a directive names, and its `.expire` limit.  Like any variable, the pipe must have been
 // declared in a scope around the directive.  Throws when it has not been.
 export const findPipe = (
   ctx: Context,
   [, mods, full, camel]: DirectiveDef<PipeMods>,
-): [getPipe: () => Pipe, limit?: number] => {
-  const getPipe = () => ctx.data[camel!]
-  if (camel && isPipe(untracked(getPipe))) {
-    return [getPipe, toLimit(mods.expire && (mods.expire[0] ?? ''), full)]
+): [pipe: Pipe, limit?: number] => {
+  const pipe = camel && ctx.data[camel]
+  if (pipes.has(pipe)) {
+    return [pipe, toLimit(mods.expire && (mods.expire[0] ?? ''), full)]
   }
   throw 'pipe not declared'
 }
@@ -118,8 +99,7 @@ export const findPipe = (
 // When it is put back, it only gets the kept messages which it has not had yet.
 export const pipeEffect = (ctx: Context, dir: DirectiveDef<PipeMods>, handler: (value: any) => void) => {
   const [, mods, full] = dir
-  const [getPipe, limit] = findPipe(ctx, dir)
-  let pipe: Pipe | undefined
+  const [pipe, limit] = findPipe(ctx, dir)
   let last = 0
   let left = toCount(mods.once, full)
   const receive: Receive = ([value, id]) => {
@@ -129,15 +109,7 @@ export const pipeEffect = (ctx: Context, dir: DirectiveDef<PipeMods>, handler: (
       attempt(() => handler(value), full)
     }
   }
-  ctx.effect(() => {
-    const next = getPipe()
-    if (next !== pipe) {
-      // Every pipe counts its own messages.
-      pipe = next
-      last = 0
-    }
-    return untracked(() => next.listen(receive, limit))
-  })
+  ctx.effect(() => untracked(() => pipe.listen(receive, limit)))
 }
 
 const toLimit = (expire: unknown, label: string) => {

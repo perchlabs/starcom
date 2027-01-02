@@ -80,11 +80,11 @@
 
   export async function run() {
     await wait()
-    const grid = this.$querySelector('test-slot-grid')
-    const counter = this.$querySelector('.counter')
-    const waiting = this.$querySelector('.waiting')
+    const grid = this.$one('test-slot-grid')
+    const counter = this.$one('.counter')
+    const waiting = this.$one('.waiting')
 
-    const getSlot = name => [...grid.$querySelectorAll('slot')].find(slot => slot.name === name)
+    const getSlot = name => [...grid.$all('slot')].find(slot => slot.name === name)
     const shows = (name, el) => {
       const shown = getSlot(name)?.assignedElements() ?? []
       return shown.length === 1 && shown[0] === el
@@ -129,7 +129,7 @@
 
     this.$extra = true
     await wait()
-    const extraShown = shows('1:1', this.$querySelector('.extra'))
+    const extraShown = shows('1:1', this.$one('.extra'))
     this.$extra = false
     await wait()
     const conditional = extraShown && showsFallback('1:1')

@@ -1,4 +1,4 @@
-import { ObjectDefineProperty, ObjectEntriesEach, ObjectKeys } from '../common.ts'
+import { ObjectDefineProperty, ObjectEntriesEach, ObjectHasOwn, ObjectKeys } from '../common.ts'
 import { DATA, helpers } from '../helpers.ts'
 import { INVALID } from '../directive.ts'
 import type { DataRecord, ModFlag } from '../reference.ts'
@@ -48,7 +48,7 @@ export const _setting = {
     const {data} = ctx
     // Another setting in this scope, or else those of the scopes around it.  They are looked up for each request,
     // because they can come later in the template.
-    const previous = Object.hasOwn(data, SETTINGS) && data[SETTINGS]
+    const previous = ObjectHasOwn(data, SETTINGS) && data[SETTINGS]
     const getOuter = (isSameOrigin: boolean) => (previous || Object.getPrototypeOf(data)[SETTINGS])?.(isSameOrigin)
     const getInner = () => {
       const value = ctx.eval(exp)

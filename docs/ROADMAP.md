@@ -47,10 +47,8 @@ This document tracks candidate work. Items are not commitments until prioritized
 ## Later
 - Fetch settings for only one method, such as only for `*get`.
 - Remove a printed pipe message and restore the placeholder after a time?  This needs another name than `.expire`, which only limits which messages are accepted.
-- Reset variables to their default with `$reset('size', 'filters')`, or `this.$reset('size')` in a script.  For `.save` and `.cache` it also removes the stored value.  A first version works, but is set aside until it can be reviewed in smaller steps:
-  1. Only store a `.save` or `.cache` value once it changes.  Now the default is stored on the first visit, so earlier visitors never get a new default.
-  2. Add `$reset` for plain and `.sync` variables.
-  3. Add `$reset` for `.save` and `.cache` variables.
+- Only store a `.save` or `.cache` value once it changes.  Now the default is stored on the first visit, so earlier visitors never get a new default.
+- Allow `$reset` for the props of a `<param>`.
 
 ## Completed
 - `*each` keeps and moves rows instead of rebuilding them, with an optional `+key` (as Vue and Svelte do).
@@ -60,6 +58,7 @@ This document tracks candidate work. Items are not commitments until prioritized
 - Give the data of a JSON response with `.json`, such as `*get.json="/users"`.
 - Start a fetch or an `*await` with an event, such as `*@click *get="/part"`, and keep the element after an error with `*catch.keep`, which are described under "Start with an Event" in the [README](../README.md#start-with-an-event).
 - Allow every directive on a `<meta>`, and handle events of the window with `.window`.
+- Share variables with `.component` (before `.sync`) and `.window`, and set them back to their default with `$reset`, which are described under "Shared variables" in the [README](../README.md#shared-variables).
 
 ## Candidate item template
 - **Title:**

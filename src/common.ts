@@ -29,6 +29,7 @@ export const {
   defineProperty: ObjectDefineProperty,
   create: ObjectCreate,
   getOwnPropertyDescriptors: ObjectDescriptors,
+  hasOwn: ObjectHasOwn,
   // values: ObjectValues,
 } = Object
 // The console is looked up for each message, so that a test can replace its functions while it runs.

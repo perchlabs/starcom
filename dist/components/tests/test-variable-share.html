@@ -1,0 +1,182 @@
+<!--
+  `.window` shares a variable between all components which declare it, and `$reset` sets variables back to their default.
+  A variable is only shared when its name, its kind and its reach are the same.
+-->
+<template *com="test-share-join">
+  <meta $test-share.window $test-share-list.window>
+  <b %test-share></b>
+</template>
+
+<template *com="test-share-give">
+  <meta $test-share.window="5" $test-share-list.window="[]">
+  <b %test-share></b>
+</template>
+
+<template *com="test-share-other">
+  <meta $test-share.window="9">
+  <b %test-share></b>
+</template>
+
+<!-- The same name, but not the same variable. -->
+<template *com="test-share-kinds">
+  <meta $test-share.component="'component'">
+  <i $test-share.save="'save'" %test-share></i>
+  <i $test-share.save.component="'again'" %test-share></i>
+  <i $test-share.cache="'cache'" %test-share></i>
+  <i $test-share="'plain'" %test-share></i>
+  <i %test-share></i>
+</template>
+
+<!-- `.window` is only for the top level, so each has its own component. -->
+<template *com="test-share-save-window">
+  <meta $test-share.save.window="'save window'">
+  <b %test-share></b>
+</template>
+
+<template *com="test-share-cache-window">
+  <meta $test-share.cache.window="'cache window'">
+  <b %test-share></b>
+</template>
+
+<template *com="test-share-reset">
+  <param $prop="1">
+  <meta
+    $start=1
+    $size=12
+    $list="[]"
+    $copy="start"
+    $empty
+    $both="[]"
+    $shared.component=3
+    $saved.save=4
+    $double.calc="() => size * 2"
+    $pipe.pipe
+  >
+  <meta ()="both.push(`${size},${start}`)">
+  <b %size></b>
+  <button class="size" @click="$reset(() => size)"></button>
+  <button class="all" @click="$reset(() => [size, start])"></button>
+  <div $size=1><button class="inner-add" @click="size++"></button><button class="inner" @click="$reset(() => size)" %size></button></div>
+
+  <script>
+    export function resetAll() {
+      this.$reset(() => [this.$list, this.$start, this.$copy, this.$empty])
+    }
+  </script>
+</template>
+
+<div class="place" hidden></div>
+
+<h4>Try it</h4>
+<meta $try-share.window=0>
+<button @click="tryShare++" %="`Clicked ${tryShare} times`"></button>
+<button @click="$reset(() => tryShare)">Reset</button>
+
+<script>
+  const wait = (ms = 60) => new Promise(resolve => setTimeout(resolve, ms))
+
+  export async function run() {
+    const checks = []
+    const check = (label, ...values) => checks.push([label, values.every(v => v)])
+    const place = this.$one('.place')
+    const add = name => {
+      const el = document.createElement(name)
+      place.append(el)
+      return el
+    }
+    const text = (el, selector = 'b') => el.$one(selector).textContent
+    const keys = ['save-test-share-kinds-testShare', 'cache-test-share-kinds-testShare', 'save-window-testShare',
+      'cache-window-testShare', 'save-test-share-reset-saved'].map(key => `*com-${key}`)
+
+    try {
+      // The page keeps shared variables, so only the first run starts without a value.
+      const join = add('test-share-join')
+      await wait()
+      const isFirst = join.$testShare === undefined
+      const give = add('test-share-give')
+      await wait()
+      check('A .window variable gets its default from the first declaration with a value',
+        !isFirst || join.$testShare === 5 && text(join) === '5', text(give) === text(join))
+      give.$testShare = 6
+      await wait()
+      const other = add('test-share-other')
+      await wait()
+      check('Every component which declares it shares it', [join, give, other].every(el => text(el) === '6'))
+      join.$testShare = undefined
+      add('test-share-give')
+      await wait()
+      check('A later declaration does not set it again', give.$testShare === undefined)
+      join.$reset(() => join.$testShare)
+      await wait()
+      check('$reset gives all of them the default, also from one without a value',
+        [join, give, other].every(el => text(el) === '5'))
+      give.$testShareList.push(1)
+      join.$reset(() => join.$testShareList)
+      check('A shared array is a new one after $reset', give.$testShareList === join.$testShareList, !give.$testShareList.length)
+
+      const kinds = add('test-share-kinds')
+      const stored = ['save', 'cache'].map(kind => add(`test-share-${kind}-window`))
+      await wait()
+      check('Variables of another kind or reach are not shared',
+        kinds.$all('i').map(el => el.textContent).join() === 'save,save,cache,plain,component',
+        stored.map(el => text(el)).join() === 'save window,cache window', text(give) === '5')
+      check('Each has a place of its own in the local storage',
+        keys.slice(0, 4).map(key => localStorage.getItem(key)).join() === '"save","cache","save window","cache window"')
+
+      const [el, second] = [add('test-share-reset'), add('test-share-reset')]
+      await wait()
+      el.$size = 20
+      await wait()
+      el.$one('.size').click()
+      await wait()
+      check('$reset sets a variable to its default', text(el) === '12', el.$double === 24)
+      const button = el.$one('.inner')
+      el.$size = 20
+      el.$one('.inner-add').click()
+      await wait()
+      const inner = button.textContent === '2'
+      button.click()
+      await wait()
+      check('It resets the nearest variable of that name', inner, button.textContent === '1', el.$size === 20)
+
+      el.$start = 7
+      await wait()
+      const runs = el.$both.length
+      el.$one('.all').click()
+      await wait()
+      check('Effects run once when several are reset', el.$both.length === runs + 1, el.$both.at(-1) === '12,1')
+
+      const old = el.$list
+      old.push(1)
+      el.$start = 7
+      el.$copy = el.$empty = 0
+      el.resetAll()
+      check('The default is evaluated again', el.$list !== old, !el.$list.length, el.$copy === 1, el.$empty === undefined)
+
+      el.$shared = el.$saved = 9
+      await wait()
+      el.$reset(() => [el.$shared, el.$saved])
+      await wait()
+      check('.component and .save variables are reset in every component', second.$shared === 3, second.$saved === 4,
+        localStorage.getItem(keys[4]) === '4')
+
+      el.$size = 20
+      el.prop = 2
+      el.$reset(() => [el.$double, el.prop])
+      check('A .calc variable and a prop are left alone', el.$size === 20, el.$double === 40, el.prop === 2)
+    } finally {
+      place.replaceChildren()
+      keys.forEach(key => localStorage.removeItem(key))
+    }
+    return checks
+  }
+</script>
+
+<style>
+  :host {
+    display: block;
+  }
+  h4 {
+    margin: 0 0 0.3rem;
+  }
+</style>

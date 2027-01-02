@@ -33,20 +33,20 @@ import {
 import {
   createComputed,
   createSignal as $signal,
+  reset as $reset,
   trigger as $trigger,
   untracked,
 } from '../store.ts'
 import {
   ObjectDefineProperty,
   ObjectCreate,
+  ObjectHasOwn,
 } from '../common.ts'
 import { makeContext } from './context.ts'
-import { addVar } from './variable.ts'
 import { setBeforeConnect } from './utils.ts'
-import { warnValueIgnored } from '../directive.ts'
 import { propsByComponent, registerProps } from './props.ts'
 import { evaluate } from './expression.ts'
-import { componentOf, DATA, helpers } from '../helpers.ts'
+import { DATA, helpers, hostOf } from '../helpers.ts'
 import { walkChildren } from './walk.ts'
 
 //////////////////////////
@@ -59,8 +59,9 @@ const CONNECTION_KEY = Symbol()
 ObjectAssign(helpers, {
   $computed: <T>(fn: (prev?: T) => T) => createComputed(fn, '$computed'),
   $signal,
+  $reset,
   $trigger,
-  $effect(fn: EffectFunc) { componentOf(this)[CONNECTION_KEY].effect(fn, '$effect') },
+  $effect(fn: EffectFunc) { hostOf(this)[CONNECTION_KEY].effect(fn, '$effect') },
 })
 
 export default {
@@ -74,7 +75,7 @@ export default {
     // A name may be in it twice, because the browser only checks if it contains the name.
     Com[STATIC_OBSERVED_ATTRIBUTES] = Com[STATIC_OBSERVED_ATTRIBUTES].concat(ObjectKeys(propDefs))
 
-    ObjectEntriesEach(propDefs, ([_kebab, [camel, convert]]) => {
+    ObjectEntriesEach(propDefs, ([_kebab, [camel, toProp]]) => {
       ObjectDefineProperty(proto, camel, {
         get() {
           return this[DATA]?.[camel]
@@ -82,7 +83,7 @@ export default {
         set(value) {
           const data = this[DATA]
           if (this[CONTEXT_KEY]) {
-            const next = convert(value)
+            const next = toProp(value)
             // The same object again means that it was changed in place, which the signal does not notice.
             if (Object(next) === next && next === untracked(() => data[camel])) {
               $trigger(() => data[camel])
@@ -110,12 +111,12 @@ export default {
     // The component class may also observe attributes which do not belong to a prop.
     const def = propsByComponent[Com.def.name][kebab]
 
-    if (el[CONTEXT_KEY] && def && !def[4]) {
-      const [camel, convert, , toText] = def
+    if (el[CONTEXT_KEY] && def) {
+      const [camel, toProp, toAttr] = def
       // Nothing changes when the attribute already matches, as when `.reflect` has just written it.  Its text
       // must not replace the real value.
-      if (toText(untracked(() => data[camel])) !== newValue) {
-        data[camel] = convert(newValue)
+      if (toAttr(untracked(() => data[camel])) !== newValue) {
+        data[camel] = toProp(newValue)
       }
     }
   },
@@ -128,27 +129,18 @@ export default {
     } else {
       const props = propsByComponent[Com.def.name]
       // A prop replaces a function of the same name.
-      ObjectEntriesEach(props, ([kebab, [camel, convert, , , pipeMods]]) => {
+      ObjectEntriesEach(props, ([kebab, [camel, toProp]]) => {
         // A property which was set before now is on the element itself, where it hides the one of the class.  It
         // wins over the attribute.
-        vars[camel] = convert(
-          Object.hasOwn(el, camel) ? (el as DataRecord)[camel] : pipeMods ? undefined : getAttr(el, kebab))
+        vars[camel] = toProp(ObjectHasOwn(el, camel) ? (el as DataRecord)[camel] : getAttr(el, kebab))
         delete (el as DataRecord)[camel]
       })
       ctx = makeContext(el, vars, el[DATA])
       el[CONTEXT_KEY] = ctx
-      const {data} = ctx
-      ObjectEntriesEach(props, ([_kebab, [camel, , , , pipeMods]]) => {
-        if (pipeMods) {
-          addVar(ctx, camel, undefined, pipeMods)
-          // A pipe which was passed in is used instead, and anything else is its first message.
-          data[camel] = vars[camel]
-        }
-      })
       walkChildren(ctx, content)
-      ObjectEntriesEach(props, ([kebab, [camel, , isReflected, toText]]) => {
+      ObjectEntriesEach(props, ([kebab, [camel, , toAttr, isReflected]]) => {
         if (isReflected) {
-          ctx.effect(() => writeAttr(el, kebab, toText(ctx.data[camel])), kebab)
+          ctx.effect(() => writeAttr(el, kebab, toAttr(ctx.data[camel])), kebab)
         }
       })
     }
@@ -169,9 +161,6 @@ type PropMods = {
   json?: ModFlag
   // Also write the prop to its attribute.
   reflect?: ModFlag
-  // A pipe which can be passed in, or the one of the page.
-  pipe?: ModFlag
-  'global-pipe'?: ModFlag
 }
 
 // Take the props out of the params of a component, which are all the directives on its `<param>` elements.  What is
@@ -189,35 +178,30 @@ const takeProps = (params: ComponentParams): PropDefs => {
       // instances do not share one array or object.
       const getDefault = () => exp ? evaluate(exp) : ''
       const isJson = mods.json
-      const pipeMod = (['pipe', 'global-pipe'] as const).find(mod => mods[mod])
-      let convert: (v: any) => any
+      let toProp: (v: any) => any
 
-      if (pipeMod) {
-        warnValueIgnored(dir)
-        convert = v => v
-      } else if (mods.flag) {
+      if (mods.flag) {
         if (exp) {
           logWarn(`<param> [${full}] flag default not allowed.`)
         }
         // Like a boolean attribute: any value is true, even '' or 'false'.
         // Only a missing attribute (null), or a property set to false, null or undefined, is false.
-        convert = v => (v ?? false) !== false
+        toProp = v => (v ?? false) !== false
       } else {
         // Only text is parsed, because `?` passes the value itself.  Invalid JSON is logged and gives the default.
         const parse = (v: any) => isJson && isString(v) ? attempt(() => JSON.parse(v), full) : v
         const toValue = (v: any) => parse(v) ?? getDefault()
         const toNumber = (v: any) => Number(toValue(v)) || 0
-        convert = mods.int
+        toProp = mods.int
           ? v => Math.round(toNumber(v))
           : mods.num ? toNumber : toValue
       }
 
       propDefs[kebab] = [
         camel,
-        convert,
-        !!mods.reflect && !pipeMod,
+        toProp,
         isJson ? v => JSON.stringify(v) ?? null : toAttrText,
-        pipeMod && {[pipeMod]: []},
+        !!mods.reflect,
       ]
     }
   }

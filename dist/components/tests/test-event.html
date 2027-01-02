@@ -192,7 +192,7 @@
   export async function run() {
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
-    const place = this.$querySelector('.place')
+    const place = this.$one('.place')
     const add = async el => {
       place.append(el)
       await wait()
@@ -210,11 +210,11 @@
 
     const element = await add(document.createElement('test-event-element'))
     check('A handler can be an expression with $event or a function',
-      await fire(element, element.$querySelector('i')) === 'test-event',
-      await fire(element, element.$querySelector('u')) === 'test-event')
+      await fire(element, element.$one('i')) === 'test-event',
+      await fire(element, element.$one('u')) === 'test-event')
     const {$log: log} = element
     const count = name => log.filter(v => v === name).length
-    const button = element.$querySelector('button')
+    const button = element.$one('button')
     log.length = 0
     button.click()
     button.click()
@@ -238,7 +238,7 @@
     const send = async selector => {
       prevent.$log.length = 0
       const events = [1, 2].map(() => new Event('test-event', {cancelable: true}))
-      events.forEach(event => prevent.$querySelector(selector).dispatchEvent(event))
+      events.forEach(event => prevent.$one(selector).dispatchEvent(event))
       await wait()
       return [...events.map(event => event.defaultPrevented), prevent.$log.length].join()
     }
@@ -253,12 +253,12 @@
       await send('.once-few') === 'true,true,0')
     prevent.$log.length = 0
     let submitted
-    prevent.$querySelector('form').addEventListener('submit', event => {
+    prevent.$one('form').addEventListener('submit', event => {
       submitted = event.defaultPrevented
       // The page must not be left when the check fails.
       event.preventDefault()
     })
-    prevent.$querySelector('form button').click()
+    prevent.$one('form button').click()
     check('A form can be submitted without loading a page', submitted, prevent.$log.join() === 'submit')
     prevent.remove()
 
@@ -269,7 +269,7 @@
     const bubble = async selector => {
       self.$log.length = 0
       const event = new Event('test-event', {bubbles: true, cancelable: true})
-      self.$querySelector(selector).dispatchEvent(event)
+      self.$one(selector).dispatchEvent(event)
       await wait()
       return [event.defaultPrevented, self.$log.length].join()
     }
@@ -289,7 +289,7 @@
     // Sends an event which bubbles twice, and gives what ran.
     const twice = async selector => {
       stop.$log.length = 0
-      const target = stop.$querySelector(selector)
+      const target = stop.$one(selector)
       target.dispatchEvent(new Event('test-event', {bubbles: true}))
       target.dispatchEvent(new Event('test-event', {bubbles: true}))
       await wait()
@@ -316,7 +316,7 @@
       await wait()
       return `${prevented}|${keys.$log}`
     }
-    const keyTarget = selector => keys.$querySelector(selector)
+    const keyTarget = selector => keys.$one(selector)
     check('.key only handles its key, whatever the case',
       await press(keyTarget('.names'), 'Enter', 'ArrowUp', ' ', 'a', 'A', '1', 'b', 'Tab') === '|enter,up,space,a,a,1')
     check('.key can have a list of keys', await press(keyTarget('.list'), 'a', 'Enter', ' ', 'Tab') === '|Enter, ')
@@ -340,7 +340,7 @@
     // Sends an event with some keys held, and gives whether it was prevented and what ran.
     const held = async (selector, options, event = new MouseEvent('click', {cancelable: true, ...options})) => {
       hold.$log.length = 0
-      hold.$querySelector(selector).dispatchEvent(event)
+      hold.$one(selector).dispatchEvent(event)
       await wait()
       return `${event.defaultPrevented}|${hold.$log.toSorted()}`
     }
@@ -372,12 +372,12 @@
       await wait()
       return `${event.defaultPrevented}|${outside.$log.toSorted()}`
     }
-    const part = name => outside.$querySelector(name)
+    const part = name => outside.$one(name)
     const first = await leave(document.body)
     check('.outside handles an event from anywhere else on the page', first === 'true|box,meta,once,top')
     check('.outside ignores the element and what is inside it, also in a component',
       await leave(part('.box')) === 'true|meta', await leave(part('.box > b')) === 'true|meta',
-      await leave(part('test-event-element').$querySelector('i')) === 'true|meta')
+      await leave(part('test-event-element').$one('i')) === 'true|meta')
     check('.outside handles an event from the same component', await leave(part('.next')) === 'true|box,meta')
     check('On a <meta> it is the container, or the component itself',
       await leave(part('p > b')) === 'true|box', await leave(outside) === 'true|box,meta')
@@ -403,7 +403,7 @@
     check('.window handles events of the window, also on a <meta>',
       await fire(inWindow, window) === 'debounce,meta,once,window')
     const again = await fire(inWindow, window) === 'debounce,meta,window'
-    check('Without .window it only handles its own', await fire(inWindow, inWindow.$querySelector('b')) === 'own')
+    check('Without .window it only handles its own', await fire(inWindow, inWindow.$one('b')) === 'own')
     inWindow.$on = true
     await wait()
     check('*if on the <meta> decides whether it listens', await fire(inWindow, window) === 'debounce,if,meta,window')
@@ -419,7 +419,7 @@
     // The container of a <meta>
 
     const container = await add(document.createElement('test-event-container'))
-    const p = container.$querySelector('p')
+    const p = container.$one('p')
     const notWindow = await fire(container, window) === ''
     check('A <meta> at the top level handles events of the component',
       await fire(container, container) === 'top,top-if', notWindow)

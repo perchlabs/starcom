@@ -34,9 +34,9 @@
 
   export async function run() {
     const el = document.createElement('test-branch-parts')
-    this.$querySelector('.place').append(el)
+    this.$one('.place').append(el)
     await wait()
-    const has = (name, text) => el.$querySelector(`.${name}`).textContent.trim() === text
+    const has = (name, text) => el.$one(`.${name}`).textContent.trim() === text
 
     const noneYet = has('if-each', '')
     const modOff = has('mod', '')

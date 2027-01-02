@@ -1,4 +1,3 @@
-import type { VarMods } from './variable.ts'
 import type {
   AnyMods,
   DataRecord,
@@ -13,13 +12,11 @@ export type ComputedFunction = () => any
 export type PropDefs = Record<string, PropDef>
 export type PropDef = [
   camel: string,
-  // Turns a value which is passed in, or the text of an attribute, into the value of the prop.
-  convert: (v: any) => any,
+  // Turns the text of an attribute, or a value which is passed in, into the value of the prop.
+  toProp: (v: any) => any,
+  // The inverse of `toProp`: turns the value of the prop into the text of its attribute, or null for no attribute.
+  toAttr: (v: any) => string | null,
   isReflected: boolean,
-  // The text which the attribute has for a value, or null when it has no attribute.
-  toText: (v: any) => string | null,
-  // For a prop which is a pipe.  It has no attribute.
-  pipeMods?: VarMods,
 ]
 
 export type EffectFunc =

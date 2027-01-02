@@ -41,7 +41,7 @@ It is <meta *if="on" %="'on'"><meta *else %="'off'">.
   }
 
   export async function run() {
-    const get = selector => this.$querySelector(selector)
+    const get = selector => this.$one(selector)
     const has = (selector, text) => get(selector).textContent.trim() === text
     this.$on = false
     await wait()
@@ -75,7 +75,7 @@ It is <meta *if="on" %="'on'"><meta *else %="'off'">.
     const stopped = has('.print', '') && has('.fetch', '') && this.$log.join() === 'start,stop'
     const each = eachFirst && has('.each', '2;3;1;') && has('.key', '2;3;1;')
     const rows = rowsFirst && this.$rows.toSorted().join() === '1,2,3'
-    const empty = !this.$querySelectorAll('meta').length
+    const empty = !this.$all('meta').length
 
     this.$testing = false
 

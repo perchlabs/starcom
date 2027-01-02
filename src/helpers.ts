@@ -13,8 +13,10 @@ export const ROOT = Symbol()
 // Where the scopes of a component have its element.
 export const HOST = Symbol()
 
-// A script calls a helper with its component as `this`, and an expression with its scope.
-export const componentOf = (caller: any): WebComponent & DataRecord => caller[HOST] ?? caller
+// The component which a helper such as `$one` was called for, from the `this` of the helper.  In a script,
+// `this.$one()` has the component itself as `this`.  A template expression runs inside `with (scope)`, so there
+// `$one()` has the scope as `this`, and its `HOST` is the component.
+export const hostOf = (caller: any): WebComponent & DataRecord => caller[HOST] ?? caller
 
 // The end of every scope chain, which is only asked for names which no scope has.
 export const noData: DataRecord = new Proxy(helpers, {

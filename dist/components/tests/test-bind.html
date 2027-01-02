@@ -53,7 +53,7 @@
   export async function run() {
     const checks = []
     const check = (label, ...values) => checks.push([label, values.every(v => v)])
-    const find = name => this.$querySelector(`.${name}`)
+    const find = name => this.$one(`.${name}`)
     // As the browser does when the user changes a field.
     const enter = async (name, value, key = 'value') => {
       const el = find(name)
@@ -113,12 +113,12 @@
     await enter('handler', 'three')
     check('@input on the same field sees the new value', this.$note === 'three', find('seen').textContent === 'three')
 
-    const [first, second] = this.$querySelectorAll('.row')
+    const [first, second] = this.$all('.row')
     first.value = 'changed'
     first.dispatchEvent(new Event('input'))
     await wait()
     check('Rows of an *each have their own values', second.value === 'row 2',
-      this.$querySelectorAll('.row-text').map(el => el.textContent).join() === 'changed,row 2')
+      this.$all('.row-text').map(el => el.textContent).join() === 'changed,row 2')
 
     check('On anything else it still sets the attribute',
       find('wrong').getAttribute('title') === this.$name, find('wrong2').getAttribute('title') === this.$name)
@@ -126,7 +126,7 @@
     // Components
 
     const press = async (name, selector = 'button') => {
-      find(name).$querySelector(selector).click()
+      find(name).$one(selector).click()
       await wait()
     }
     const total = find('total')
@@ -155,9 +155,9 @@
       document.body.append(template)
       await wait()
     }
-    const late = this.$querySelector('test-bind-late')
+    const late = this.$one('test-bind-late')
     const lateFirst = late.size === 4 && this.$later === 4
-    late.$querySelector('button').click()
+    late.$one('button').click()
     await wait()
     check('A component which loads later is bound too, and does not reset the variable', lateFirst, this.$later === 5)
 

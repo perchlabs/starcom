@@ -76,7 +76,7 @@
     }
 
     async #load() {
-      const sources = await this.$import(this.$querySelector('slot'))
+      const sources = await this.$import(this.$one('slot'))
       this.$tests = sources.map(({ident, attributes}) =>
         ({name: ident.name, title: attributes.title ?? ident.name, state: '', checks: []}))
     }
@@ -130,7 +130,7 @@
         // Its file is loaded when the element is added.
         await customElements.whenDefined(name)
         await wait(0)
-        return await this.$querySelector(name).run()
+        return await this.$one(name).run()
       } catch (e) {
         return [[`The test stopped with an error: ${e}`, false]]
       }
