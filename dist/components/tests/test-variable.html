@@ -177,7 +177,8 @@ Outside it is <b %outer></b>
       ;(sign === '+' ? more : less).click()
       await wait()
     }
-    const saved = name => Number(localStorage.getItem(`*com-save-${name}`))
+    const item = key => JSON.parse(localStorage.getItem(key))
+    const saved = name => item(`*com-save-${name}`)?.value
 
     await press(one, 'count', '+')
     const countUp = read(one, 'count') === 1 && one.count === 1
@@ -212,10 +213,9 @@ Outside it is <b %outer></b>
     const load = async (mod, age, value = 5) => {
       const name = `test-variable-expire-${++runs}`
       const key = `*com-${mod.split('(')[0]}-${name}-value`
-      keys.push(key, `${key}.time`)
+      keys.push(key)
       if (age != null) {
-        localStorage.setItem(key, value)
-        localStorage.setItem(`${key}.time`, Date.now() - age)
+        localStorage.setItem(key, JSON.stringify({value, time: Date.now() - age}))
       }
       const template = document.createElement('template')
       template.setAttribute('*com', name)
@@ -225,7 +225,7 @@ Outside it is <b %outer></b>
       const el = document.createElement(name)
       this.$one('.place').append(el)
       await wait()
-      return {el, value: el.$value, age: () => Date.now() - localStorage.getItem(`${key}.time`), key}
+      return {el, value: el.$value, age: () => Date.now() - item(key)?.time, key}
     }
     const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR
     const units = await Promise.all([['5000', 5 * SECOND], ['5000ms', 5 * SECOND], ['60s', MINUTE], ['60m', HOUR],
@@ -239,11 +239,34 @@ Outside it is <b %outer></b>
     cached.el.$value = 6
     await wait()
     check('Loading a .cache value does not, but a change does',
-      ageKept, cached.age() < SECOND, localStorage.getItem(cached.key) === '6')
+      ageKept, cached.age() < SECOND, item(cached.key).value === 6)
     const [fresh, plain, plainCache, wrong] = await Promise.all(
       [load('cache(1h)'), load('save', 999 * DAY), load('cache', 999 * DAY), load('save(5x)', 999 * DAY)])
     check('Without a valid time the value is always kept',
-      fresh.value === 1 && fresh.age() < SECOND, plain.value === 5, plainCache.value === 5, wrong.value === 5)
+      fresh.value === 1, plain.value === 5, plainCache.value === 5, wrong.value === 5)
+    const stored = () => item(fresh.key)?.value
+    check('A default is not stored', item(fresh.key) === null)
+    fresh.el.$value = 2
+    await wait()
+    const isStored = stored() === 2 && fresh.age() < SECOND
+    fresh.el.$value = 1
+    await wait()
+    check('A change is stored, also back to the same value as the default', isStored, stored() === 1)
+    fresh.el.$reset(() => fresh.el.$value)
+    await wait()
+    const isForgotten = item(fresh.key) === null
+    fresh.el.$value = 3
+    await wait()
+    check('$reset removes it, also when the value stays the same, and the next change is stored',
+      isForgotten, stored() === 3)
+    fresh.el.$reset(() => fresh.el.$value)
+    await wait()
+    const isReset = fresh.el.$value === 1 && item(fresh.key) === null
+    fresh.el.$value = 4
+    await wait()
+    fresh.el.$value = undefined
+    await wait()
+    check('undefined is stored as no value', isReset, stored() === undefined)
     keys.forEach(key => localStorage.removeItem(key))
 
     const unnamed = this.$one('test-variable-default')

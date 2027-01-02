@@ -4,12 +4,12 @@ import {
   ObjectDefineProperty,
   toMs,
 } from '../common.ts'
-import type { ModFlag, ModValue } from '../reference.ts'
+import type { DataRecord, ModFlag, ModValue, WebComponent } from '../reference.ts'
 import { COM_ATTR } from '../reference.ts'
 import { DATA } from '../helpers.ts'
 import { pipeAccessor } from './pipe.ts'
 import type { Context } from './reference.ts'
-import { createComputed, createEffect, createSignal, untracked } from '../store.ts'
+import { createComputed, createEffect, createSignal, reset, untracked } from '../store.ts'
 
 // What a variable is, and who shares it.  Without any of these it is a plain variable of its own scope.
 export type VarMods = {
@@ -33,110 +33,93 @@ type Accessor = (value?: any) => any
 
 type GetDefault = () => unknown
 
-// Only one of each group can be used.  The functions of `.calc` and the messages of a pipe are not shared.
-const exclusiveMods: (keyof VarMods)[][] = [
-  ['calc', 'save', 'cache', 'pipe'],
-  ['calc', 'pipe', 'component', 'window'],
-]
-
 // The shared variables, and their defaults, by their key.
 const sharedAccessors: Record<string, Accessor> = {}
 const sharedDefaults: Record<string, GetDefault> = {}
 
-// The default store value has no name to find it by.
-const toName = (camel: string | symbol) => {
+// Make the variable which a directive declares.  Only one which has a default can be reset.
+export const makeVar = (ctx: Context, camel: string | symbol, getValue: GetDefault, mods: VarMods): Accessor => {
+  const {host, label} = ctx
+  // Only one of each group can be used.
+  const pick = (...group: (keyof VarMods)[]) => {
+    const [mod, other] = group.filter(mod => mods[mod])
+    if (other) {
+      throw `.${mod} with .${other}`
+    }
+    return mod
+  }
+  const kind = pick('calc', 'save', 'cache', 'pipe')
+  // The functions of `.calc` and the messages of a pipe are not shared.
+  const reach = pick('calc', 'pipe', 'component', 'window')
+  const isWindow = reach === 'window'
+  if (isWindow && ctx.data !== host[DATA]) {
+    throw '.window only at the top level'
+  }
+
+  const getDefault = () => toOwn(host, getValue())
+  const value = getDefault()
+  if (kind === 'calc') {
+    return createComputed(value as () => unknown, label)
+  }
+  if (!kind && !reach) {
+    return createSignal(value, getDefault)
+  }
+  // The default store value has no name to find it by.
   if (isSymbol(camel)) {
     throw 'needs a name'
   }
-  return camel
-}
+  if (kind === 'pipe') {
+    return pipeAccessor(camel)
+  }
 
-// A variable is shared when its name, its kind and its reach are the same.  The first declaration with a value gives the
-// default, and one without a value only joins.
-const makeShared = (ctx: Context, camel: string | symbol, value: any, mods: VarMods, getDefault: GetDefault): Accessor => {
-  const {save, cache, window} = mods
-  // The name of a component always has a `-`, so it is never `window`.  The name of the element is not used, which is only
-  // `p` for a component which extends `<p is="my-component">`.
-  const key = [COM_ATTR, save ? 'save' : cache ? 'cache' : 'plain', window ? 'window' : ctx.host.constructor.def.name,
-    toName(camel)].join('-')
+  // A variable is shared when its name, its kind and its reach are the same.  The name of a component always has a `-`,
+  // so it is never `window`.  The name of the element is not used, which is only `p` for a component which extends
+  // `<p is="my-component">`.
+  const key = [COM_ATTR, kind, isWindow ? reach : host.constructor.def.name, camel].join('-')
   const getShared = () => sharedDefaults[key]?.()
-  const accessor = sharedAccessors[key] ??= save || cache
-    ? makeStored(ctx, key, value, mods, getShared)
+  const accessor = sharedAccessors[key] ??= kind
+    ? makeStored(key, value, mods, getShared, label!)
     : createSignal(value, getShared)
 
+  // The first declaration with a value gives the default, and one without a value only joins.
   if (value !== undefined && !sharedDefaults[key]) {
     sharedDefaults[key] = getDefault
     // It was created by a declaration without a value, and has not been set since.
     if (untracked(accessor) === undefined) {
-      accessor(value)
+      reset(() => accessor())
     }
   }
   return accessor
 }
 
-const makeStored = (
-  {label}: Context,
-  storageKey: string,
-  value: any,
-  {save, cache}: VarMods,
-  getDefault: GetDefault,
-): Accessor => {
-  const maxAge = (save ?? cache)?.[0]
-  const limit = maxAge ? toMs(maxAge, label!) : undefined
-  const isFunc = isFunction(value)
-  let json = !isFunc && localStorage.getItem(storageKey)
-  // When the limit started to count.  Only stored with a limit.
-  const timeKey = `${storageKey}.time`
-  let time = limit != null && localStorage.getItem(timeKey)
+// The local storage has the value and when it was set.  The default is not stored, so that a page can change it later.
+const makeStored = (key: string, value: unknown, {save, cache}: VarMods, getDefault: GetDefault, label: string): Accessor => {
+  const maxAge = (save ?? cache)![0]
+  let {value: stored, time} = JSON.parse(localStorage.getItem(key) || 'null') ?? {}
   // Only checked here, so a value which is in use stays until the page is loaded again.
-  if (time && Date.now() - +time >= limit!) {
-    json = time = null
+  if (maxAge && Date.now() - time >= toMs(maxAge, label)) {
+    stored = undefined
   }
-  const signal = createSignal(json ? JSON.parse(json) : value, getDefault)
-  if (!isFunc) {
-    // This effect should not be cleaned up with the context.  JSON has no `undefined`, and it would be
-    // stored as the text "undefined", which cannot be read again.  An empty text is stored instead, so
-    // that the default is used after a reload.
-    createEffect(() => {
-      localStorage.setItem(storageKey, JSON.stringify(signal()) ?? '')
-      if (limit != null) {
-        // The first run is not a change, so `.cache` keeps the time which was loaded.
-        localStorage.setItem(timeKey, `${cache && time || Date.now()}`)
-        time = null
-      }
-    }, label)(true)
-  }
+  const signal = createSignal(stored === undefined ? value : stored, getDefault, () => localStorage.removeItem(key))
+  // The first run is not a change, but loading a `.save` value starts its time again.
+  let isChange = save && stored !== undefined
+  // This effect should not be cleaned up with the context.  JSON leaves out `undefined`, so the default is used after a
+  // reload.
+  createEffect(() => {
+    const json = JSON.stringify({value: signal(), time: Date.now()})
+    if (isChange) {
+      localStorage.setItem(key, json)
+    }
+    isChange = true
+  }, label)(true)
   return signal
 }
 
+const toOwn = (host: WebComponent, value: unknown) => isFunction(value) ? value.bind(host) : value
+
 // Add a variable to the scope of `ctx`, both as `name` and as `$name`.  A script has the top-level ones as `this.$name`, so
-// its code also works in a template.  It replaces a variable of the same name in this scope.  Only a variable with
-// `getDefault` can be reset.
-export const addVar = (
-  ctx: Context,
-  camel: string | symbol,
-  value: any,
-  mods: VarMods = {},
-  getDefault?: GetDefault,
-) => {
-  exclusiveMods.forEach(group => {
-    const [mod, other] = group.filter(mod => mods[mod])
-    if (other) {
-      throw `.${mod} with .${other}`
-    }
-  })
-  const isTopLevel = ctx.data === ctx.host[DATA]
-  if (mods.window && !isTopLevel) {
-    throw '.window only at the top level'
-  }
-  const toOwn = (value: any) => isFunction(value) ? value.bind(ctx.host) : value
-  const getOwnDefault = getDefault && (() => toOwn(getDefault()))
-  const accessor: Accessor =
-    mods.calc ? createComputed(value, ctx.label) :
-    mods.pipe ? pipeAccessor(toName(camel)) :
-    mods.save || mods.cache || mods.component || mods.window
-      ? makeShared(ctx, camel, toOwn(value), mods, getOwnDefault!)
-      : createSignal(toOwn(value), getOwnDefault)
+// its code also works in a template.  It replaces a variable of the same name in this scope.
+export const addVar = ({data, host}: Context, camel: string | symbol, accessor: Accessor) => {
   const property = {
     get: accessor,
     set: accessor,
@@ -144,13 +127,17 @@ export const addVar = (
     // It can be declared again.
     configurable: true,
   }
-  ObjectDefineProperty(ctx.data, camel, property)
+  ObjectDefineProperty(data, camel, property)
   if (!isSymbol(camel)) {
     // A function such as `$get` already has the `$`.
     const prefixed = camel.startsWith('$') ? camel : `$${camel}`
-    ObjectDefineProperty(ctx.data, prefixed, property)
-    if (isTopLevel) {
-      ObjectDefineProperty(ctx.host, prefixed, property)
+    ObjectDefineProperty(data, prefixed, property)
+    if (data === host[DATA]) {
+      ObjectDefineProperty(host, prefixed, property)
     }
   }
 }
+
+// The data which a context starts with, such as the item of an `*each` row.
+export const addData = (ctx: Context, data: DataRecord) =>
+  Reflect.ownKeys(data).forEach(camel => addVar(ctx, camel, createSignal(toOwn(ctx.host, data[camel]))))

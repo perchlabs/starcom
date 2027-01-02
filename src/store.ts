@@ -24,6 +24,8 @@ interface StoreNode extends ReactiveNode {
   label?: string
   // Only for a signal which `$reset` can set back.
   getDefault?: () => unknown
+  // Called after `$reset` and the effects which it ran.
+  onReset?: () => void
 }
 
 // Tells the links made by one run apart from those of another.
@@ -145,6 +147,7 @@ const createNode = (
   fn?: StoreNode['fn'],
   label?: string,
   getDefault?: StoreNode['getDefault'],
+  onReset?: StoreNode['onReset'],
 ): StoreNode => ({
   flags,
   value,
@@ -153,6 +156,7 @@ const createNode = (
   touched: 0,
   label,
   getDefault,
+  onReset,
   deps: undefined,
   depsTail: undefined,
   subs: undefined,
@@ -189,8 +193,8 @@ const createAccessor = (node: StoreNode) => (...args: any[]) => {
 }
 
 // Read by calling it without an argument, and written by calling it with one.
-export const createSignal = <T>(value?: T, getDefault?: () => unknown) => createAccessor(
-  createNode(ReactiveFlags.Mutable, value, undefined, undefined, getDefault)
+export const createSignal = <T>(value?: T, getDefault?: () => unknown, onReset?: () => void) => createAccessor(
+  createNode(ReactiveFlags.Mutable, value, undefined, undefined, getDefault, onReset)
 ) as {
   (): T
   (value: T): void
@@ -279,7 +283,8 @@ export const trigger = (fn: () => unknown) => {
 // Set the variables which `fn` reads back to their defaults, which are evaluated again.  What depends on them runs once,
 // after all of them are set.
 export const reset = (fn: () => unknown) => {
-  getDeps(fn, '$reset').forEach(dep => {
+  const deps = getDeps(fn, '$reset')
+  deps.forEach(dep => {
     if (dep.getDefault) {
       write(dep, untracked(dep.getDefault))
     } else {
@@ -287,6 +292,7 @@ export const reset = (fn: () => unknown) => {
     }
   })
   flush()
+  deps.forEach(dep => dep.onReset?.())
 }
 
 // Run `fn` without subscribing the current effect to the data it reads.

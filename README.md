@@ -264,7 +264,7 @@ A variable can have one of the modifiers `save`, `cache`, `calc` or [`pipe`](#pi
 <div>You have clicked a total of <meta %total> times</div>
 ```
 
-`.save` and `.cache` both keep a value after a reload.  Give them a [time](#amounts-of-time) to forget it, so that the variable starts with its default again.  This is checked when the page is loaded.
+`.save` and `.cache` both keep a value after a reload.  Give them a [time](#amounts-of-time) to forget it, so that the variable starts with its default again.  This is checked when the page is loaded.  Only a changed value is stored, and `$reset` removes it.
 
 ```html
 <!-- Forget it 30 days after the last visit -->

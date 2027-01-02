@@ -19,7 +19,7 @@ import {
   attempt,
 } from '../common.ts'
 import { evaluate } from './expression.ts'
-import { addVar } from './variable.ts'
+import { addData } from './variable.ts'
 import { hasBranchDir, walkChildren } from './walk.ts'
 
 // What a context has to stop and clean up: its effects, its nested contexts and its other cleanup.
@@ -161,7 +161,7 @@ export const makeContext = (
     },
   }
 
-  Reflect.ownKeys(dataRaw).forEach(camel => addVar(ctx, camel, dataRaw[camel]))
+  addData(ctx, dataRaw)
 
   return ctx
 }
